@@ -117,6 +117,7 @@ export class Sarvam {
     form.set("voice_id", voiceId);
     form.set("language_code", "te-IN");
     form.set("enable_qc", "true");
+    form.set("output_audio_codec", "mp3");
     const res = await this.#post<{ audio_b64: string }>("/voices/clone", form);
     return Buffer.from(res.audio_b64, "base64");
   }
@@ -127,6 +128,7 @@ export class Sarvam {
       language_code: "te-IN",
       model: "bulbul:v4-flash",
       speaker,
+      output_audio_codec: "mp3",
     });
     const audio = res.audios[0];
     if (!audio) throw new Error("Text to speech returned no audio");

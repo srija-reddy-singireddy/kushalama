@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>five days, one secret</title>
+<style>
+  :root { --ink:#26201b; --soft:#6d6259; --paper:#f7f3ea; --card:#fffdf8; --line:#ddd3c2; --accent:#a8321f; --hold:#7a5a00; --holdbg:#fbf0cf; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#f1e9dd; --soft:#b3a698; --paper:#1d1916; --card:#28221e; --line:#443a32; --accent:#ef8a6f; --hold:#f0cf73; --holdbg:#3a3017; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.5 system-ui, "Noto Sans Telugu", sans-serif; }
+  main { max-width:34rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
+  h1 { font-size:1.5rem; line-height:1.25; margin:0 0 1.25rem; }
+  h2 { font-size:1.1rem; margin:2.25rem 0 .75rem; }
+  form, article { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem; }
+  article { margin-bottom:.75rem; }
+  label { display:block; font-weight:600; margin-bottom:.9rem; }
+  input, textarea { width:100%; margin-top:.3rem; padding:.7rem; font:inherit; color:inherit; background:var(--paper); border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:6rem; resize:vertical; }
+  button { font:inherit; font-weight:600; min-height:44px; padding:.55rem 1rem; border-radius:8px; border:1px solid var(--ink); background:none; color:inherit; cursor:pointer; }
+  button.main { background:var(--accent); border-color:var(--accent); color:var(--card); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:.75rem; }
+  .soft { color:var(--soft); font-size:.92rem; }
+  .held { background:var(--holdbg); color:var(--hold); border-radius:8px; padding:.7rem .9rem; margin-top:.75rem; }
+  .script { font-size:1.1rem; line-height:1.8; }
+  audio { width:100%; margin-top:.6rem; }
+  ul { margin:.3rem 0 0; padding-left:1.2rem; }
+  p { margin:.3rem 0; overflow-wrap:anywhere; }
+  #status { position:sticky; bottom:0; min-height:1.5rem; margin-top:1rem; padding:.6rem 0; background:var(--paper); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Share some family news</h1>
+
+  <form id="enter">
+    <label>Family code <input id="code" autocomplete="off" required></label>
+    <button class="main">Open</button>
+  </form>
+
+  <div id="app" hidden>
+    <form id="send">
+      <label>Your name <input name="from" maxlength="60" autocomplete="given-name" required></label>
+      <label>What happened? <textarea name="text" placeholder="Type in Telugu or English"></textarea></label>
+      <label>Photo <input id="photo" type="file" accept="image/*"></label>
+      <div class="row">
+        <button type="button" id="record">Record a voice note</button>
+        <span id="recorded" class="soft">Up to 28 seconds</span>
+      </div>
+      <div class="row"><button class="main">Send</button></div>
+    </form>
+
+    <h2>Waiting to be read out</h2>
+    <div id="waiting"></div>
+    <div class="row"><button id="make">Make the bulletin</button></div>
+
+    <h2>Bulletins</h2>
+    <div id="bulletins"></div>
+  </div>
+  <div id="status" role="status"></div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+let code = localStorage.getItem("code") ?? "";
+let clip = null, recorder = null;
+
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const say = (text) => { $("status").textContent = text; };
+const time = (at) => new Date(at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+async function api(path, options = {}) {
+  let res;
+  try { res = await fetch(path, { ...options, headers: { "x-family-code": code } }); }
+  catch { throw new Error("You seem to be offline. Check your connection and try again."); }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error ?? "Something went wrong. Try again in a minute.");
+  }
+  return res;
+}
+
+async function busy(button, text, work) {
+  button.disabled = true;
+  say(text);
+  try { say(await work() ?? ""); } catch (error) { say(error.message); } finally { button.disabled = false; }
+}
+
+function player(id, kind, label) {
+  const holder = el("div");
+  const button = el("button", { type: "button", textContent: label });
+  button.onclick = () => busy(button, "Loading the audio…", async () => {
+    const blob = await (await api(`/api/bulletins/${id}/${kind}.mp3`)).blob();
+    const audio = el("audio", { controls: true, src: URL.createObjectURL(blob) });
+    holder.replaceChildren(audio);
+    audio.play().catch(() => {});
+  });
+  holder.append(button);
+  return holder;
+}
+
+async function refresh() {
+  const { waiting, bulletins, canCall } = await (await api("/api/state")).json();
+  $("waiting").replaceChildren(...(waiting.length
+    ? waiting.map((m) => el("article", {}, el("strong", { textContent: m.from }), el("p", { textContent: m.text })))
+    : [el("p", { className: "soft", textContent: "Nothing yet. Send the first piece of news above." })]));
+  $("make").hidden = waiting.length === 0;
+  $("bulletins").replaceChildren(...(bulletins.length ? bulletins.map((b) => {
+    const card = el("article", {}, el("p", { className: "soft", textContent: time(b.at) }));
+    if (b.script) {
+      const row = el("div", { className: "row" }, player(b.id, "bulletin", "Listen"));
+      if (canCall) {
+        const call = el("button", { className: "main", type: "button", textContent: b.calledAt ? "Call again" : "Call now" });
+        call.onclick = () => busy(call, "Placing the call…", async () => {
+          await api(`/api/bulletins/${b.id}/call`, { method: "POST" });
+          await refresh();
+          return "The phone should ring in a few seconds.";
+        });
+        row.append(call);
+      }
+      card.append(el("p", { className: "script", lang: "te", textContent: b.script }), row);
+      if (b.calledAt) card.append(el("p", { className: "soft", textContent: `Last called ${time(b.calledAt)}` }));
+    } else {
+      card.append(el("p", { textContent: "There was nothing to read out this time." }));
+    }
+    if (b.held.length) {
+      card.append(el("div", { className: "held" }, el("strong", { textContent: "Left out. Better told in person:" }),
+        el("ul", {}, ...b.held.map((h) => el("li", { textContent: h.summary })))));
+    }
+    if (b.reply) card.append(el("p", {}, el("strong", { textContent: "The reply: " }), b.reply.text), player(b.id, "reply", "Hear the reply"));
+    return card;
+  }) : [el("p", { className: "soft", textContent: "Your bulletins will show up here." })]));
+}
+
+// Shrink photos so they upload quickly on mobile data.
+async function shrink(file) {
+  let image;
+  try { image = await createImageBitmap(file); }
+  catch { throw new Error("That photo couldn't be opened. Try a JPEG or a screenshot of it."); }
+  const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+  const canvas = el("canvas", { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+}
+
+$("record").onclick = async () => {
+  if (recorder?.state === "recording") return recorder.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return say("Allow the microphone to record a voice note."); }
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => chunks.push(e.data);
+  const stop = setTimeout(() => recorder.stop(), 28_000);
+  recorder.onstop = () => {
+    clearTimeout(stop);
+    stream.getTracks().forEach((t) => t.stop());
+    const type = recorder.mimeType.split(";")[0];
+    clip = new File(chunks, `note.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type });
+    $("record").textContent = "Record again";
+    $("recorded").textContent = "Voice note ready to send";
+  };
+  recorder.start();
+  $("record").textContent = "Stop recording";
+  $("recorded").textContent = "Recording…";
+};
+
+$("send").onsubmit = (event) => {
+  event.preventDefault();
+  const form = event.target;
+  busy(event.submitter, "Sending…", async () => {
+    if (recorder?.state === "recording") return "Stop the recording first.";
+    const data = new FormData(form);
+    const photo = $("photo").files[0];
+    if (photo) data.set("photo", await shrink(photo), "photo.jpg");
+    if (clip) data.set("voice", clip, clip.name);
+    await api("/api/messages", { method: "POST", body: data });
+    localStorage.setItem("name", form.from.value);
+    form.text.value = ""; $("photo").value = ""; clip = null;
+    $("record").textContent = "Record a voice note";
+    $("recorded").textContent = "Up to 28 seconds";
+    await refresh();
+    return "Sent.";
+  });
+};
+
+$("make").onclick = () => busy($("make"), "Making the bulletin. This can take up to a minute…", async () => {
+  await api("/api/bulletins", { method: "POST" });
+  await refresh();
+  return "The bulletin is ready.";
+});
+
+async function open() {
+  await refresh();
+  localStorage.setItem("code", code);
+  $("send").from.value = localStorage.getItem("name") ?? "";
+  $("enter").hidden = true;
+  $("app").hidden = false;
+}
+$("enter").onsubmit = (event) => {
+  event.preventDefault();
+  code = $("code").value.trim();
+  busy(event.submitter, "Opening…", open);
+};
+if (code) open().catch(() => {});
+// Pick up a new reply without interrupting playback or typing.
+setInterval(() => {
+  if (!$("app").hidden && !document.hidden && !document.querySelector("#bulletins audio")) refresh().catch(() => {});
+}, 20_000);
+</script>
+</body>
+</html>

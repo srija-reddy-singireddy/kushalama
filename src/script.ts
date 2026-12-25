@@ -38,6 +38,9 @@ export function opening({ greeting, clonedVoiceOf }: ScriptOptions): string {
     : `${hello}. ఇది కంప్యూటర్ చదువుతున్న మన ఇంటి వార్తలు.`;
 }
 
+/** Played just before the beep that starts recording the reply. */
+export const CLOSING = "మీరు ఏమైనా చెప్పాలనుకుంటే, బీప్ శబ్దం తర్వాత చెప్పండి. మేము వింటాం.";
+
 export function scriptProblem(body: string): string | null {
   if (!/\p{Script=Telugu}/u.test(body)) return "It is not in Telugu script.";
   if (/\p{Script=Latin}/u.test(body)) return "It contains English letters.";
@@ -60,7 +63,7 @@ export async function writeScript(
     const body = reply.script.trim();
     const problem = scriptProblem(body);
     if (!problem) {
-      const script = `${opening(options)} ${body}`;
+      const script = `${opening(options)} ${body} ${CLOSING}`;
       if (script.length > MAX_CHARS) throw new Error(`Script is ${script.length} characters, over ${MAX_CHARS}`);
       return script;
     }
