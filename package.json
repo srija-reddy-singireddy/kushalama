@@ -1,5 +1,5 @@
 {
-  "name": "five-days-one-secret",
+  "name": "kushalama",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.18" },
