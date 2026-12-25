@@ -1,0 +1,14 @@
+{
+  "name": "five-days-one-secret",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "filter:check": "node scripts/check-filter.ts",
+    "bulletin": "node scripts/make-bulletin.ts",
+    "voice:create": "node scripts/create-voice.ts"
+  },
+  "devDependencies": { "@types/node": "^22", "typescript": "^5.9" }
+}
