@@ -6,6 +6,11 @@ import type { Message, NewsItem } from "./types.ts";
 export interface StoredMessage extends Message {
   at: string;
   bulletinId?: string;
+  /** What the family sees in the chat, without the photo description written for the filter. */
+  shown?: string;
+  voice?: boolean;
+  /** The photo's type, if there is one. */
+  photo?: string;
 }
 
 export interface Bulletin {
@@ -16,7 +21,7 @@ export interface Bulletin {
   /** Empty when there was nothing to read out. */
   script: string;
   calledAt?: string;
-  reply?: { at: string; text: string };
+  reply?: { at: string; text: string; english?: string };
 }
 
 interface Data {
@@ -57,6 +62,15 @@ export class Store {
   /** `id` must come from a bulletin in this store, never straight from a request. */
   saveAudio(kind: "bulletin" | "reply", id: string, audio: Uint8Array): void {
     writeFileSync(join(this.#dir, `${kind}-${id}.mp3`), audio, { mode: 0o600 });
+  }
+
+  /** `id` must come from a message in this store. */
+  savePhoto(id: string, photo: Uint8Array): void {
+    writeFileSync(join(this.#dir, `photo-${id}`), photo, { mode: 0o600 });
+  }
+
+  readPhoto(id: string): Promise<Buffer> {
+    return readFile(join(this.#dir, `photo-${id}`));
   }
 
   readAudio(kind: "bulletin" | "reply", id: string): Promise<Buffer> {

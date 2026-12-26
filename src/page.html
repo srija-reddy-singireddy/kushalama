@@ -2,79 +2,111 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#14594d">
 <title>kushalama</title>
 <style>
-  :root { --ink:#26201b; --soft:#6d6259; --paper:#f7f3ea; --card:#fffdf8; --line:#ddd3c2; --accent:#a8321f; --hold:#7a5a00; --holdbg:#fbf0cf; }
-  @media (prefers-color-scheme: dark) { :root { --ink:#f1e9dd; --soft:#b3a698; --paper:#1d1916; --card:#28221e; --line:#443a32; --accent:#ef8a6f; --hold:#f0cf73; --holdbg:#3a3017; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.5 system-ui, "Noto Sans Telugu", sans-serif; }
-  main { max-width:34rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
-  h1 { font-size:1.5rem; line-height:1.25; margin:0 0 1.25rem; }
-  h2 { font-size:1.1rem; margin:2.25rem 0 .75rem; }
-  form, article { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:1rem; }
-  article { margin-bottom:.75rem; }
-  label { display:block; font-weight:600; margin-bottom:.9rem; }
-  input, textarea { width:100%; margin-top:.3rem; padding:.7rem; font:inherit; color:inherit; background:var(--paper); border:1px solid var(--line); border-radius:8px; }
-  textarea { min-height:6rem; resize:vertical; }
-  button { font:inherit; font-weight:600; min-height:44px; padding:.55rem 1rem; border-radius:8px; border:1px solid var(--ink); background:none; color:inherit; cursor:pointer; }
-  button.main { background:var(--accent); border-color:var(--accent); color:var(--card); }
-  button:disabled { opacity:.5; cursor:default; }
-  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-  .row { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:.75rem; }
-  .soft { color:var(--soft); font-size:.92rem; }
-  .held { background:var(--holdbg); color:var(--hold); border-radius:8px; padding:.7rem .9rem; margin-top:.75rem; }
-  .script { font-size:1.1rem; line-height:1.8; }
-  audio { width:100%; margin-top:.6rem; }
-  ul { margin:.3rem 0 0; padding-left:1.2rem; }
-  p { margin:.3rem 0; overflow-wrap:anywhere; }
-  #status { position:sticky; bottom:0; min-height:1.5rem; margin-top:1rem; padding:.6rem 0; background:var(--paper); }
+  :root { color-scheme:light; --ink:#1d2624; --soft:#5d6966; --bar:#14594d; --wall:#ebe5da; --mine:#d5efd9; --card:#fff; --go:#17806b; --line:#d9d3c7; --hold:#6b4e00; --holdbg:#fdf0c8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#d8d2c6; color:var(--ink); font:16px/1.45 system-ui, "Noto Sans Telugu", sans-serif; }
+  button, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:3px solid #e39a2d; outline-offset:2px; }
   [hidden] { display:none !important; }
+  .phone { display:flex; flex-direction:column; height:100dvh; max-width:32rem; margin:0 auto; background:var(--wall); }
+  header { display:flex; align-items:center; gap:.75rem; padding:.6rem .9rem; background:var(--bar); color:#fff; }
+  header h1 { font-size:1.08rem; line-height:1.2; margin:0; }
+  header p { margin:0; font-size:.84rem; opacity:.88; }
+  header .who { margin-left:auto; min-height:44px; padding:.3rem .8rem; border:1px solid #ffffff70; border-radius:99px; background:none; font-size:.88rem; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .face { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:#f2c14e; color:#3a2a00; font-weight:700; }
+  #chat { flex:1; overflow-y:auto; padding:.9rem .8rem; display:flex; flex-direction:column; gap:.4rem; }
+  #chat > :first-child { margin-top:auto; }
+  .bubble { max-width:84%; padding:.45rem .65rem .35rem; border-radius:12px; background:var(--card); box-shadow:0 1px 1px #0002; align-self:flex-start; }
+  .bubble.mine { align-self:flex-end; background:var(--mine); }
+  .bubble p { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
+  .bubble img { display:block; width:100%; min-height:8rem; max-height:16rem; object-fit:cover; border-radius:8px; margin:.15rem 0 .35rem; background:#0001; }
+  .name { font-weight:600; font-size:.88rem; }
+  .meta { display:block; text-align:right; font-size:.74rem; color:var(--soft); margin-top:.1rem; }
+  .soft { color:var(--soft); font-size:.88rem; }
+  .note { align-self:center; text-align:center; background:#fffdf6; border-radius:10px; padding:.4rem .8rem; font-size:.86rem; color:var(--soft); max-width:88%; }
+  .bulletin { width:92%; max-width:92%; border-left:4px solid var(--go); }
+  .script { font-size:1.06rem; line-height:1.7; margin:.35rem 0 !important; }
+  .player { display:flex; align-items:center; gap:.7rem; margin:.4rem 0; }
+  .player button, .round { flex:none; display:grid; place-items:center; width:46px; height:46px; border:0; border-radius:50%; background:var(--go); color:#fff; }
+  .track { flex:1; height:5px; border-radius:9px; background:#0002; overflow:hidden; }
+  .track i { display:block; height:100%; width:0; background:var(--go); }
+  .player span { font-size:.8rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
+  .held { background:var(--holdbg); color:var(--hold); border-radius:8px; padding:.5rem .7rem; margin:.5rem 0 .2rem; font-size:.92rem; }
+  .held ul { margin:.2rem 0 0; padding-left:1.1rem; }
+  .wide { width:100%; min-height:46px; border:0; border-radius:10px; background:var(--go); color:#fff; font-weight:600; margin:.3rem 0; }
+  footer { padding:.5rem .6rem calc(.6rem + env(safe-area-inset-bottom)); }
+  #status { text-align:center; font-size:.9rem; padding:.1rem .5rem; }
+  #status:not(:empty) { background:#fffdf6; border-radius:10px; padding:.4rem .7rem; margin-bottom:.45rem; }
+  .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:99px; min-height:36px; padding:.2rem .8rem; font-size:.88rem; margin-bottom:.4rem; }
+  .bar { display:flex; align-items:flex-end; gap:.45rem; }
+  .box { flex:1; display:flex; align-items:flex-end; background:#fff; border-radius:24px; padding:0 .3rem 0 .9rem; min-width:0; }
+  .box textarea { flex:1; min-width:0; border:0; outline:0; background:none; resize:none; height:46px; max-height:8rem; padding:.7rem 0; }
+  .box:focus-within { outline:2px solid var(--go); }
+  .icon { flex:none; display:grid; place-items:center; width:44px; height:46px; border:0; border-radius:50%; background:none; color:var(--soft); }
+  .recording { background:#b3261e !important; color:#fff !important; }
+  svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #enter { margin:auto; width:min(22rem, 90%); background:#fff; padding:1.4rem; border-radius:16px; }
+  #enter h2 { margin:0 0 1rem; font-size:1.25rem; }
+  #enter label { display:block; font-weight:600; margin-bottom:.9rem; }
+  #enter input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #8b9692; border-radius:8px; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Share some family news</h1>
+<div class="phone">
+  <header>
+    <div class="face" aria-hidden="true">కు</div>
+    <div><h1>Our family</h1><p id="people">kushalama</p></div>
+    <button class="who" id="who" type="button" hidden></button>
+  </header>
 
   <form id="enter">
-    <label>Family code <input id="code" autocomplete="off" required></label>
-    <button class="main">Open</button>
+    <h2>Join the family chat</h2>
+    <label>Your name <input id="name" maxlength="60" autocomplete="given-name" required></label>
+    <label id="codeRow">Family code <input id="code" type="password" autocomplete="off" required></label>
+    <button class="wide">Open the chat</button>
+    <p id="enterStatus" role="status"></p>
   </form>
 
-  <div id="app" hidden>
-    <form id="send">
-      <label>Your name <input name="from" maxlength="60" autocomplete="given-name" required></label>
-      <label>What happened? <textarea name="text" placeholder="Type in Telugu or English"></textarea></label>
-      <label>Photo <input id="photo" type="file" accept="image/*"></label>
-      <div class="row">
-        <button type="button" id="record">Record a voice note</button>
-        <span id="recorded" class="soft">Up to 28 seconds</span>
+  <main id="chat" hidden></main>
+
+  <footer id="compose" hidden>
+    <div id="status" role="status"></div>
+    <button class="wide" id="make" type="button" hidden></button>
+    <div class="chips" id="chips"></div>
+    <form class="bar" id="send">
+      <div class="box">
+        <textarea id="text" rows="1" aria-label="Message" placeholder="Message"></textarea>
+        <button class="icon" id="attach" type="button" aria-label="Add a photo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg></button>
+        <button class="icon" id="record" type="button" aria-label="Record a voice note"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       </div>
-      <div class="row"><button class="main">Send</button></div>
+      <button class="round" id="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      <input id="photo" type="file" accept="image/*" hidden>
     </form>
-
-    <h2>Waiting to be read out</h2>
-    <div id="waiting"></div>
-    <div class="row"><button id="make">Make the bulletin</button></div>
-
-    <h2>Bulletins</h2>
-    <div id="bulletins"></div>
-  </div>
-  <div id="status" role="status"></div>
-</main>
+  </footer>
+</div>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 let code = localStorage.getItem("code") ?? "";
-let clip = null, recorder = null;
+let me = localStorage.getItem("name") ?? "";
+let clip = null, recorder = null, last = "", playing = null;
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
+  node.append(...children.filter(Boolean));
   return node;
 };
-const say = (text) => { $("status").textContent = text; };
-const time = (at) => new Date(at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+const say = (text) => { ($("enter").hidden ? $("status") : $("enterStatus")).textContent = text; };
+const time = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const COLOURS = ["#a03c2b", "#1f5fa8", "#7a3f9d", "#8a5a00", "#0f6e62", "#a12d6b"];
+const colour = (name) => COLOURS[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % COLOURS.length];
 
 async function api(path, options = {}) {
   let res;
@@ -93,56 +125,116 @@ async function busy(button, text, work) {
   try { say(await work() ?? ""); } catch (error) { say(error.message); } finally { button.disabled = false; }
 }
 
-function player(id, kind, label) {
-  const holder = el("div");
-  const button = el("button", { type: "button", textContent: label });
-  button.onclick = () => busy(button, "Loading the audio…", async () => {
-    const blob = await (await api(`/api/bulletins/${id}/${kind}.mp3`)).blob();
-    const audio = el("audio", { controls: true, src: URL.createObjectURL(blob) });
-    holder.replaceChildren(audio);
-    audio.play().catch(() => {});
-  });
-  holder.append(button);
-  return holder;
+// Photos and audio need the family code, so they are fetched once and kept.
+const files = new Map();
+function file(path) {
+  if (!files.has(path)) {
+    const loading = api(path).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+    loading.catch(() => files.delete(path));
+    files.set(path, loading);
+  }
+  return files.get(path);
+}
+
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>';
+function player(path, label) {
+  const audio = new Audio(), fill = el("i"), clock = el("span");
+  const button = el("button", { type: "button", innerHTML: PLAY });
+  const show = (s) => { if (Number.isFinite(s)) clock.textContent = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
+  const name = (verb) => button.setAttribute("aria-label", `${verb} ${label}`);
+  name("Play");
+  audio.onloadedmetadata = () => show(audio.duration);
+  audio.ontimeupdate = () => { fill.style.width = `${(audio.currentTime / audio.duration) * 100}%`; show(audio.currentTime); };
+  audio.onplay = () => { if (playing && playing !== audio) playing.pause(); playing = audio; button.innerHTML = PAUSE; name("Pause"); };
+  audio.onpause = () => { if (playing === audio) playing = null; button.innerHTML = PLAY; name("Play"); };
+  const ready = file(path).then((url) => { audio.src = url; });
+  ready.catch(() => {});
+  button.onclick = async () => {
+    try { await ready; if (audio.paused) await audio.play(); else audio.pause(); }
+    catch { say("The audio couldn't be played. Reload the page and try again."); }
+  };
+  return el("div", { className: "player" }, button, el("div", { className: "track" }, fill), clock);
+}
+
+function message(m) {
+  const mine = m.from === me;
+  const node = el("article", { className: `bubble${mine ? " mine" : ""}` });
+  if (!mine) node.append(el("div", { className: "name", textContent: m.from, style: `color:${colour(m.from)}` }));
+  if (m.photo) {
+    const img = el("img", { alt: `Photo from ${m.from}` });
+    file(`/api/messages/${m.id}/photo`).then((url) => { img.src = url; }, () => img.remove());
+    node.append(img);
+  }
+  if (m.voice) node.append(el("div", { className: "soft", textContent: "Voice note" }));
+  const text = m.shown ?? m.text;
+  if (text) node.append(el("p", { textContent: text }));
+  node.append(el("span", { className: "meta", textContent: time(m.at) }));
+  return node;
+}
+
+function bulletin(b, canCall) {
+  const node = el("article", { className: "bubble bulletin" }, el("div", { className: "name", textContent: "kushalama", style: "color:var(--go)" }));
+  if (b.script) {
+    node.append(player(`/api/bulletins/${b.id}/bulletin.mp3`, "the bulletin"), el("p", { className: "script", lang: "te", textContent: b.script }));
+    if (canCall) {
+      const call = el("button", { className: "wide", type: "button", textContent: b.calledAt ? "Call again" : "Call now" });
+      call.onclick = () => busy(call, "Placing the call…", async () => {
+        await api(`/api/bulletins/${b.id}/call`, { method: "POST" });
+        await refresh();
+        return "The phone should ring in a few seconds.";
+      });
+      node.append(call);
+    }
+  } else {
+    node.append(el("p", { textContent: "There was nothing to read out this time." }));
+  }
+  if (b.held.length) {
+    node.append(el("div", { className: "held" }, el("strong", { textContent: "Left out. Better told in person:" }),
+      el("ul", {}, ...b.held.map((h) => el("li", { textContent: h.summary })))));
+  }
+  node.append(el("span", { className: "meta", textContent: b.calledAt ? `Called ${time(b.calledAt)}` : time(b.at) }));
+  return node;
+}
+
+function reply(b) {
+  return el("article", { className: "bubble" },
+    el("div", { className: "name", textContent: "Reply by phone", style: "color:#a03c2b" }),
+    player(`/api/bulletins/${b.id}/reply.mp3`, "the reply"),
+    b.reply.text && el("p", { lang: "te", textContent: b.reply.text }),
+    b.reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${b.reply.english}` }),
+    el("span", { className: "meta", textContent: time(b.reply.at) }));
 }
 
 async function refresh() {
-  const { waiting, bulletins, canCall } = await (await api("/api/state")).json();
-  $("waiting").replaceChildren(...(waiting.length
-    ? waiting.map((m) => el("article", {}, el("strong", { textContent: m.from }), el("p", { textContent: m.text })))
-    : [el("p", { className: "soft", textContent: "Nothing yet. Send the first piece of news above." })]));
-  $("make").hidden = waiting.length === 0;
-  $("bulletins").replaceChildren(...(bulletins.length ? bulletins.map((b) => {
-    const card = el("article", {}, el("p", { className: "soft", textContent: time(b.at) }));
-    if (b.script) {
-      const row = el("div", { className: "row" }, player(b.id, "bulletin", "Listen"));
-      if (canCall) {
-        const call = el("button", { className: "main", type: "button", textContent: b.calledAt ? "Call again" : "Call now" });
-        call.onclick = () => busy(call, "Placing the call…", async () => {
-          await api(`/api/bulletins/${b.id}/call`, { method: "POST" });
-          await refresh();
-          return "The phone should ring in a few seconds.";
-        });
-        row.append(call);
-      }
-      card.append(el("p", { className: "script", lang: "te", textContent: b.script }), row);
-      if (b.calledAt) card.append(el("p", { className: "soft", textContent: `Last called ${time(b.calledAt)}` }));
-    } else {
-      card.append(el("p", { textContent: "There was nothing to read out this time." }));
-    }
-    if (b.held.length) {
-      card.append(el("div", { className: "held" }, el("strong", { textContent: "Left out. Better told in person:" }),
-        el("ul", {}, ...b.held.map((h) => el("li", { textContent: h.summary })))));
-    }
-    if (b.reply) card.append(el("p", {}, el("strong", { textContent: "The reply: " }), b.reply.text), player(b.id, "reply", "Hear the reply"));
-    return card;
-  }) : [el("p", { className: "soft", textContent: "Your bulletins will show up here." })]));
+  const state = await (await api("/api/state")).json();
+  const now = JSON.stringify([state, me]);
+  if (now === last || playing) return;
+  const first = last === "";
+  last = now;
+  const chat = $("chat");
+  const atEnd = first || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160;
+  const items = [
+    ...state.messages.map((m) => ({ at: m.at, node: () => message(m) })),
+    ...state.bulletins.flatMap((b) => [
+      { at: b.at, node: () => bulletin(b, state.canCall) },
+      ...(b.reply ? [{ at: b.reply.at, node: () => reply(b) }] : []),
+    ]),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  chat.replaceChildren(...(items.length ? items.map((i) => i.node())
+    : [el("div", { className: "note", textContent: "No messages yet. Share the first piece of family news below." })]));
+  if (atEnd) chat.scrollTop = chat.scrollHeight;
+  const count = state.waiting.length;
+  $("make").hidden = count === 0;
+  $("make").textContent = `Make the bulletin (${count} new)`;
+  const people = [...new Set([...state.messages.map((m) => m.from), me])];
+  $("people").textContent = people.slice(0, 4).join(", ") + (people.length > 4 ? "…" : "");
 }
 
 // Shrink photos so they upload quickly on mobile data.
-async function shrink(file) {
+async function shrink(photo) {
   let image;
-  try { image = await createImageBitmap(file); }
+  try { image = await createImageBitmap(photo); }
   catch { throw new Error("That photo couldn't be opened. Try a JPEG or a screenshot of it."); }
   const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
   const canvas = el("canvas", { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
@@ -150,70 +242,98 @@ async function shrink(file) {
   return new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
 }
 
+function chips() {
+  const chip = (text, clear) => el("button", { className: "chip", type: "button", textContent: `${text} ✕`, ariaLabel: `Remove: ${text}`, onclick: () => { clear(); chips(); } });
+  $("chips").replaceChildren(...[
+    $("photo").files[0] && chip("Photo ready", () => { $("photo").value = ""; }),
+    clip && chip("Voice note ready", () => { clip = null; }),
+  ].filter(Boolean));
+}
+$("attach").onclick = () => $("photo").click();
+$("photo").onchange = chips;
+
 $("record").onclick = async () => {
   if (recorder?.state === "recording") return recorder.stop();
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch { return say("Allow the microphone to record a voice note."); }
-  const chunks = [];
+  const parts = [], button = $("record");
   recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = (e) => chunks.push(e.data);
+  recorder.ondataavailable = (e) => parts.push(e.data);
   const stop = setTimeout(() => recorder.stop(), 28_000);
   recorder.onstop = () => {
     clearTimeout(stop);
     stream.getTracks().forEach((t) => t.stop());
     const type = recorder.mimeType.split(";")[0];
-    clip = new File(chunks, `note.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type });
-    $("record").textContent = "Record again";
-    $("recorded").textContent = "Voice note ready to send";
+    clip = new File(parts, `note.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type });
+    button.classList.remove("recording");
+    button.setAttribute("aria-label", "Record a voice note");
+    say("");
+    chips();
   };
   recorder.start();
-  $("record").textContent = "Stop recording";
-  $("recorded").textContent = "Recording…";
+  button.classList.add("recording");
+  button.setAttribute("aria-label", "Stop recording");
+  say("Recording, up to 28 seconds. Tap the microphone to stop.");
 };
 
+const grow = () => { const t = $("text"); t.style.height = "46px"; t.style.height = `${Math.min(t.scrollHeight, 128)}px`; };
+$("text").oninput = grow;
+$("text").onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("send").requestSubmit(); }
+};
 $("send").onsubmit = (event) => {
   event.preventDefault();
-  const form = event.target;
-  busy(event.submitter, "Sending…", async () => {
-    if (recorder?.state === "recording") return "Stop the recording first.";
-    const data = new FormData(form);
-    const photo = $("photo").files[0];
+  if ($("go").disabled) return;
+  if (recorder?.state === "recording") return say("Stop the recording first.");
+  const text = $("text").value.trim(), photo = $("photo").files[0];
+  if (!text && !photo && !clip) return say("Write a message, or add a photo or voice note.");
+  busy($("go"), "Sending…", async () => {
+    const data = new FormData();
+    data.set("from", me);
+    data.set("text", text);
     if (photo) data.set("photo", await shrink(photo), "photo.jpg");
     if (clip) data.set("voice", clip, clip.name);
     await api("/api/messages", { method: "POST", body: data });
-    localStorage.setItem("name", form.from.value);
-    form.text.value = ""; $("photo").value = ""; clip = null;
-    $("record").textContent = "Record a voice note";
-    $("recorded").textContent = "Up to 28 seconds";
+    $("text").value = ""; $("photo").value = ""; clip = null;
+    grow(); chips();
     await refresh();
-    return "Sent.";
+    $("chat").scrollTop = $("chat").scrollHeight;
   });
 };
 
-$("make").onclick = () => busy($("make"), "Making the bulletin. This can take up to a minute…", async () => {
+$("make").onclick = () => busy($("make"), "Making the bulletin…", async () => {
   await api("/api/bulletins", { method: "POST" });
   await refresh();
-  return "The bulletin is ready.";
+  $("chat").scrollTop = $("chat").scrollHeight;
 });
 
 async function open() {
   await refresh();
   localStorage.setItem("code", code);
-  $("send").from.value = localStorage.getItem("name") ?? "";
+  localStorage.setItem("name", me);
+  $("who").textContent = me;
+  $("who").setAttribute("aria-label", `You are ${me}. Change name`);
   $("enter").hidden = true;
-  $("app").hidden = false;
+  for (const id of ["chat", "compose", "who"]) $(id).hidden = false;
+  $("chat").scrollTop = $("chat").scrollHeight;
 }
 $("enter").onsubmit = (event) => {
   event.preventDefault();
+  me = $("name").value.trim();
   code = $("code").value.trim();
-  busy(event.submitter, "Opening…", open);
+  if (me) busy(event.submitter, "Opening…", open);
 };
-if (code) open().catch(() => {});
-// Pick up a new reply without interrupting playback or typing.
-setInterval(() => {
-  if (!$("app").hidden && !document.hidden && !document.querySelector("#bulletins audio")) refresh().catch(() => {});
-}, 20_000);
+$("who").onclick = () => {
+  for (const id of ["chat", "compose", "who"]) $(id).hidden = true;
+  $("enter").hidden = false;
+  $("name").value = me;
+  $("code").value = code;
+  $("name").select();
+};
+$("name").value = me;
+if (code && me) open().catch(() => {});
+setInterval(() => { if (!$("chat").hidden && !document.hidden) refresh().catch(() => {}); }, 5_000);
 </script>
 </body>
 </html>

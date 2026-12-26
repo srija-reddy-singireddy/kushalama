@@ -3,7 +3,7 @@ import { filterNews } from "./filter.ts";
 import { answerXml, EMPTY_XML, type Phone } from "./phone.ts";
 import type { Sarvam } from "./sarvam.ts";
 import { writeScript, type ScriptOptions } from "./script.ts";
-import type { Bulletin, Store } from "./store.ts";
+import type { Bulletin, Store, StoredMessage } from "./store.ts";
 
 export interface AppOptions {
   sarvam: Sarvam;
@@ -19,7 +19,6 @@ export interface AppOptions {
   /** Public https address of this server. */
   publicUrl: string;
   page: string;
-  fetch?: typeof fetch;
 }
 
 const MIN_GAP_MS = 2 * 60_000;
@@ -40,11 +39,18 @@ const same = (a: string, b: string) => {
 
 export function createApp(options: AppOptions): (request: Request) => Promise<Response> {
   const { sarvam, store, phone, speak, familyCode, secret, publicUrl, page } = options;
-  const fetchImpl = options.fetch ?? fetch;
   let making = false;
 
   const sign = (id: string) => createHmac("sha256", secret).update(id).digest("hex");
   const link = (action: string, id: string) => `${publicUrl}/call/${id}/${sign(id)}/${action}`;
+
+  async function understandPhoto(photo: File): Promise<string> {
+    const description = await sarvam.describePhoto(new Uint8Array(await photo.arrayBuffer()), photo.type);
+    if (!/\b(text|reads?|says|written|certificate|card|invitation|banner|poster|letter)\b/i.test(description)) return description;
+    // Cards and certificates carry names and dates, so they are read line by line as well.
+    const words = await sarvam.readDocument(photo, photo.name).catch((error) => (console.error(error), ""));
+    return words ? `${description}\nWords on it:\n${words.slice(0, 1500)}` : description;
+  }
 
   async function addMessage(form: FormData) {
     const from = String(form.get("from") ?? "").trim().slice(0, 60);
@@ -53,19 +59,32 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
     const voice = form.get("voice");
     if (!from) throw new UserError("Add your name first.");
 
+    const id = randomUUID();
     const parts = typed ? [typed] : [];
+    const shown = [...parts];
+    let photoType = "";
     if (photo instanceof File && photo.size > 0) {
       if (!/^image\/(jpeg|png|webp)$/.test(photo.type)) throw new UserError("Send the photo as a JPEG, PNG or WebP.");
-      parts.push(`[Photo: ${await sarvam.describePhoto(new Uint8Array(await photo.arrayBuffer()), photo.type)}]`);
+      parts.push(`[Photo: ${await understandPhoto(photo)}]`);
+      store.savePhoto(id, new Uint8Array(await photo.arrayBuffer()));
+      photoType = photo.type;
     }
     if (voice instanceof File && voice.size > 0) {
-      const { text } = await sarvam.transcribe(voice, voice.name);
+      const text = await sarvam.dictate(voice, voice.name).catch(async (error) => {
+        console.error(error);
+        return (await sarvam.transcribe(voice, voice.name)).text;
+      });
       if (!text.trim()) throw new UserError("We couldn't hear any words in that voice note. Try recording it again.");
       parts.push(text);
+      shown.push(text);
     }
     if (parts.length === 0) throw new UserError("Write a message, or add a photo or voice note.");
 
-    const message = { id: randomUUID(), from, text: parts.join("\n"), at: new Date().toISOString() };
+    const message: StoredMessage = {
+      id, from, text: parts.join("\n"), at: new Date().toISOString(), shown: shown.join("\n"),
+      ...(photoType ? { photo: photoType } : {}),
+      ...(voice instanceof File && voice.size > 0 ? { voice: true } : {}),
+    };
     store.data.messages.push(message);
     store.save();
     return message;
@@ -104,13 +123,14 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
 
   async function saveReply(bulletin: Bulletin, form: FormData) {
     const url = String(form.get("RecordUrl") ?? form.get("RecordFile") ?? "");
-    if (!url.startsWith("https://") || bulletin.reply) return;
-    const res = await fetchImpl(url, { signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`Could not download the reply (${res.status})`);
-    const audio = new Uint8Array(await res.arrayBuffer());
+    if (!url || !phone || bulletin.reply) return;
+    const audio = await phone.downloadRecording(url);
     store.saveAudio("reply", bulletin.id, audio);
-    const { text } = await sarvam.transcribe(new Blob([audio], { type: "audio/mpeg" }), "reply.mp3");
-    bulletin.reply = { at: new Date().toISOString(), text };
+    // Her voice matters more than the words on screen, so a failed transcript doesn't lose the reply.
+    const text = await sarvam.transcribe(new Blob([audio], { type: "audio/mpeg" }), "reply.mp3")
+      .then((heard) => heard.text, (error) => (console.error(error), ""));
+    const english = text && (await sarvam.toEnglish(text).catch((error) => (console.error(error), "")));
+    bulletin.reply = { at: new Date().toISOString(), text, ...(english ? { english } : {}) };
     store.save();
   }
 
@@ -144,12 +164,20 @@ export function createApp(options: AppOptions): (request: Request) => Promise<Re
     if (key === "GET /api/state") {
       return Response.json({
         canCall: Boolean(phone),
+        messages: store.data.messages.slice(-100),
         waiting: store.data.messages.filter((m) => !m.bulletinId),
         bulletins: store.data.bulletins.slice(-10).reverse(),
       });
     }
     if (key === "POST /api/messages") return Response.json(await addMessage(await request.formData()), { status: 201 });
     if (key === "POST /api/bulletins") return Response.json(await makeBulletin(), { status: 201 });
+
+    const picture = /^\/api\/messages\/([\w-]+)\/photo$/.exec(pathname);
+    const pictured = picture && store.data.messages.find((m) => m.id === picture[1]);
+    if (request.method === "GET" && pictured?.photo) {
+      const headers = { "content-type": pictured.photo, "x-content-type-options": "nosniff" };
+      return new Response(new Uint8Array(await store.readPhoto(pictured.id)), { headers });
+    }
 
     const one = /^\/api\/bulletins\/([\w-]+)\/(call|bulletin\.mp3|reply\.mp3)$/.exec(pathname);
     const bulletin = one && store.bulletin(one[1] ?? "");
