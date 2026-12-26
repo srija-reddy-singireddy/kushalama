@@ -9,3 +9,5 @@ out/
 *.m4a
 *.ogg
 *.opus
+# The made-up sample is the one exception
+!public/sample-*.mp3

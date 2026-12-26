@@ -1,22 +1,39 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { type CallRules, replyFor } from "../src/calling.ts";
 import { createApp } from "../src/app.ts";
-import { answerXml, Phone } from "../src/phone.ts";
+import { Vobiz } from "../src/phone.ts";
 import { Sarvam } from "../src/sarvam.ts";
 import { Store } from "../src/store.ts";
+import { Telegram, type TelegramMessage } from "../src/telegram.ts";
+import { SupabaseAuth } from "../src/auth.ts";
+import { Instagram } from "../src/instagram.ts";
+import type { ReelFacts } from "../src/reels.ts";
+import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
 
 const BASE = "https://example.test";
 
 /** The whole app with stand-ins for Sarvam and the phone service. */
-function setup(documentStatus = "completed") {
-  const dials: Array<{ to: string; answer_url: string }> = [];
+async function setup({ documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, onlyTo: null } as CallRules } = {}) {
+  // Noon in India, whenever the tests are run.
+  const clock = { now: new Date(`${new Date().toISOString().slice(0, 10)}T06:30:00Z`) };
+  const { db } = await localDatabase();
+  const folder = mkdtempSync(join(tmpdir(), "app-"));
+  const codes = new Map<string, string>();
+  const translations: string[] = [];
+  const dials: Array<{ to: string; answer_url: string; hangup_url: string }> = [];
   const sarvamFetch = (async (url: string, init: RequestInit) => {
-    if (url.endsWith("/speech-to-text")) return Response.json({ transcript: "చాలా సంతోషం", language_code: "te-IN" });
+    if (url.endsWith("/speech-to-text")) return Response.json(heard);
     if (url.endsWith("/v2/dictate")) return Response.json({ text: "I got a job.", transcript: "um I got a job" });
-    if (url.endsWith("/translate")) return Response.json({ translated_text: String(init.body).includes('"en-IN","target') ? "కావ్యకి అవార్డు వచ్చింది." : "Very happy" });
+    if (url.endsWith("/translate")) {
+      const { source_language_code: from, target_language_code: to } = JSON.parse(String(init.body));
+      translations.push(`${from} ${to}`);
+      return Response.json({ translated_text: from === "en-IN" ? { "te-IN": "కావ్యకి అవార్డు వచ్చింది.", "hi-IN": "काव्या को इनाम मिला।" }[to as string] : "Very happy" });
+    }
     if (url.endsWith("/job/parse")) return Response.json({ job_id: "j1" });
     if (url.endsWith("/j1/status")) return Response.json({ status: documentStatus });
     if (url.endsWith("/j1/results")) {
@@ -25,24 +42,46 @@ function setup(documentStatus = "completed") {
       ] }] }] });
     }
     if (url.endsWith("/v2/systemone")) {
-      return Response.json({ answers: { kind: { choice: "news", confidence: 0.9 }, sensitive: { noul: 0.02 } } });
+      return Response.json({ answers: { kind: { choice: "news", confidence: 0.9 }, sensitive: { noul: 0.02 }, same: { noul: 0.97 }, unsuitable: { noul: reel.suitable ? 0.02 : 0.9 }, supported: { noul: 0.95 } } });
     }
     const body = JSON.parse(String(init.body));
     if (body.model === "gemma4") {
       return Response.json({ choices: [{ finish_reason: "stop", message: { content: "A certificate." } }] });
     }
     const replies: Record<string, unknown> = {
-      family_news: { quiet: [], items: [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }] },
+      family_news: { quiet: [], items: news },
+      reel: { sure: true, description: "A girl lights a lamp." },
     };
     const reply = replies[body.response_format.json_schema.name];
     return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(reply) } }] });
   }) as typeof fetch;
 
+  /** Everything the bot sent, as [method, what]. */
+  const bot: Array<[string, any]> = [];
+  const telegram = await Telegram.connect("bot-token", (async (url: string, init: RequestInit) => {
+    assert.ok(url.startsWith("https://api.telegram.org/"));
+    if (url.includes("/file/")) return new Response(new Uint8Array([7, 7]));
+    const method = url.split("/").at(-1)!;
+    if (method === "getMe") return Response.json({ result: { username: "family_bot", can_read_all_group_messages: true } });
+    if (method === "getFile") return Response.json({ result: { file_path: "photos/1.jpg" } });
+    bot.push([method, init.body instanceof FormData ? Object.fromEntries(init.body) : JSON.parse(String(init.body))]);
+    return Response.json({ result: true });
+  }) as typeof fetch);
+  /** What our Instagram account sent, and what is in the next reel. */
+  const sent: any[] = [];
+  const reel: ReelFacts & { suitable: boolean } = { caption: "Diya", speech: "", pictures: ["A girl lights a lamp."], suitable: true };
+  const instagram = { watch: async () => reel, api: new Instagram({
+    accountId: "us", username: "kushalama", accessToken: "t", appSecret: "app-secret", verifyToken: "v",
+    fetch: (async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return Response.json({}); }) as typeof fetch,
+  }) };
   const app = createApp({
+    telegram, instagram,
     sarvam: new Sarvam({ apiKey: "test", fetch: sarvamFetch }),
-    store: new Store(mkdtempSync(join(tmpdir(), "app-"))),
-    phone: new Phone({
-      authId: "id", authToken: "token", from: "+911100000000", to: "+919900000000",
+    store: new Store(db, new LocalFiles(folder)),
+    auth: new LocalAuth(db, (email, code) => codes.set(email, code)),
+    callRules, now: () => clock.now,
+    phone: new Vobiz({
+      authId: "id", authToken: "token", from: "+911100000000",
       fetch: (async (url: string, init: RequestInit) => {
         if (url === "https://media.vobiz.ai/r.mp3") {
           assert.equal((init.headers as Record<string, string>)["x-auth-token"], "token");
@@ -56,14 +95,38 @@ function setup(documentStatus = "completed") {
         return Response.json({ request_uuid: "call-1" });
       }) as typeof fetch,
     }),
-    speak: async () => new Uint8Array([1, 2, 3]),
+    speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]),
     scriptOptions: {},
-    familyCode: "mango", secret: "s", publicUrl: BASE, page: "<p>page</p>",
+    secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>" }, assets: new Map(),
   });
-  const send = (method: string, path: string, body?: FormData, code = "mango") =>
-    app(new Request(path.startsWith("http") ? path : BASE + path, { method, headers: { "x-family-code": code }, ...(body ? { body } : {}) }));
-  return { send, dials };
+  const raw = (method: string, path: string, body?: FormData, headers: Record<string, string> = {}) =>
+    app.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method, headers, ...(body ? { body } : {}) }));
+
+  /** Signs someone in and gives back a way to act as them. */
+  async function person(email: string) {
+    await raw("POST", "/auth/code", form({ email }), { origin: BASE });
+    const res = await raw("POST", "/auth/check", form({ email, code: codes.get(email)! }), { origin: BASE });
+    assert.equal(res.status, 200);
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    return (method: string, path: string, body?: FormData) => raw(method, path, body, { origin: BASE, cookie });
+  }
+  /** Someone with a new family, and the start of that family's address. */
+  async function owner(email: string, name = "Kavya") {
+    const send = await person(email);
+    const { id } = await json(await send("POST", "/api/families", form({ name, family: "Home" })));
+    return { send, id, at: `/api/families/${id}` };
+  }
+  /** A relative who joined that family. */
+  async function relative(email: string, name: string, family: { send: Awaited<ReturnType<typeof person>>; id: string }) {
+    const { families } = await json(await family.send("GET", "/api/me"));
+    const send = await person(email);
+    await send("POST", "/api/families", form({ name, code: families.find((f: any) => f.id === family.id).joinCode }));
+    return send;
+  }
+  return { raw, person, owner, relative, dials, db, codes, folder, translations, clock, bot, sent, reel, callDue: app.callDue, onTelegram: app.onTelegram };
 }
+
+const json = (res: Response) => res.json() as Promise<any>;
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -71,62 +134,558 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-test("a message becomes one call, and the spoken reply comes back", async () => {
-  const { send, dials } = setup();
-  assert.equal((await send("POST", "/api/messages", form({ from: "Kavya", text: "I won!" }))).status, 201);
-  const bulletin = await (await send("POST", "/api/bulletins")).json();
-  assert.match(bulletin.script, /కావ్య/);
+test("a message becomes one call, only to someone who agreed, and the spoken reply comes back", async () => {
+  const { raw, owner, dials, db } = await setup();
+  const { send, id, at } = await owner("kavya@example.test");
+  assert.equal((await send("POST", `${at}/messages`, form({ text: "I won!" }))).status, 201);
+  const bulletin = await json(await send("POST", `${at}/bulletins`));
+  assert.match((await json(await send("GET", `${at}/chat`))).bulletins[0].recordings[0].script, /కావ్య/);
 
-  assert.equal((await send("POST", `/api/bulletins/${bulletin.id}/call`)).status, 200);
-  assert.equal((await send("POST", `/api/bulletins/${bulletin.id}/call`)).status, 409);
+  const [listener] = await db.system((query) => query<{ id: string }>(
+    "insert into public.listeners (family_id, name, phone) values ($1, 'Ammamma', '+919900000000') returning id", [id]));
+  const agree = (agreed: boolean) => db.system((query) => query(
+    "insert into public.consents (family_id, listener_id, kind, agreed) values ($1, $2, 'calls', $3)", [id, listener!.id, agreed]));
+  const call = () => send("POST", `${at}/bulletins/${bulletin.id}/call`, form({ listener: listener!.id }));
+  assert.equal((await call()).status, 409, "nobody has agreed yet");
+  await agree(true);
+  await agree(false);
+  assert.equal((await call()).status, 409, "the newest answer is no");
+  await agree(true);
+  assert.equal((await call()).status, 200);
+  assert.equal((await call()).status, 409, "too soon");
   assert.equal(dials.length, 1);
   assert.equal(dials[0]?.to, "+919900000000");
 
-  const xml = await (await send("POST", dials[0]!.answer_url, undefined, "")).text();
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
   const audioUrl = /<Play>(.*)<\/Play>/.exec(xml)![1]!;
   const recordedUrl = /callbackUrl="([^"]+)"/.exec(xml)![1]!;
-  assert.deepEqual([...new Uint8Array(await (await send("GET", audioUrl, undefined, "")).arrayBuffer())], [1, 2, 3]);
+  assert.deepEqual([...new Uint8Array(await (await raw("GET", audioUrl)).arrayBuffer())], [1, 2, 3]);
+  assert.equal((await raw("GET", audioUrl.replace(/[0-9a-f]{64}/, "0".repeat(64)))).status, 404);
 
-  await send("POST", recordedUrl, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }), "");
-  const state = await (await send("GET", "/api/state")).json();
-  assert.equal(state.bulletins[0].reply.text, "చాలా సంతోషం");
-  assert.equal(state.bulletins[0].reply.english, "Very happy");
-  assert.equal(state.waiting.length, 0);
+  for (let i = 0; i < 2; i++) await raw("POST", recordedUrl, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  const chat = await json(await send("GET", `${at}/chat`));
+  assert.equal(chat.bulletins[0].replies.length, 1);
+  assert.equal(chat.bulletins[0].replies[0].text, "చాలా సంతోషం");
+  assert.equal(chat.bulletins[0].replies[0].english, "Very happy");
+  assert.deepEqual([chat.bulletins[0].replies[0].from, chat.bulletins[0].replies[0].forNames], ["Ammamma", ["Kavya"]]);
+  await raw("POST", dials[0]!.hangup_url);
+  assert.equal(chat.bulletins[0].calls[0].status, "answered");
+  assert.equal(chat.waiting, 0);
+  const reply = await send("GET", `${at}/replies/${chat.bulletins[0].replies[0].id}/audio`);
+  assert.deepEqual([...new Uint8Array(await reply.arrayBuffer())], [4, 5]);
 });
 
 test("a certificate is read in order, a voice note is tidied, and a failed read keeps the description", async () => {
   const media = () => {
-    const data = form({ from: "Kavya" });
+    const data = new FormData();
     data.set("photo", new File([new Uint8Array([1])], "p.png", { type: "image/png" }));
     data.set("voice", new File([new Uint8Array([1])], "v.webm", { type: "audio/webm" }));
     return data;
   };
-  const { send } = setup();
-  const good = await (await send("POST", "/api/messages", media())).json();
+  const { send, at } = await (await setup()).owner("kavya@example.test");
+  const good = await json(await send("POST", `${at}/messages`, media()));
   assert.equal(good.shown, "I got a job.");
-  assert.equal((await send("GET", `/api/messages/${good.id}/photo`)).headers.get("content-type"), "image/png");
-  assert.equal((await send("GET", `/api/messages/${good.id}/photo`, undefined, "guess")).status, 401);
+  assert.equal((await send("GET", `${at}/messages/${good.id}/photo`)).headers.get("content-type"), "image/png");
   assert.equal(good.text, "[Photo: A certificate.\nWords on it:\nFirst Prize\nAwarded to Meena]\nI got a job.");
-  const failed = await (await setup("failed").send("POST", "/api/messages", media())).json();
+  const other = await (await setup({ documentStatus: "failed" })).owner("kavya@example.test");
+  const failed = await json(await other.send("POST", `${other.at}/messages`, media()));
   assert.equal(failed.text, "[Photo: A certificate.]\nI got a job.");
 });
 
-test("a wrong family code or a changed call link is refused", async () => {
-  const { send, dials } = setup();
-  assert.equal((await send("GET", "/api/state", undefined, "guess")).status, 401);
-  await send("POST", "/api/messages", form({ from: "Kavya", text: "I won!" }));
-  const { id } = await (await send("POST", "/api/bulletins")).json();
-  assert.equal((await send("GET", `/call/${id}/${"0".repeat(64)}/audio`, undefined, "")).status, 404);
-  assert.equal(dials.length, 0);
+test("another family can't be opened, even with its exact address", async () => {
+  const { raw, owner } = await setup();
+  const ours = await owner("kavya@example.test");
+  const theirs = await owner("ravi@example.test", "Ravi");
+  const photo = form({ text: "I won!" });
+  photo.set("photo", new File([new Uint8Array([1])], "p.png", { type: "image/png" }));
+  const message = await json(await ours.send("POST", `${ours.at}/messages`, photo));
+  const bulletin = await json(await ours.send("POST", `${ours.at}/bulletins`));
+  const [recording] = (await json(await ours.send("GET", `${ours.at}/chat`))).bulletins[0].recordings;
+
+  for (const [method, path] of [
+    ["GET", "/chat"], ["GET", `/messages/${message.id}/photo`], ["GET", `/recordings/${recording.id}/audio`],
+    ["POST", "/messages"], ["POST", "/bulletins"], ["POST", `/bulletins/${bulletin.id}/call`],
+  ] as const) {
+    const body = path === "/messages" ? form({ text: "hello" }) : path.endsWith("/call") ? form({ listener: message.id }) : undefined;
+    assert.equal((await theirs.send(method, ours.at + path, body)).status, 404, path);
+    assert.equal((await raw(method, ours.at + path, body, { origin: BASE })).status, 401, path);
+    // Our own ids asked for through their own family.
+    if ([message, bulletin, recording].some(({ id }) => path.includes(id))) {
+      assert.equal((await theirs.send(method, theirs.at + path, body)).status, 404, path);
+    }
+  }
+  assert.equal((await ours.send("GET", `${ours.at}/messages/${message.id}/photo`)).status, 200);
+  assert.equal((await json(await theirs.send("GET", "/api/me"))).families.length, 1);
+});
+
+test("a relative joins with the family code, and a wrong code opens nothing", async () => {
+  const { person, owner } = await setup();
+  const { send, id } = await owner("kavya@example.test");
+  const { joinCode } = (await json(await send("GET", "/api/me"))).families[0];
+  const ravi = await person("ravi@example.test");
+  assert.equal((await ravi("POST", "/api/families", form({ name: "Ravi", code: "WRONG" }))).status, 404);
+  assert.equal((await json(await ravi("POST", "/api/families", form({ name: "Ravi", code: ` ${joinCode.toLowerCase()} ` })))).id, id);
+  await ravi("POST", `/api/families/${id}/messages`, form({ text: "I won!" }));
+  const { messages } = await json(await send("GET", `/api/families/${id}/chat`));
+  assert.deepEqual([messages[0].from, messages[0].mine], ["Ravi", false]);
+});
+
+test("sign-in codes work once, guesses run out, and other websites can't post", async () => {
+  const { raw, person, codes } = await setup();
+  const check = (code: string) => raw("POST", "/auth/check", form({ email: "a@example.test", code }), { origin: BASE });
+  await raw("POST", "/auth/code", form({ email: "a@example.test" }), { origin: BASE });
+  const code = codes.get("a@example.test")!;
+  assert.equal((await check(code)).status, 200);
+  assert.equal((await check(code)).status, 401);
+  for (let i = 0; i < 6; i++) await check("000000");
+  assert.equal((await check("000000")).status, 429);
+  assert.equal((await raw("POST", "/auth/code", form({ email: "b@example.test" }), { origin: "https://evil.test" })).status, 403);
+
+  const send = await person("c@example.test");
+  await send("POST", "/auth/out");
+  assert.equal((await send("GET", "/api/me")).status, 200);
+});
+
+test("an expired sign-in is renewed once, even when requests arrive together", async () => {
+  const { raw, codes } = await setup();
+  await raw("POST", "/auth/code", form({ email: "a@example.test" }), { origin: BASE });
+  const res = await raw("POST", "/auth/check", form({ email: "a@example.test", code: codes.get("a@example.test")! }), { origin: BASE });
+  const cookies = res.headers.getSetCookie();
+  assert.ok(cookies.every((c) => /HttpOnly; SameSite=Lax;.*; Secure/.test(c)));
+  const refresh = cookies.find((c) => c.startsWith("refresh="))!.split(";")[0]!;
+  const answers = await Promise.all([1, 2, 3].map(() => raw("GET", "/api/me", undefined, { cookie: refresh })));
+  for (const answer of answers) {
+    assert.equal(answer.headers.getSetCookie().length, 2);
+    assert.equal((await json(answer)).signedIn, true);
+  }
+});
+
+test("Sarvam stops at the daily limit, and the messages are kept for later", async () => {
+  const { send, at } = await (await setup({ limits: { person: 10, site: 10_000 } })).owner("kavya@example.test");
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const res = await send("POST", `${at}/bulletins`);
+  assert.equal(res.status, 429);
+  assert.match((await json(res)).error, /all for today/);
+  assert.equal((await json(await send("GET", `${at}/chat`))).waiting, 1);
+  // The lock was let go.
+  assert.equal((await send("POST", `${at}/bulletins`)).status, 429);
 });
 
 test("empty messages get a clear error", async () => {
-  const { send } = setup();
-  const res = await send("POST", "/api/messages", form({ from: "Kavya", text: " " }));
+  const { send, at } = await (await setup()).owner("kavya@example.test");
+  const res = await send("POST", `${at}/messages`, form({ text: " " }));
   assert.equal(res.status, 400);
-  assert.match((await res.json()).error, /Write a message/);
+  assert.match((await json(res)).error, /Write a message/);
 });
 
 test("call instructions escape links", () => {
-  assert.match(answerXml("https://a/?x=1&y=2", "https://b", "https://c"), /x=1&#38;y=2/);
+  assert.match(new Vobiz({ authId: "a", authToken: "b", from: "+911100000000" }).answer({ audio: "https://a/?x=1&y=2", recorded: "", empty: "", answer: "", ended: "" }), /x=1&#38;y=2/);
+});
+
+test("held news waits for the right person, then goes into the next bulletin once", async () => {
+  const held = [{ id: "1", meaning: "Padma has high blood pressure.", importance: 2, hold: true }];
+  const { owner, relative } = await setup({ news: held });
+  const family = await owner("kavya@example.test");
+  const padma = await relative("padma@example.test", "Padma", family);
+  const ravi = await relative("ravi@example.test", "Ravi", family);
+  await padma("POST", `${family.at}/messages`, form({ text: "Naa BP ekkuva undi" }));
+  await family.send("POST", `${family.at}/bulletins`);
+  const see = async (send: typeof ravi) => json(await send("GET", `${family.at}/chat`));
+  assert.deepEqual((await see(ravi)).bulletins[0].recordings, []);
+  const [item] = (await see(ravi)).bulletins[0].news;
+  assert.deepEqual([item.status, item.canDecide], ["held", false]);
+  assert.equal((await see(padma)).bulletins[0].news[0].canDecide, true);
+  assert.equal((await ravi("POST", `${family.at}/news/${item.id}/approve`)).status, 403);
+
+  assert.equal((await padma("POST", `${family.at}/news/${item.id}/approve`)).status, 200);
+  assert.equal((await see(ravi)).approved, 1);
+  assert.equal((await family.send("POST", `${family.at}/news/${item.id}/private`)).status, 200, "the owner can still say no");
+  assert.equal((await ravi("POST", `${family.at}/bulletins`)).status, 400, "so there is nothing to make");
+  await padma("POST", `${family.at}/news/${item.id}/approve`);
+  await ravi("POST", `${family.at}/bulletins`);
+  const after = await see(ravi);
+  assert.match(after.bulletins[0].recordings[0].script, /కావ్య/);
+  assert.equal(after.approved, 0);
+  assert.deepEqual(after.bulletins.map((b: any) => b.news.map((n: any) => n.status)), [["read"], []]);
+  assert.equal((await padma("POST", `${family.at}/news/${item.id}/private`)).status, 403, "it has been read out");
+});
+
+test("news that doesn't fit is read next time, and what isn't news is listed as skipped", async () => {
+  const news = Array.from({ length: 6 }, (_, i) => ({ id: String(i + 1), meaning: `Item ${i + 1}.`, importance: 2, hold: false }));
+  const { owner, db } = await setup({ news });
+  const { send, at, id } = await owner("kavya@example.test");
+  for (let i = 0; i < 6; i++) await send("POST", `${at}/messages`, form({ text: `News ${i}` }));
+  await send("POST", `${at}/bulletins`);
+  // A message the bulletin covered without finding any news in it.
+  await db.system((query) => query(
+    "insert into public.messages (family_id, sender, text, shown, bulletin_id) select $1, 'Suresh', 'Good morning', 'Good morning', id from public.bulletins", [id]));
+  let chat = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([chat.waiting, chat.approved], [0, 1]);
+  assert.deepEqual(chat.bulletins[0].skipped.map((m: any) => m.shown), ["Good morning"]);
+  const want = async (from: { send: typeof send; at: string }, message: string) => (await from.send("POST", `${from.at}/messages/${message}/want`)).status;
+  assert.equal(await want(await owner("ravi@example.test", "Ravi"), chat.bulletins[0].skipped[0].id), 409, "another family can't touch it");
+  assert.equal(await want({ send, at }, chat.messages[0].id), 409, "it was read out, not skipped");
+  await send("POST", `${at}/bulletins`);
+  chat = await json(await send("GET", `${at}/chat`));
+  assert.equal(chat.approved, 0);
+  assert.deepEqual(chat.bulletins.map((b: any) => b.news.length), [1, 5]);
+  assert.equal(await want({ send, at }, chat.bulletins[1].skipped[0].id), 200);
+  assert.equal((await json(await send("GET", `${at}/chat`))).waiting, 1);
+});
+
+test("only the owner manages listeners, and a listener is checked before saving", async () => {
+  const { owner, relative } = await setup();
+  const family = await owner("kavya@example.test");
+  const ravi = await relative("ravi@example.test", "Ravi", family);
+  const details = { name: "Ammamma", phone: "98765 43210", language: "te-IN", callTime: "18:30", agreed: "yes" };
+  const save = (send: typeof ravi, changes = {}, id = "") => send("POST", `${family.at}/listeners${id}`, form({ ...details, ...changes }));
+  assert.equal((await save(ravi)).status, 403);
+  for (const bad of [{ phone: "12345" }, { callTime: "21:00" }, { callTime: "08:59" }, { language: "fr-FR" }, { name: " " }]) {
+    assert.equal((await save(family.send, bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await save(family.send)).status, 201);
+  assert.equal((await save(family.send, { name: "Thatha", phone: "+14155550100", agreed: "" })).status, 201);
+  const people = async () => json(await ravi("GET", `${family.at}/people`));
+  const [first, second] = (await people()).listeners;
+  assert.deepEqual([first.phone, first.callTime, first.agreed, second.agreed], ["+919876543210", "18:30", true, false]);
+  assert.equal((await save(family.send, { agreed: "" }, `/${first.id}`)).status, 200);
+  assert.equal((await people()).listeners[0].agreed, false);
+  assert.equal((await ravi("DELETE", `${family.at}/listeners/${first.id}`)).status, 403);
+  assert.equal((await family.send("DELETE", `${family.at}/listeners/${first.id}`)).status, 200);
+  assert.equal((await people()).listeners.length, 1);
+});
+
+test("a removed relative is shut out, and the old code no longer works", async () => {
+  const { owner, relative } = await setup();
+  const family = await owner("kavya@example.test");
+  const ravi = await relative("ravi@example.test", "Ravi", family);
+  const code = (await json(await ravi("GET", "/api/me"))).families[0].joinCode;
+  const { members } = await json(await family.send("GET", `${family.at}/people`));
+  const id = (name: string) => members.find((m: any) => m.name === name).id;
+  assert.equal((await ravi("DELETE", `${family.at}/members/${id("Kavya")}`)).status, 403);
+  assert.equal((await ravi("POST", `${family.at}/code`)).status, 403);
+  assert.equal((await family.send("DELETE", `${family.at}/members/${id("Kavya")}`)).status, 409);
+  assert.equal((await family.send("DELETE", `${family.at}/members/${id("Ravi")}`)).status, 200);
+  assert.equal((await ravi("GET", `${family.at}/chat`)).status, 404);
+  assert.equal((await ravi("POST", "/api/families", form({ name: "Ravi", code }))).status, 404);
+});
+
+test("deleting a family removes its rows and files, and nobody else's", async () => {
+  const { owner, relative, db, folder } = await setup();
+  const [ours, theirs] = [await owner("kavya@example.test"), await owner("ravi@example.test")];
+  for (const { send, at } of [ours, theirs]) {
+    const message = form({ text: "I won!" });
+    message.set("photo", new File([new Uint8Array([1])], "p.png", { type: "image/png" }));
+    await send("POST", `${at}/messages`, message);
+    await send("POST", `${at}/bulletins`);
+  }
+  const padma = await relative("padma@example.test", "Padma", ours);
+  assert.equal((await padma("POST", `${ours.at}/delete`, form({ name: "Home" }))).status, 403);
+  assert.equal((await ours.send("POST", `${ours.at}/delete`, form({ name: "home" }))).status, 400);
+  assert.equal(readdirSync(folder).length, 4);
+  assert.equal((await ours.send("POST", `${ours.at}/delete`, form({ name: "Home" }))).status, 200);
+  assert.equal((await ours.send("GET", `${ours.at}/chat`)).status, 404);
+  assert.deepEqual(readdirSync(folder).map((f) => f.startsWith(theirs.id)), [true, true]);
+  assert.equal((await db.system((query) => query("select 1 from public.messages"))).length, 1);
+});
+
+test("the website, the family page and the sample open without signing in", async () => {
+  const { raw } = await setup();
+  assert.equal(await (await raw("GET", "/")).text(), "<p>site</p>");
+  assert.equal(await (await raw("GET", "/sample")).text(), "<p>app</p>");
+  assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
+});
+
+test("each listener hears their own language, and a reply in another one is still understood", async () => {
+  const { raw, owner, dials, translations } = await setup({ heard: { transcript: "ரொம்ப சந்தோஷம்", language_code: "ta-IN" } });
+  const { send, at } = await owner("kavya@example.test");
+  const listen = (name: string, language: string, agreed: string) =>
+    send("POST", `${at}/listeners`, form({ name, phone: "9876543210", language, callTime: "18:30", agreed }));
+  const dadi = async () => (await json(await send("GET", `${at}/chat`))).callable[0].id;
+  await listen("Ammamma", "te-IN", "");
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const early = await json(await send("POST", `${at}/bulletins`));
+  await listen("Dadi", "hi-IN", "yes");
+  const wrong = await send("POST", `${at}/bulletins/${early.id}/call`, form({ listener: await dadi() }));
+  assert.equal(wrong.status, 409, "Dadi must never be played a bulletin in Telugu");
+  assert.match((await json(wrong)).error, /their language/);
+
+  await send("POST", `${at}/messages`, form({ text: "I won again!" }));
+  const { id } = await json(await send("POST", `${at}/bulletins`));
+  const bulletin = async () => (await json(await send("GET", `${at}/chat`))).bulletins[0];
+  assert.deepEqual((await bulletin()).recordings.map((r: any) => r.language), ["te-IN", "hi-IN"]);
+  assert.match((await bulletin()).recordings[1].script, /काव्या/);
+
+  assert.equal((await send("POST", `${at}/bulletins/${id}/call`, form({ listener: await dadi() }))).status, 200);
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  const audio = await raw("GET", /<Play>(.*)<\/Play>/.exec(xml)![1]!);
+  assert.deepEqual([...new Uint8Array(await audio.arrayBuffer())], [1, 2, 9], "the Hindi recording is played");
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  assert.equal((await bulletin()).replies[0].language, "ta-IN");
+  assert.equal(translations.at(-1), "ta-IN en-IN");
+});
+
+test("the reporter's uploads only add what is new, even from another phone after a handover", async () => {
+  const { owner, relative, db } = await setup();
+  const family = await owner("kavya@example.test");
+  const ravi = await relative("ravi@example.test", "Ravi", family);
+  const start = Date.now() - 3 * 86_400_000;
+  /** A line as a phone in the time zone `zone` would write it. */
+  const line = (minutes: number, from: string, text: string, zone: number) => {
+    const d = new Date(start + minutes * 60_000 - zone * 60_000).toISOString();
+    return `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}, ${d.slice(11, 16)} - ${from}: ${text}`;
+  };
+  const upload = (send: typeof ravi, lines: string[], zone = -330) => {
+    const data = form({ zone: String(zone) });
+    data.set("chat", new Blob([lines.join("\n")]), "chat");
+    return send("POST", `${family.at}/export`, data);
+  };
+  const chat = async (send = family.send) => json(await send("GET", `${family.at}/chat`));
+  assert.deepEqual([(await chat()).reporter.name, (await chat()).reporter.due], ["Kavya", true]);
+
+  const india = [line(-9 * 1440, "Amma", "Very old", -330), line(0, "Amma", "ok", -330), line(0, "Amma", "ok", -330), line(5, "Anil", "New job!", -330)];
+  assert.deepEqual(await json(await upload(family.send, india)), { added: 3, leftOut: 0 });
+  assert.deepEqual(await json(await upload(family.send, india)), { added: 0, leftOut: 0 });
+  assert.equal((await upload(ravi, india)).status, 403, "Ravi isn't the reporter");
+  let now = await chat();
+  assert.deepEqual(now.messages.map((m: any) => [m.from, m.mine]), [["Amma", false], ["Amma", false], ["Anil", false]]);
+  assert.deepEqual([now.waiting, now.reporter.due], [3, false]);
+
+  const { members } = await json(await family.send("GET", `${family.at}/people`));
+  const [kavya, him] = ["Kavya", "Ravi"].map((name) => members.find((m: any) => m.name === name).id);
+  const change = (send: typeof ravi, member: string, days = "7") => send("POST", `${family.at}/reporter`, form({ member, days }));
+  assert.equal((await change(ravi, him)).status, 403);
+  assert.equal((await change(family.send, him)).status, 200);
+  assert.deepEqual([(await chat(ravi)).reporter.me, (await chat(ravi)).reporter.days], [true, 7]);
+  assert.equal((await upload(family.send, india)).status, 403, "Kavya handed it over");
+
+  // Ravi is abroad, and his phone has other names for the same people.
+  const abroad = [line(0, "Mum", "ok", 300), line(0, "Mum", "ok", 300), line(5, "+91 98765 43210", "New job!", 300), line(3000, "Mum", "We got a car", 300)];
+  assert.deepEqual(await json(await upload(ravi, abroad, 300)), { added: 1, leftOut: 0 });
+  assert.equal((await chat()).messages.at(-1).text, "We got a car");
+  assert.equal((await change(ravi, kavya, "0")).status, 200, "the reporter can hand it over too");
+  assert.deepEqual([(await chat()).reporter.days, (await chat()).reporter.due], [null, false]);
+
+  // If the reporter leaves, it goes back to whoever created the family.
+  await change(family.send, him);
+  await ravi("DELETE", `${family.at}/members/${him}`);
+  assert.equal((await chat()).reporter.name, "Kavya");
+  assert.equal((await upload(family.send, ["hello"])).status, 400);
+  assert.equal((await family.send("POST", `${family.at}/delete`, form({ name: "Home" }))).status, 200);
+  assert.equal((await db.system((query) => query("select 1 from public.messages"))).length, 0);
+});
+
+test("calls keep to the hours, the daily limit and the test phone, however they are started", async () => {
+  const rules: CallRules = { perDay: 2, onlyTo: ["+919876543210"] };
+  const { raw, owner, dials, clock, callDue } = await setup({ callRules: rules });
+  const { send, at } = await owner("kavya@example.test");
+  const listen = (name: string, phone: string, autoCall = "") =>
+    send("POST", `${at}/listeners`, form({ name, phone, language: "te-IN", callTime: "18:30", agreed: "yes", autoCall }));
+  await listen("Ammamma", "9876543210", "yes");
+  await listen("Thatha", "9876543211", "yes");
+  await listen("Peddamma", "+14155550100");
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const { id } = await json(await send("POST", `${at}/bulletins`));
+  const chat = async () => json(await send("GET", `${at}/chat`));
+  const [ammamma, thatha, peddamma] = (await chat()).callable;
+  const call = async (listener: { id: string }) => {
+    const res = await send("POST", `${at}/bulletins/${id}/call`, form({ listener: listener.id }));
+    return res.ok ? "rang" : (await json(res)).error as string;
+  };
+  const day = clock.now.toISOString().slice(0, 10);
+  const setTime = (india: string) => { clock.now = new Date(`${day}T${india}:00+05:30`); };
+
+  for (const quiet of ["08:59", "21:00", "03:00"]) {
+    setTime(quiet);
+    assert.match(await call(ammamma), /too late or too early/, quiet);
+  }
+  setTime("18:29");
+  await callDue();
+  assert.equal(dials.length, 0, "not their time yet");
+  assert.match(await call(thatha), /test phone/);
+  assert.match(await call(peddamma), /Indian numbers/);
+  setTime("18:31");
+  await callDue();
+  await callDue();
+  assert.deepEqual(dials.map((d) => d.to), ["+919876543210"], "once, and only the test phone");
+  await raw("POST", dials[0]!.hangup_url);
+  assert.equal((await chat()).bulletins[0].calls[0].status, "missed");
+
+  rules.onlyTo = null;
+  setTime("18:40");
+  assert.equal(await call(ammamma), "rang");
+  setTime("18:50");
+  assert.match(await call(ammamma), /all the calls for today/);
+  assert.match(await call(thatha), /all the calls for today/, "the limit is for the whole family");
+  // Another family can't be used to get round it.
+  const other = await owner("ravi@example.test", "Ravi");
+  await other.send("POST", `${other.at}/listeners`, form({ name: "Her", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  await other.send("POST", `${other.at}/messages`, form({ text: "I won!" }));
+  const theirs = await json(await other.send("POST", `${other.at}/bulletins`));
+  const [her] = (await json(await other.send("GET", `${other.at}/chat`))).callable;
+  assert.equal((await other.send("POST", `${other.at}/bulletins/${theirs.id}/call`, form({ listener: her.id }))).status, 409);
+  assert.equal(dials.length, 2);
+});
+
+test("a reply goes to whoever it names, or else to those whose news was read", () => {
+  assert.deepEqual(replyFor("Anil, call me on Sunday.", ["Kavya", "Anil Kumar"], ["Ravi"]), ["Anil Kumar"]);
+  assert.deepEqual(replyFor("I am very happy!", ["Kavya", "Someone"], ["Ravi"]), ["Kavya"]);
+  assert.deepEqual(replyFor("Tell Ravi to eat.", ["Kavya"], ["Ravi"]), ["Ravi"]);
+});
+
+test("a Telegram group feeds the family, hears the reply, and /stop deletes all of it but nothing else", async () => {
+  const { raw, owner, dials, bot, onTelegram, db, folder } = await setup({ news: [
+    { id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }, { id: "2", meaning: "Anil got a job.", importance: 2, hold: false }] });
+  const family = await owner("kavya@example.test");
+  const { send, at } = family;
+  const chat = async () => json(await send("GET", `${at}/chat`));
+  let next = 1;
+  const inGroup = (message: Partial<TelegramMessage>, chatId = -100) => onTelegram({ update_id: next, message: {
+    message_id: next++, date: Math.floor(Date.now() / 1000) - 60, chat: { id: chatId, type: "supergroup", title: "Our family" },
+    from: { is_bot: false, first_name: "Anil", last_name: "Kumar" }, ...message } });
+
+  await inGroup({ text: "Before anyone connected it" });
+  await inGroup({ text: "/start@family_bot WRONGCODE1" });
+  assert.match(bot.at(-1)![1].text, /too old or was already used/);
+  assert.equal((await db.system((query) => query("select 1 from public.messages"))).length, 0, "nothing is stored before connecting");
+
+  const link = async () => (await json(await send("POST", `${at}/telegram`))).url as string;
+  const code = new URL(await link()).searchParams.get("startgroup")!;
+  await inGroup({ text: `/start@other_bot ${code}` });
+  assert.equal((await chat()).groups.length, 0, "that was for another bot");
+  await inGroup({ text: `/start@family_bot ${code}` });
+  assert.match(bot.at(-1)![1].text, /connected to Home[^]*\/stop/);
+  await inGroup({ text: `/start@family_bot ${code}` }, -200);
+  assert.match(bot.at(-1)![1].text, /already used/);
+
+  // The group is upgraded, which gives it a new number.
+  await inGroup({ migrate_to_chat_id: -300 });
+  const twice = { message_id: 50, text: "I got a job!" };
+  await inGroup(twice, -300);
+  await inGroup(twice, -300);
+  await inGroup({ message_id: 51, caption: "My certificate", photo: [{ file_id: "small" }, { file_id: "big" }] }, -300);
+  await inGroup({ text: "ignore me", from: { is_bot: true, first_name: "Bot" } }, -300);
+  await send("POST", `${at}/messages`, form({ text: "From the website" }));
+  const before = (await chat()).messages;
+  assert.deepEqual(before.map((m: any) => [m.from, m.shown, m.mine]), [["Anil Kumar", "I got a job!", false], ["Anil Kumar", "My certificate", false], ["Kavya", "From the website", true]]);
+
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  const { id } = await json(await send("POST", `${at}/bulletins`));
+  await send("POST", `${at}/bulletins/${id}/call`, form({ listener: (await chat()).callable[0].id }));
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  const [method, sent] = bot.at(-1)!;
+  assert.deepEqual([method, sent.chat_id], ["sendVoice", "-300"]);
+  assert.match(sent.caption, /Ammamma's reply, for Anil Kumar/);
+  assert.equal(readdirSync(folder).length, 3, "a photo, a recording and a reply");
+
+  await inGroup({ text: "/stop" }, -300);
+  assert.equal(bot.at(-1)![0], "leaveChat");
+  const after = await chat();
+  assert.deepEqual([after.messages.map((m: any) => m.shown), after.groups, after.waiting], [["From the website"], [], 0]);
+  assert.deepEqual([after.bulletins[0].recordings, after.bulletins[0].replies], [[], []]);
+  assert.deepEqual(after.bulletins[0].news.map((n: any) => n.summary), ["Kavya: From the website"], "what the others shared stays");
+  assert.equal(readdirSync(folder).length, 0);
+  await inGroup({ text: "After stopping" }, -300);
+  assert.equal((await chat()).messages.length, 1);
+
+  // Being removed from a group counts as stopping, and so does disconnecting on the dashboard.
+  await inGroup({ text: `/start ${new URL(await link()).searchParams.get("startgroup")}` });
+  await inGroup({ text: "Hello" });
+  await onTelegram({ update_id: next++, my_chat_member: { chat: { id: -100 }, new_chat_member: { status: "kicked" } } });
+  assert.deepEqual([(await chat()).messages.length, (await chat()).groups], [1, []]);
+  await inGroup({ text: `/start ${new URL(await link()).searchParams.get("startgroup")}` });
+  const other = await owner("ravi@example.test", "Ravi");
+  const [group] = (await chat()).groups;
+  assert.equal((await other.send("DELETE", `${other.at}/telegram/${group.id}`)).status, 404);
+  assert.equal((await send("DELETE", `${at}/telegram/${group.id}`)).status, 200);
+  assert.equal(bot.at(-1)![0], "leaveChat");
+});
+
+test("a linked member's reel is described for the listener they choose, and strangers leave no trace", async () => {
+  const { raw, owner, db, sent, reel, dials } = await setup();
+  const family = await owner("anil@example.test", "Anil");
+  const { send, at } = family;
+  const chat = async () => json(await send("GET", `${at}/chat`));
+  const count = async (table: string) => (await db.system((query) => query(`select 1 from public.${table}`))).length;
+  let mid = 1;
+  const dm = async (message: object, sender = "111", secret = "app-secret") => {
+    const body = JSON.stringify({ object: "instagram", entry: [{ id: "us", messaging: [{ sender: { id: sender }, message: { mid: `m${mid++}`, ...message } }] }] });
+    const before = sent.length;
+    const res = await raw("POST", "/instagram", body as unknown as FormData, { "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` });
+    for (let i = 0; i < 100 && res.ok && sent.length === before; i++) await new Promise((done) => setTimeout(done, 20));
+    return res.status;
+  };
+  const share = { attachments: [{ type: "ig_reel", payload: { url: "https://scontent.cdninstagram.com/v.mp4" } }] };
+
+  assert.equal(await (await raw("GET", "/instagram?hub.mode=subscribe&hub.verify_token=v&hub.challenge=42")).text(), "42");
+  assert.equal((await raw("GET", "/instagram?hub.mode=subscribe&hub.verify_token=x&hub.challenge=42")).status, 404);
+  assert.equal(await dm(share, "111", "wrong secret"), 404);
+  await dm(share);
+  assert.match(sent.at(-1).message.text, /send me the code/);
+  await dm({ text: "ABCDEF0123" });
+  assert.match(sent.at(-1).message.text, /wrong or too old/);
+  assert.deepEqual([await count("messages"), await count("instagram_links")], [0, 0]);
+
+  const { code, account } = await json(await send("POST", `${at}/instagram`));
+  assert.equal(account, "kushalama");
+  await db.system((query) => query("update public.link_codes set expires_at = now() - interval '1 second'"));
+  await dm({ text: code });
+  assert.match(sent.at(-1).message.text, /too old/);
+  const fresh = (await json(await send("POST", `${at}/instagram`))).code;
+  await dm({ text: fresh.toLowerCase() });
+  assert.match(sent.at(-1).message.text, /connected to Home/);
+  assert.equal((await chat()).instagram, true);
+  await dm({ text: fresh }, "222");
+  assert.match(sent.at(-1).message.text, /too old/, "a code works once");
+
+  for (const [name, phone] of [["Ammamma", "9876543210"], ["Thatha", "9876543211"]] as const) {
+    await send("POST", `${at}/listeners`, form({ name, phone, language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  }
+  await dm({ mid: "same", ...share });
+  const question = sent.at(-1);
+  assert.match(question.message.text, /Anil sent you a video\. A girl lights a lamp\./);
+  assert.deepEqual(question.message.quick_replies.map((q: any) => q.title), ["Everyone", "Ammamma", "Thatha"]);
+  const told = sent.length;
+  await raw("POST", "/instagram");
+  const again = JSON.stringify({ entry: [{ messaging: [{ sender: { id: "111" }, message: { mid: "same", ...share } }] }] });
+  await raw("POST", "/instagram", again as unknown as FormData, { "x-hub-signature-256": `sha256=${createHmac("sha256", "app-secret").update(again).digest("hex")}` });
+  await dm({ text: "x", quick_reply: { payload: question.message.quick_replies[2].payload } });
+  assert.match(sent.at(-1).message.text, /for Thatha/);
+  assert.deepEqual([sent.length, await count("messages")], [told + 1, 1], "the repeat was ignored");
+
+  reel.suitable = false;
+  await dm(share);
+  assert.match(sent.at(-1).message.text, /left that one out/);
+  reel.suitable = true;
+  reel.caption = "Grandpa is in hospital";
+  await dm(share);
+  assert.match(sent.at(-1).message.text, /left that one out/, "sad news is for a person to tell");
+  assert.equal(await count("messages"), 1);
+
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const { id } = await json(await send("POST", `${at}/bulletins`));
+  const [bulletin] = (await chat()).bulletins;
+  assert.deepEqual(bulletin.recordings.map((r: any) => r.listener).sort(), ["Thatha", null].sort());
+  assert.equal(bulletin.news.length, 2);
+  const [ammamma, thatha] = (await chat()).callable;
+  for (const listener of [ammamma, thatha]) {
+    assert.equal((await send("POST", `${at}/bulletins/${id}/call`, form({ listener: listener.id }))).status, 200);
+  }
+  const played = await db.system((query) => query<{ name: string; own: boolean }>(
+    "select l.name, v.listener_id is not null as own from public.calls c join public.listeners l on l.id = c.listener_id join public.recordings v on v.id = c.recording_id order by l.name"));
+  assert.deepEqual(played, [{ name: "Ammamma", own: false }, { name: "Thatha", own: true }]);
+  assert.equal(dials.length, 2);
+
+  assert.equal((await send("DELETE", `${at}/instagram`)).status, 200);
+  await dm(share);
+  assert.match(sent.at(-1).message.text, /send me the code/);
+});
+
+test("only the ways to sign in that Supabase has switched on are offered", async () => {
+  const ways = (external: object) => new SupabaseAuth("https://x.test", "key", (async () => Response.json({ external })) as typeof fetch).ways();
+  assert.deepEqual(await ways({ google: true, email: false }), { google: true, email: false });
+  assert.deepEqual(await ways({ google: false, email: true }), { google: false, email: true });
+  const down = new SupabaseAuth("https://x.test", "key", (async () => new Response("", { status: 500 })) as typeof fetch);
+  assert.deepEqual(await down.ways(), { google: false, email: true });
 });

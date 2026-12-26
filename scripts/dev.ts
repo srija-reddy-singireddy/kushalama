@@ -1,0 +1,34 @@
+// Usage: npm run dev
+// Runs the website on this computer without a Supabase account. Data stays in private/dev, and
+// sign-in codes are printed here instead of being emailed. It only listens on this computer.
+import { mkdirSync } from "node:fs";
+import { createApp } from "../src/app.ts";
+import { dailyLimits, sarvamFromEnv, scriptOptions, speak, telegramFromEnv } from "../src/env.ts";
+import { Store } from "../src/store.ts";
+import { readAssets, readPages, serve } from "../src/web.ts";
+import { LocalAuth, LocalFiles, localDatabase } from "../test/local.ts";
+
+const port = Number(process.env.DEV_PORT ?? 3001);
+const publicUrl = `http://localhost:${port}`;
+mkdirSync("private/dev", { recursive: true });
+const { db } = await localDatabase("private/dev/database");
+
+const bot = await telegramFromEnv();
+const app = createApp({
+  ...bot,
+  sarvam: sarvamFromEnv(),
+  store: new Store(db, new LocalFiles("private/dev/files")),
+  auth: new LocalAuth(db, (_, code) => console.log(`Sign-in code: ${code}`)),
+  speak,
+  callRules: { perDay: 0, onlyTo: [] },
+  scriptOptions: scriptOptions(),
+  secret: "only for this computer",
+  publicUrl,
+  limits: dailyLimits(),
+  pages: readPages(),
+  assets: readAssets(),
+});
+
+await serve(app.fetch, port, publicUrl, "localhost");
+void bot.telegram?.poll(app.onTelegram);
+console.log(`Open ${publicUrl}. This is a local copy: sign-in codes are printed here.`);

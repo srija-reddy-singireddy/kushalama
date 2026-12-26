@@ -1,28 +1,53 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { type Auth, AuthError, newVerifier, type Session } from "./auth.ts";
+import { inBatches } from "./batches.ts";
+import { type CallRules, isQuiet, replyFor } from "./calling.ts";
+import { parseChatExport } from "./chat-export.ts";
 import { filterNews } from "./filter.ts";
-import { answerXml, EMPTY_XML, type Phone } from "./phone.ts";
-import type { Sarvam } from "./sarvam.ts";
-import { writeScript, type ScriptOptions } from "./script.ts";
-import type { Bulletin, Store, StoredMessage } from "./store.ts";
+import { groupBot } from "./groups.ts";
+import type { Instagram } from "./instagram.ts";
+import { newMessages } from "./incoming.ts";
+import { LANGUAGES } from "./languages.ts";
+import { logError } from "./log.ts";
+import { type CallLinks, type CallService, EMPTY_XML } from "./phone.ts";
+import { reelBox } from "./reel-box.ts";
+import type { WatchReel } from "./reels.ts";
+import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
+import { writeScripts, type ScriptOptions } from "./script.ts";
+import { type Call, type CallRefusal, ChangedError, type Family, type ListenerDetails, type Store } from "./store.ts";
+import type { NewsItem } from "./types.ts";
+import type { Telegram, TelegramUpdate } from "./telegram.ts";
+import { hearVoice, understandPhoto } from "./understand.ts";
 
 export interface AppOptions {
   sarvam: Sarvam;
   store: Store;
+  auth: Auth;
   /** Leave out to run without calling. */
-  phone?: Phone;
-  speak: (script: string) => Promise<Uint8Array>;
+  phone?: CallService;
+  callRules: CallRules;
+  /** Leave out to run without the Telegram bot. */
+  telegram?: Telegram;
+  /** Leave out to run without Instagram. */
+  instagram?: { api: Instagram; watch: WatchReel };
+  speak: (sarvam: Sarvam, script: string, language: string) => Promise<Uint8Array>;
   scriptOptions: ScriptOptions;
-  /** The code relatives type to use the page. */
-  familyCode: string;
   /** Signs the links given to the phone service. */
   secret: string;
   /** Public https address of this server. */
   publicUrl: string;
-  page: string;
+  /** The most Sarvam credit that can be used in a day, in paise. */
+  limits: { person: number; site: number };
+  now?: () => Date;
+  /** The website's front page, and the page for families. */
+  pages: { site: string; app: string };
+  /** Files anyone may see, such as the logo, by path. */
+  assets: Map<string, { body: Uint8Array<ArrayBuffer>; type: string }>;
 }
 
-const MIN_GAP_MS = 2 * 60_000;
 const MAX_BYTES = 9 * 1024 * 1024;
+const REFRESH_DAYS = 60;
+const ID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 
 class UserError extends Error {
   readonly status: number;
@@ -32,180 +57,550 @@ class UserError extends Error {
   }
 }
 
+const notFound = () => new UserError("Not found", 404);
+
 const same = (a: string, b: string) => {
   const [x, y] = [a, b].map((s) => createHmac("sha256", "compare").update(s).digest());
   return timingSafeEqual(x!, y!);
 };
 
-export function createApp(options: AppOptions): (request: Request) => Promise<Response> {
-  const { sarvam, store, phone, speak, familyCode, secret, publicUrl, page } = options;
-  let making = false;
+/** Slows down guessing. Kept in memory, because it only has to outlast someone trying many codes. */
+function tries(max: number, minutes: number) {
+  const seen = new Map<string, { count: number; until: number }>();
+  return (key: string) => {
+    const now = Date.now();
+    if (seen.size > 5_000) for (const [k, v] of seen) if (v.until < now) seen.delete(k);
+    const entry = seen.get(key);
+    if (!entry || entry.until < now) seen.set(key, { count: 1, until: now + minutes * 60_000 });
+    else if (++entry.count > max) throw new UserError("Too many tries. Wait a few minutes and try again.", 429);
+  };
+}
+
+const REFUSALS: Record<CallRefusal, string> = {
+  "not agreed": "They haven't agreed to be called.",
+  abroad: "Only Indian numbers can be called for now.",
+  testing: "Calls are still being tested, so only the test phone can be called.",
+  "no recording": "This bulletin isn't in their language. Make a new one, and it will be.",
+  "too soon": "They were called in the last two minutes. Wait a little first.",
+  "too many": "That's all the calls for today. You can call again tomorrow.",
+};
+
+export interface App {
+  fetch: (request: Request) => Promise<Response>;
+  /** Calls everyone whose usual time has come. Run it every minute. */
+  callDue: () => Promise<void>;
+  /** Something that happened in a Telegram group. */
+  onTelegram: (update: TelegramUpdate) => Promise<void>;
+}
+
+export function createApp(options: AppOptions): App {
+  const { sarvam, store, auth, phone, telegram, instagram, speak, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const origin = new URL(publicUrl).origin;
+  const secure = origin.startsWith("https:");
 
   const sign = (id: string) => createHmac("sha256", secret).update(id).digest("hex");
-  const link = (action: string, id: string) => `${publicUrl}/call/${id}/${sign(id)}/${action}`;
+  const links = (id: string) => Object.fromEntries(["answer", "audio", "recorded", "empty", "ended"].map((action) =>
+    [action, `${publicUrl}/call/${id}/${sign(id)}/${action}`])) as unknown as CallLinks;
+  /** Sarvam, with every paid request counted towards this person's day. */
+  const sarvamFor = (userId: string) => sarvam.limited((paise) => store.spend(userId, paise, limits));
 
-  async function understandPhoto(photo: File): Promise<string> {
-    const description = await sarvam.describePhoto(new Uint8Array(await photo.arrayBuffer()), photo.type);
-    if (!/\b(text|reads?|says|written|certificate|card|invitation|banner|poster|letter)\b/i.test(description)) return description;
-    // Cards and certificates carry names and dates, so they are read line by line as well.
-    const words = await sarvam.readDocument(photo, photo.name).catch((error) => (console.error(error), ""));
-    return words ? `${description}\nWords on it:\n${words.slice(0, 1500)}` : description;
+  // ---- Signing in. The tokens stay in cookies that scripts on the page can't read. ----
+
+  const cookie = (name: string, value: string, seconds: number) =>
+    `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? "; Secure" : ""}`;
+  const readCookie = (request: Request, name: string) =>
+    new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(request.headers.get("cookie") ?? "")?.[1];
+  const sessionCookies = (session: Session) => [
+    cookie("access", session.access, Math.max(session.lasts - 60, 1)),
+    cookie("refresh", session.refresh, REFRESH_DAYS * 86_400),
+  ];
+  const noCookies = [cookie("access", "", 0), cookie("refresh", "", 0)];
+
+  // A refresh token works once, and one page can send several requests together, so they share the answer.
+  const refreshing = new Map<string, Promise<Session | null>>();
+  function refreshOnce(token: string) {
+    let result = refreshing.get(token);
+    if (!result) {
+      result = auth.refresh(token);
+      refreshing.set(token, result);
+      result.catch(() => {}).finally(() => setTimeout(() => refreshing.delete(token), 10_000).unref());
+    }
+    return result;
   }
 
-  async function addMessage(form: FormData) {
-    const from = String(form.get("from") ?? "").trim().slice(0, 60);
+  const known = new Map<string, { id: string; until: number }>();
+  async function whoHas(access: string): Promise<string | null> {
+    const hit = known.get(access);
+    if (hit && hit.until > Date.now()) return hit.id;
+    known.delete(access);
+    const id = await auth.user(access);
+    if (id) {
+      if (known.size > 1_000) known.clear();
+      known.set(access, { id, until: Date.now() + 60_000 });
+    }
+    return id;
+  }
+
+  /** The signed-in person, and any new cookies to send back. */
+  async function signedIn(request: Request, cookies: string[]): Promise<string | null> {
+    const access = readCookie(request, "access");
+    const user = access && (await whoHas(access));
+    if (user) return user;
+    const refresh = readCookie(request, "refresh");
+    const session = refresh && (await refreshOnce(refresh));
+    if (!session) return null;
+    cookies.push(...sessionCookies(session));
+    return whoHas(session.access);
+  }
+
+  async function begin(session: Session, cookies: string[]) {
+    const user = await auth.user(session.access);
+    if (!user) throw new UserError("Signing in didn't work. Try again.", 401);
+    await store.welcome(user);
+    cookies.push(...sessionCookies(session));
+  }
+
+  const codeSent = tries(5, 15);
+  const codeTried = tries(8, 15);
+  const familyTried = tries(10, 60);
+
+  async function signIn(request: Request, action: string, cookies: string[]): Promise<Response> {
+    if (action === "out") {
+      const access = readCookie(request, "access");
+      if (access) {
+        known.delete(access);
+        await auth.signOut(access).catch(logError);
+      }
+      cookies.push(...noCookies);
+      return Response.json({ ok: true });
+    }
+    const form = await request.formData();
+    const email = String(form.get("email") ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new UserError("Check the email address.");
+    if (action === "code") {
+      codeSent(email);
+      await auth.sendCode(email).catch((error) => {
+        logError(error);
+        if (error instanceof AuthError && error.status === 429) throw new UserError("Wait a minute before asking for another code.", 429);
+        throw new UserError("The code couldn't be sent. Check the address, or try again later.", 502);
+      });
+      return Response.json({ ok: true });
+    }
+    codeTried(email);
+    const code = String(form.get("code") ?? "").replace(/\s/g, "");
+    const session = /^\d{6,10}$/.test(code) ? await auth.checkCode(email, code) : null;
+    if (!session) throw new UserError("That code is wrong or too old. Check it, or ask for a new one.", 401);
+    await begin(session, cookies);
+    return Response.json({ ok: true });
+  }
+
+  async function google(request: Request, cookies: string[]): Promise<Response> {
+    const url = new URL(request.url);
+    const home = (problem = "") => new Response(null, { status: 303, headers: { location: `/app${problem}` } });
+    if (url.pathname === "/auth/google") {
+      if (!(await auth.ways()).google) throw notFound();
+      const { verifier, challenge } = newVerifier();
+      cookies.push(cookie("verifier", verifier, 600));
+      return new Response(null, { status: 303, headers: { location: auth.googleUrl(`${publicUrl}/auth/callback`, challenge) } });
+    }
+    const code = url.searchParams.get("code");
+    const verifier = readCookie(request, "verifier");
+    cookies.push(cookie("verifier", "", 0));
+    const session = code && verifier ? await auth.finishGoogle(code, verifier) : null;
+    if (!session) return home("?signin=failed");
+    await begin(session, cookies);
+    return home();
+  }
+
+  // ---- Messages and bulletins ----
+
+  async function addMessage(userId: string, family: Family, form: FormData) {
+    const sarvam = sarvamFor(userId);
     const typed = String(form.get("text") ?? "").trim().slice(0, 4000);
     const photo = form.get("photo");
     const voice = form.get("voice");
-    if (!from) throw new UserError("Add your name first.");
 
-    const id = randomUUID();
     const parts = typed ? [typed] : [];
     const shown = [...parts];
-    let photoType = "";
+    let saved: { bytes: Uint8Array; type: string } | undefined;
     if (photo instanceof File && photo.size > 0) {
       if (!/^image\/(jpeg|png|webp)$/.test(photo.type)) throw new UserError("Send the photo as a JPEG, PNG or WebP.");
-      parts.push(`[Photo: ${await understandPhoto(photo)}]`);
-      store.savePhoto(id, new Uint8Array(await photo.arrayBuffer()));
-      photoType = photo.type;
+      const [language] = await store.languages(userId, family.id);
+      parts.push(`[Photo: ${await understandPhoto(sarvam, photo, language!)}]`);
+      saved = { bytes: new Uint8Array(await photo.arrayBuffer()), type: photo.type };
     }
-    if (voice instanceof File && voice.size > 0) {
-      const text = await sarvam.dictate(voice, voice.name).catch(async (error) => {
-        console.error(error);
-        return (await sarvam.transcribe(voice, voice.name)).text;
-      });
-      if (!text.trim()) throw new UserError("We couldn't hear any words in that voice note. Try recording it again.");
+    const spoken = voice instanceof File && voice.size > 0;
+    if (spoken) {
+      const text = await hearVoice(sarvam, voice);
+      if (!text) throw new UserError("We couldn't hear any words in that voice note. Try recording it again.");
       parts.push(text);
       shown.push(text);
     }
     if (parts.length === 0) throw new UserError("Write a message, or add a photo or voice note.");
 
-    const message: StoredMessage = {
-      id, from, text: parts.join("\n"), at: new Date().toISOString(), shown: shown.join("\n"),
-      ...(photoType ? { photo: photoType } : {}),
-      ...(voice instanceof File && voice.size > 0 ? { voice: true } : {}),
+    const message = {
+      id: randomUUID(), memberId: family.me.id, from: family.me.name,
+      text: parts.join("\n").slice(0, 12_000), shown: shown.join("\n"), voice: spoken, ...(saved ? { photo: saved } : {}),
     };
-    store.data.messages.push(message);
-    store.save();
-    return message;
+    await store.addMessage(userId, family.id, message);
+    return { id: message.id, text: message.text, shown: message.shown };
   }
 
-  async function makeBulletin(): Promise<Bulletin> {
-    if (making) throw new UserError("A bulletin is already being made.", 409);
-    const waiting = store.data.messages.filter((m) => !m.bulletinId);
-    if (waiting.length === 0) throw new UserError("There are no new messages yet.");
-    making = true;
+  /** The browser has already taken the text out of the file, so photos and videos never get here. */
+  async function readExport(userId: string, family: Family, form: FormData) {
+    const chat = form.get("chat");
+    const zone = Number(form.get("zone"));
+    if (!(chat instanceof File) || !Number.isInteger(zone) || Math.abs(zone) > 900) throw new UserError("Choose the file WhatsApp made.");
+    const messages = parseChatExport(await chat.text(), Date.now() - zone * 60_000);
+    if (messages.length === 0) throw new UserError("There are no messages we can read in that file. Export the chat from WhatsApp again.");
+    const { recent, leftOut } = newMessages(messages, family.id, await store.readUntil(userId, family.id), zone);
+    const newest = Math.min(Date.now(), Math.max(...messages.map((m) => m.at)) + zone * 60_000);
+    const added = await store.saveExport(userId, family.id, recent, new Date(newest));
+    if (added === null) throw new UserError("Only the family reporter can upload the chat.", 403);
+    return { added, leftOut };
+  }
+
+  async function changeReporter(userId: string, family: Family, form: FormData) {
+    const [member, days] = [String(form.get("member")), Number(form.get("days") || 0)];
+    if (!new RegExp(`^${ID}$`).test(member) || ![0, 1, 3, 7, 14].includes(days)) throw new UserError("Choose one of the options in the list.");
+    if (!(await store.setReporter(userId, family.id, member, days || null))) {
+      throw new UserError("Only the family reporter, or the person who created the family, can change this.", 403);
+    }
+    return { ok: true };
+  }
+
+  /** One script for each language, and one more for each listener who has something meant only for them. */
+  async function writeForListeners(sarvam: Sarvam, userId: string, family: Family, news: Array<NewsItem & { id?: string }>) {
+    const { listeners } = await store.people(userId, family.id);
+    const forAll = news.filter((n) => !n.listenerId);
+    const chosen = listeners.filter((l) => news.some((n) => n.listenerId === l.id));
+    const others = listeners.filter((l) => !chosen.includes(l)).map((l) => l.language);
+    const languages = listeners.length > 0 ? [...new Set(others)] : await store.languages(userId, family.id);
+    const versions = [
+      ...(languages.length > 0 ? [{ listenerId: null, languages, news: forAll }] : []),
+      // Theirs goes after the biggest news, and before what might not fit.
+      ...chosen.map((l) => ({ listenerId: l.id, languages: [l.language], news: [...forAll.slice(0, 3), ...news.filter((n) => n.listenerId === l.id), ...forAll.slice(3)] })),
+    ].filter((v) => v.news.length > 0);
+    const written = [];
+    for (const { listenerId, languages, news } of versions) {
+      const { scripts, ...rest } = await writeScripts(sarvam, news, languages, options.scriptOptions);
+      written.push({ ...rest, scripts: scripts.map((s) => ({ ...s, listenerId })) });
+    }
+    const [read, unsaid] = [new Set(written.flatMap((w) => w.read)), new Set(written.flatMap((w) => w.unsaid))];
+    return {
+      scripts: written.flatMap((w) => w.scripts), read: news.filter((n) => read.has(n)),
+      unsaid: news.filter((n) => !read.has(n) && unsaid.has(n)), later: news.filter((n) => !read.has(n) && !unsaid.has(n)),
+    };
+  }
+
+  async function makeBulletin(userId: string, family: Family) {
+    const sarvam = sarvamFor(userId);
+    if (!(await store.startMaking(family.id))) throw new UserError("A bulletin is already being made.", 409);
     try {
-      const { news, held } = await filterNews(sarvam, waiting.map(({ id, from, text }) => ({ id, from, text })));
-      const id = randomUUID();
-      const script = news.length > 0 ? await writeScript(sarvam, news, options.scriptOptions) : "";
-      if (script) store.saveAudio("bulletin", id, await speak(script));
-      const bulletin: Bulletin = { id, at: new Date().toISOString(), news, held, script };
-      for (const message of waiting) message.bulletinId = id;
-      store.data.bulletins.push(bulletin);
-      store.save();
-      return bulletin;
+      const [waiting, approved] = [await store.waiting(userId, family.id), await store.approved(userId, family.id)];
+      if (waiting.length + approved.length === 0) throw new UserError("There are no new messages yet.");
+      const found = await filterNews(sarvam, waiting.filter((m) => !m.summary));
+      const described = waiting.flatMap(({ id, summary, listenerId }) => (summary ? [{ messageIds: [id], summary, listenerId }] : []));
+      const { scripts, read, later, unsaid } = await writeForListeners(sarvam, userId, family, [...approved, ...found.news, ...described]);
+      const recordings = await inBatches(scripts, 3, async (s) => ({ ...s, audio: await speak(sarvam, s.script, s.language) }));
+      const id = await store.saveBulletin(userId, family.id, waiting, { read, later, held: [...unsaid, ...found.held] }, recordings);
+      return { id };
+    } catch (error) {
+      if (error instanceof ChangedError) throw new UserError("Someone changed or deleted news while this was being made. Make it again.", 409);
+      throw error;
     } finally {
-      making = false;
+      await store.stopMaking(family.id);
     }
   }
 
-  async function placeCall(bulletin: Bulletin) {
-    if (!phone) throw new UserError("Calling isn't set up yet.", 503);
-    if (!bulletin.script) throw new UserError("There is nothing to read out in this bulletin.");
-    const recent = store.data.bulletins.some((b) => b.calledAt && Date.now() - Date.parse(b.calledAt) < MIN_GAP_MS);
-    if (recent) throw new UserError("A call was placed in the last two minutes. Wait a little first.", 409);
-    // Saved before dialling, so two quick taps cannot ring the phone twice.
-    bulletin.calledAt = new Date().toISOString();
-    store.save();
-    await phone.call(link("answer", bulletin.id));
+  // ---- People ----
+
+  function listenerFrom(form: FormData): ListenerDetails {
+    const name = nameFrom(form, "name", "Add their name.");
+    let phone = String(form.get("phone") ?? "").replace(/[\s().-]/g, "");
+    if (/^0?[6-9]\d{9}$/.test(phone)) phone = `+91${phone.slice(-10)}`;
+    if (!/^\+\d{8,15}$/.test(phone)) throw new UserError("Check the phone number. For India, type the 10 digits. For anywhere else, start with + and the country code.");
+    const language = String(form.get("language") ?? "te-IN");
+    if (!Object.hasOwn(LANGUAGES, language)) throw new UserError("Choose one of the languages in the list.");
+    const callTime = String(form.get("callTime") ?? "");
+    if (!/^(09|1\d|20):[0-5]\d$/.test(callTime)) throw new UserError("Choose a time from 9 in the morning until just before 9 at night.");
+    return { name, phone, language, callTime, autoCall: form.get("autoCall") === "yes", agreed: form.get("agreed") === "yes" };
   }
 
-  async function saveReply(bulletin: Bulletin, form: FormData) {
-    const url = String(form.get("RecordUrl") ?? form.get("RecordFile") ?? "");
-    if (!url || !phone || bulletin.reply) return;
-    const audio = await phone.downloadRecording(url);
-    store.saveAudio("reply", bulletin.id, audio);
-    // Her voice matters more than the words on screen, so a failed transcript doesn't lose the reply.
-    const text = await sarvam.transcribe(new Blob([audio], { type: "audio/mpeg" }), "reply.mp3")
-      .then((heard) => heard.text, (error) => (console.error(error), ""));
-    const english = text && (await sarvam.toEnglish(text).catch((error) => (console.error(error), "")));
-    bulletin.reply = { at: new Date().toISOString(), text, ...(english ? { english } : {}) };
-    store.save();
+  const ownerOnly = (family: Family) => {
+    if (family.me.role !== "owner") throw new UserError("Only the person who created the family can do that.", 403);
+  };
+
+  async function managePeople(request: Request, user: string, family: Family, rest: string): Promise<Response | null> {
+    const key = `${request.method} ${rest}`;
+    if (key === "GET people") return Response.json(await store.people(user, family.id));
+    if (key === "POST code") {
+      ownerOnly(family);
+      return Response.json({ joinCode: await store.newJoinCode(user, family.id) });
+    }
+    if (key === "POST delete") {
+      ownerOnly(family);
+      const typed = String((await request.formData()).get("name") ?? "").trim();
+      if (typed !== family.name) throw new UserError("Type the family's name exactly as it's shown.");
+      await store.deleteFamily(user, family.id);
+      return Response.json({ ok: true });
+    }
+    if (key === "POST listeners") {
+      ownerOnly(family);
+      await store.saveListener(user, family.id, listenerFrom(await request.formData()));
+      return Response.json({ ok: true }, { status: 201 });
+    }
+    const [, method, kind, id = ""] = new RegExp(`^(POST|DELETE) (listeners|members)/(${ID})$`).exec(key) ?? [];
+    if (kind === "listeners") {
+      ownerOnly(family);
+      const done = method === "POST"
+        ? await store.saveListener(user, family.id, listenerFrom(await request.formData()), id)
+        : await store.removeListener(user, family.id, id);
+      if (!done) throw notFound();
+      return Response.json({ ok: true });
+    }
+    if (kind === "members" && method === "DELETE") {
+      if (id !== family.me.id) ownerOnly(family);
+      if (!(await store.removeMember(user, family.id, id))) throw new UserError("The person who created the family can't leave it. Delete the family instead.", 409);
+      return Response.json({ ok: true });
+    }
+    return null;
   }
 
-  async function route(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    const key = `${request.method} ${pathname}`;
-    if (key === "GET /") {
-      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+  async function manageLinks(request: Request, user: string, family: Family, rest: string): Promise<Response | null> {
+    if (request.method === "POST" && rest === "telegram") {
+      if (!telegram) throw new UserError("Telegram isn't switched on here yet.", 503);
+      const code = await store.newLinkCode(family.id, family.me.id, "telegram");
+      return Response.json({ url: `https://t.me/${telegram.username}?startgroup=${code}` });
     }
-    if (key === "GET /health") return new Response("ok");
-
-    // Links used by the phone service. The signature is the only way in.
-    const hook = /^\/call\/([\w-]+)\/([0-9a-f]{64})\/(\w+)$/.exec(pathname);
-    if (hook) {
-      const [, id = "", signature = "", action] = hook;
-      const bulletin = store.bulletin(id);
-      if (!bulletin || !same(signature, sign(id))) throw new UserError("Not found", 404);
-      if (action === "audio" && request.method === "GET") return audioResponse("bulletin", id);
-      if (request.method !== "POST") throw new UserError("Not found", 404);
-      const xml = { "content-type": "application/xml; charset=utf-8" };
-      if (action === "answer") {
-        return new Response(answerXml(link("audio", id), link("recorded", id), link("empty", id)), { headers: xml });
-      }
-      if (action === "recorded") await saveReply(bulletin, await request.formData());
-      return new Response(EMPTY_XML, { headers: xml });
+    if (request.method === "POST" && rest === "instagram") {
+      if (!instagram) throw new UserError("Instagram isn't switched on here yet.", 503);
+      return Response.json({ code: await store.newLinkCode(family.id, family.me.id, "instagram"), account: instagram.api.username });
     }
+    if (request.method === "DELETE" && rest === "instagram") {
+      await store.unlinkInstagram(family.me.id);
+      return Response.json({ ok: true });
+    }
+    const id = request.method === "DELETE" && new RegExp(`^telegram/(${ID})$`).exec(rest)?.[1];
+    if (!id) return null;
+    const group = (await store.chat(user, family.id)).groups.find((g) => g.id === id);
+    if (!group) throw notFound();
+    if (!group.canRemove) throw new UserError("Only the person who connected it, or who created the family, can do that.", 403);
+    const chatId = await store.forgetGroup(id);
+    if (chatId) await telegram?.leave(chatId).catch(logError);
+    return Response.json({ ok: true });
+  }
 
-    if (!pathname.startsWith("/api/")) throw new UserError("Not found", 404);
-    if (!same(request.headers.get("x-family-code") ?? "", familyCode)) throw new UserError("That code isn't right.", 401);
+  // ---- Calls. Off until a phone service is passed in. ----
 
-    if (key === "GET /api/state") {
-      return Response.json({
-        canCall: Boolean(phone),
-        messages: store.data.messages.slice(-100),
-        waiting: store.data.messages.filter((m) => !m.bulletinId),
-        bulletins: store.data.bulletins.slice(-10).reverse(),
+  async function placeCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string) {
+    if (!phone) throw new UserError("Calling isn't switched on here yet.", 503);
+    if (isQuiet(now())) throw new UserError("It's too late or too early to call. Calls go out from 9 AM to 9 PM, India time.", 409);
+    const call = await store.startCall(userId, familyId, bulletinId, listenerId, callRules, now());
+    if (typeof call === "string") throw new UserError(REFUSALS[call], 409);
+    try {
+      await phone.call(call.phone, links(call.id));
+    } catch (error) {
+      await store.callStatus(call.id, "failed");
+      throw error;
+    }
+  }
+
+  async function callDue() {
+    if (!phone || isQuiet(now())) return;
+    for (const due of await store.dueCalls(now())) {
+      // One family's problem must not stop the next family's call.
+      await placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId).catch((error) => {
+        if (!(error instanceof UserError)) logError(error);
       });
     }
-    if (key === "POST /api/messages") return Response.json(await addMessage(await request.formData()), { status: 201 });
-    if (key === "POST /api/bulletins") return Response.json(await makeBulletin(), { status: 201 });
+  }
 
-    const picture = /^\/api\/messages\/([\w-]+)\/photo$/.exec(pathname);
-    const pictured = picture && store.data.messages.find((m) => m.id === picture[1]);
-    if (request.method === "GET" && pictured?.photo) {
-      const headers = { "content-type": pictured.photo, "x-content-type-options": "nosniff" };
-      return new Response(new Uint8Array(await store.readPhoto(pictured.id)), { headers });
+  async function saveReply(call: Call, form: FormData) {
+    const url = phone?.recordingUrl(form);
+    if (!url || !phone || call.replied) return;
+    const audio = await phone.downloadRecording(url);
+    const heard = call.placedBy ? sarvamFor(call.placedBy) : sarvam;
+    // The voice matters more than the words on screen, so a failed transcript doesn't lose the reply.
+    const { text, language: spoken } = await heard.transcribe(new Blob([audio], { type: "audio/mpeg" }), "reply.mp3")
+      .catch((error) => (logError(error), { text: "", language: "" }));
+    // They may answer in another language. If it can't be told which, it is most likely their own.
+    const language = spoken === "en-IN" || Object.hasOwn(LANGUAGES, spoken) ? spoken : call.language;
+    const english = text && language !== "en-IN" && (await heard.toEnglish(text, language).catch((error) => (logError(error), "")));
+    const { sharers, members, listener } = await store.namesFor(call);
+    const forNames = replyFor(english || (language === "en-IN" ? text : ""), sharers, members);
+    await store.saveReply(call, audio, { text, english: english || "", language, forNames });
+    // Families who shared their news in a group hear the answer there too.
+    for (const chatId of telegram ? await store.groupsHeard(call) : []) {
+      await telegram!.sendVoice(chatId, audio, [`${listener}'s reply${forNames.length > 0 ? `, for ${forNames.join(", ")}` : ""}`, english && `Automatic English translation: ${english}`]
+        .filter(Boolean).join("\n")).catch(logError);
     }
+  }
 
-    const one = /^\/api\/bulletins\/([\w-]+)\/(call|bulletin\.mp3|reply\.mp3)$/.exec(pathname);
-    const bulletin = one && store.bulletin(one[1] ?? "");
-    if (one && bulletin) {
-      if (one[2] === "call" && request.method === "POST") {
-        await placeCall(bulletin);
-        return Response.json({ ok: true });
+  /** Links used by the phone service. The signature is the only way in. */
+  async function callHook(request: Request, id: string, signature: string, action: string): Promise<Response> {
+    const call = same(signature, sign(id)) ? await store.call(id) : null;
+    if (!call) throw notFound();
+    if (action === "audio" && request.method === "GET") return audio(await store.callAudio(call));
+    if (request.method !== "POST" || !phone) throw notFound();
+    const xml = { "content-type": "application/xml; charset=utf-8" };
+    if (action === "answer") {
+      await store.callStatus(id, "answered");
+      return new Response(phone.answer(links(id)), { headers: xml });
+    }
+    if (action === "ended") await store.callStatus(id, "missed");
+    if (action === "recorded") await saveReply(call, await request.formData());
+    return new Response(EMPTY_XML, { headers: xml });
+  }
+
+  const onReel = instagram && reelBox(instagram.api, instagram.watch, store, sarvamFor, tries(8, 15));
+
+  /** Meta checks this address once, then sends each direct message here, signed. */
+  async function instagramHook(request: Request): Promise<Response> {
+    if (!instagram || !onReel) throw notFound();
+    if (request.method === "GET") {
+      const answer = instagram.api.challenge(new URL(request.url).searchParams);
+      if (answer === null) throw notFound();
+      return new Response(answer, { headers: { "content-type": "text/plain" } });
+    }
+    const messages = request.method === "POST" && instagram.api.open(new Uint8Array(await request.arrayBuffer()), request.headers.get("x-hub-signature-256") ?? "");
+    if (!messages) throw notFound();
+    // Watching a reel takes longer than Meta waits, so it is answered first.
+    void (async () => {
+      for (const message of messages) await onReel(message).catch((error) => { if (!(error instanceof UserError)) logError(error); });
+    })();
+    return new Response("ok");
+  }
+
+  // ---- Routes ----
+
+  const audio = (bytes: Uint8Array<ArrayBuffer> | null) => {
+    if (!bytes) throw notFound();
+    return new Response(bytes, { headers: { "content-type": "audio/mpeg" } });
+  };
+  const nameFrom = (form: FormData, field: string, problem: string) => {
+    const name = String(form.get(field) ?? "").trim().slice(0, 60);
+    if (!name) throw new UserError(problem);
+    return name;
+  };
+
+  async function route(request: Request, cookies: string[]): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    const key = `${request.method} ${pathname}`;
+    const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app } as Record<string, string>)[pathname];
+    if (html) return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (key === "GET /health") return new Response("ok");
+    const asset = request.method === "GET" && assets.get(pathname);
+    if (asset) return new Response(asset.body, { headers: { "content-type": asset.type, "cache-control": "public, max-age=3600" } });
+
+    const hook = new RegExp(`^/call/(${ID})/([0-9a-f]{64})/(\\w+)$`).exec(pathname);
+    if (hook) return callHook(request, hook[1]!, hook[2]!, hook[3]!);
+
+    if (pathname === "/instagram") return instagramHook(request);
+    if (key === "GET /auth/google" || key === "GET /auth/callback") return google(request, cookies);
+
+    // Browsers always say where a change came from, so other websites can't act for someone signed in here.
+    if (request.method !== "GET" && request.headers.get("origin") !== origin) throw new UserError("Open the website and try again.", 403);
+    const auths = /^POST \/auth\/(code|check|out)$/.exec(key);
+    if (auths) return signIn(request, auths[1]!, cookies);
+
+    if (!pathname.startsWith("/api/")) throw notFound();
+    const user = await signedIn(request, cookies);
+    if (key === "GET /api/me") {
+      return Response.json({
+        signedIn: Boolean(user), ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram), instagram: instagram?.api.username ?? null,
+        families: user ? await store.families(user) : [],
+      });
+    }
+    if (!user) throw new UserError("Sign in first.", 401);
+
+    if (key === "POST /api/families") {
+      const form = await request.formData();
+      const name = nameFrom(form, "name", "Add your name first.");
+      if (form.has("code")) {
+        familyTried(user);
+        const joined = await store.joinFamily(user, String(form.get("code")).slice(0, 40), name);
+        if (!joined) throw new UserError("No family has that code. Check it with whoever sent it.", 404);
+        return Response.json({ id: joined });
       }
-      if (request.method === "GET" && one[2] === "bulletin.mp3" && bulletin.script) return audioResponse("bulletin", bulletin.id);
-      if (request.method === "GET" && one[2] === "reply.mp3" && bulletin.reply) return audioResponse("reply", bulletin.id);
+      return Response.json({ id: await store.createFamily(user, nameFrom(form, "family", "Give your family a name."), name) }, { status: 201 });
     }
-    throw new UserError("Not found", 404);
+
+    const inFamily = new RegExp(`^/api/families/(${ID})/(.+)$`).exec(pathname);
+    const family = inFamily && (await store.families(user)).find((f) => f.id === inFamily[1]);
+    // The same answer whether a family is missing or someone else's.
+    if (!inFamily || !family) throw notFound();
+    const rest = inFamily[2]!;
+    const get = request.method === "GET";
+    if (get && rest === "chat") return Response.json(await store.chat(user, family.id));
+    const post = request.method === "POST";
+    if (post && rest === "messages") return Response.json(await addMessage(user, family, await request.formData()), { status: 201 });
+    if (post && rest === "export") return Response.json(await readExport(user, family, await request.formData()), { status: 201 });
+    if (post && rest === "reporter") return Response.json(await changeReporter(user, family, await request.formData()));
+    if (post && rest === "bulletins") return Response.json(await makeBulletin(user, family), { status: 201 });
+
+    const managed = (await managePeople(request, user, family, rest)) ?? (await manageLinks(request, user, family, rest));
+    if (managed) return managed;
+
+    const decided = post && new RegExp(`^news/(${ID})/(approve|private)$`).exec(rest);
+    if (decided) {
+      if (!(await store.decide(user, decided[1]!, decided[2] === "approve"))) {
+        throw new UserError("Only the person who shared this, or who created the family, can decide.", 403);
+      }
+      return Response.json({ ok: true });
+    }
+
+    const wanted = post && new RegExp(`^messages/(${ID})/want$`).exec(rest);
+    if (wanted) {
+      if (!(await store.want(user, wanted[1]!))) throw new UserError("That message wasn't skipped, so there is nothing to change.", 409);
+      return Response.json({ ok: true });
+    }
+
+    const one = new RegExp(`^(messages|bulletins|recordings|replies)/(${ID})/(photo|audio|call)$`).exec(rest);
+    const [, kind, id = "", action] = one ?? [];
+    if (get && kind === "messages" && action === "photo") {
+      const photo = await store.photo(user, family.id, id);
+      if (!photo) throw notFound();
+      return new Response(photo.bytes, { headers: { "content-type": photo.type } });
+    }
+    if (get && kind === "recordings" && action === "audio") return audio(await store.recordingAudio(user, family.id, id));
+    if (get && kind === "replies" && action === "audio") return audio(await store.replyAudio(user, family.id, id));
+    if (post && kind === "bulletins" && action === "call") {
+      const listener = String((await request.formData()).get("listener"));
+      const { bulletins, callable } = await store.chat(user, family.id);
+      if (!bulletins.some((b) => b.id === id)) throw notFound();
+      if (!callable.some((l) => l.id === listener)) throw new UserError(REFUSALS["not agreed"], 409);
+      await placeCall(user, family.id, id, listener);
+      return Response.json({ ok: true });
+    }
+    throw notFound();
   }
 
-  async function audioResponse(kind: "bulletin" | "reply", id: string) {
-    return new Response(new Uint8Array(await store.readAudio(kind, id)), { headers: { "content-type": "audio/mpeg" } });
-  }
-
-  return async (request) => {
+  const fetch = async (request: Request) => {
+    const cookies: string[] = [];
+    let response: Response;
     try {
       if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) {
         throw new UserError("That file is too big. Keep it under 9 MB.", 413);
       }
-      return await route(request);
+      response = await route(request, cookies);
     } catch (error) {
-      if (error instanceof UserError) return Response.json({ error: error.message }, { status: error.status });
-      console.error(error);
-      return Response.json({ error: "Something went wrong on our side. Try again in a minute." }, { status: 500 });
+      if (error instanceof SpendingLimitError) error = new UserError("That's all for today, to keep costs down. It starts fresh at midnight.", 429);
+      if (error instanceof UserError) response = Response.json({ error: error.message }, { status: error.status });
+      else {
+        logError(error);
+        response = Response.json({ error: "Something went wrong on our side. Try again in a minute." }, { status: 500 });
+      }
     }
+    for (const value of cookies) response.headers.append("set-cookie", value);
+    response.headers.set("x-content-type-options", "nosniff");
+    response.headers.set("x-frame-options", "DENY");
+    // Keeps the whole site out of search engines for now.
+    response.headers.set("x-robots-tag", "noindex");
+    response.headers.set("referrer-policy", "same-origin");
+    if (!response.headers.has("cache-control")) response.headers.set("cache-control", "no-store");
+    return response;
   };
+
+  return { fetch, callDue, onTelegram: telegram ? groupBot(telegram, store, sarvamFor) : async () => {} };
 }

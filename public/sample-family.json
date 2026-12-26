@@ -1,0 +1,219 @@
+{
+ "chat": {
+  "messages": [
+   {
+    "id": "916b4490-1ddb-417c-a867-d03839a95177",
+    "from": "Suresh",
+    "shown": "Good morning all 🌞🌹",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T03:30:00.000Z"
+   },
+   {
+    "id": "53370a97-4c36-40b4-9506-bf5938297605",
+    "from": "Suresh",
+    "shown": "Forwarded: Drinking warm water with jeera every morning cures 14 diseases!!",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T03:37:00.000Z"
+   },
+   {
+    "id": "bbe4a52e-1554-4124-abd0-0978fad3d2cd",
+    "from": "Lakshmi",
+    "shown": "Meena won first prize in drawing!",
+    "photo": "sample-certificate.png",
+    "voice": false,
+    "mine": true,
+    "at": "2026-12-20T03:44:00.000Z"
+   },
+   {
+    "id": "bce388a0-43da-4b25-9543-df2358eb8014",
+    "from": "Kavya",
+    "shown": "Super Meena! 👏",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T03:51:00.000Z"
+   },
+   {
+    "id": "117240f0-6961-4b23-b5f4-3b4a8540638c",
+    "from": "Anil",
+    "shown": "Naaku kotha job vachindi! Hyderabad lo, January lo join avtunna",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T03:58:00.000Z"
+   },
+   {
+    "id": "b956ddf6-8c58-4b35-aefb-32b8066baf86",
+    "from": "Padma",
+    "shown": "Naa BP konchem ekkuva undi, amma ki cheppakandi",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T04:05:00.000Z"
+   },
+   {
+    "id": "9eb138f6-95be-47c8-8fe5-551c62d5cf50",
+    "from": "Ramesh",
+    "shown": "మేము ఈ ఆదివారం తిరుపతి వెళ్తున్నాం. టికెట్లు దొరికాయి.",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T04:12:00.000Z"
+   },
+   {
+    "id": "f16c6fe5-b7b5-420c-83ae-faef0dc286da",
+    "from": "Kavya",
+    "shown": "wifi password enti",
+    "photo": null,
+    "voice": false,
+    "mine": false,
+    "at": "2026-12-20T04:19:00.000Z"
+   }
+  ],
+  "waiting": 0,
+  "approved": 0,
+  "bulletins": [
+   {
+    "id": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "at": "2026-12-20T04:30:00.000Z",
+    "recordings": [
+     {
+      "id": "53c51045-4777-46ad-9114-e904b3b74ae9",
+      "language": "te-IN",
+      "script": "నమస్కారం! నేను కంప్యూటర్‌ని మాట్లాడుతున్నా. మన ఇంట్లో విషయాలు చెప్తా, వినండి. డిస్ట్రిక్ట్ డ్రాయింగ్ కాంపిటీషన్‌లో మీనా ఫస్ట్ ప్రైజ్ గెలిచారు. రమేష్ ఫ్యామిలీ ఈ ఆదివారం తిరుపతి‌కి వెళ్తున్నారు, ఎందుకంటే వాళ్ళకి టికెట్స్ దొరికాయి. అనిల్‌కి హైదరాబాద్‌లో కొత్త జాబ్ వచ్చింది, జనవరి‌లో జాయిన్ అవుతారు. అంతే! మీరేమైనా చెప్పాలంటే, బీప్ సౌండ్ వచ్చాక చెప్పండి. మేం వింటాం.",
+      "listenerId": null,
+      "listener": null
+     }
+    ],
+    "news": [
+     {
+      "id": "b24a9c65-4d88-4dcf-8a1c-8d052cc3ee6f",
+      "summary": "Meena won first prize in a district drawing competition.",
+      "status": "read",
+      "canDecide": false
+     },
+     {
+      "id": "5b9a2823-85fc-4f39-b470-056068d00fb5",
+      "summary": "The family of Ramesh is going to Tirupati this Sunday because they found tickets.",
+      "status": "read",
+      "canDecide": false
+     },
+     {
+      "id": "cc780f39-480e-436b-8b83-24fd22a95cee",
+      "summary": "Anil got a new job in Hyderabad and will join in January.",
+      "status": "read",
+      "canDecide": false
+     },
+     {
+      "id": "8db27a0d-5e66-4e84-ae6f-53529492169d",
+      "summary": "Padma has slightly high blood pressure and asked not to tell her mother.",
+      "status": "held",
+      "canDecide": true
+     }
+    ],
+    "skipped": [
+     {
+      "id": "916b4490-1ddb-417c-a867-d03839a95177",
+      "from": "Suresh",
+      "shown": "Good morning all 🌞🌹"
+     },
+     {
+      "id": "53370a97-4c36-40b4-9506-bf5938297605",
+      "from": "Suresh",
+      "shown": "Forwarded: Drinking warm water with jeera every morning cures 14 diseases!!"
+     },
+     {
+      "id": "bce388a0-43da-4b25-9543-df2358eb8014",
+      "from": "Kavya",
+      "shown": "Super Meena! 👏"
+     },
+     {
+      "id": "f16c6fe5-b7b5-420c-83ae-faef0dc286da",
+      "from": "Kavya",
+      "shown": "wifi password enti"
+     }
+    ],
+    "replies": [
+     {
+      "id": "60e1a171-1f5f-4107-b69d-3ae1365c7fe8",
+      "at": "2026-12-20T06:40:00.000Z",
+      "text": "అబ్బా, చాలా సంతోషంగా ఉంది! అనిల్, ఆదివారం ఫోన్ చెయ్యి.",
+      "english": "Wow, that is great news! Anil, please give me a call on Sunday.",
+      "language": "te-IN",
+      "from": "Ammamma",
+      "forNames": [
+       "Anil"
+      ]
+     }
+    ],
+    "calls": []
+   }
+  ],
+  "reporter": {
+   "id": "e61016a7-7f94-4cd8-b59d-67c57a9ad706",
+   "name": "Lakshmi",
+   "me": true,
+   "days": 3,
+   "exportedAt": "2026-12-20T04:30:00.000Z",
+   "due": false
+  },
+  "callable": [],
+  "groups": [],
+  "instagram": false
+ },
+ "people": {
+  "members": [
+   {
+    "id": "e61016a7-7f94-4cd8-b59d-67c57a9ad706",
+    "name": "Lakshmi",
+    "role": "owner",
+    "me": true
+   },
+   {
+    "id": "873ce470-b103-49f8-ae49-fd9f9e7da072",
+    "name": "Suresh",
+    "role": "member",
+    "me": false
+   },
+   {
+    "id": "3ad6eb4c-a22e-4995-af33-69737689dc9f",
+    "name": "Anil",
+    "role": "member",
+    "me": false
+   },
+   {
+    "id": "b5654c92-1816-4eb6-b49d-28df60b0964e",
+    "name": "Padma",
+    "role": "member",
+    "me": false
+   },
+   {
+    "id": "7e55533e-f1fa-4b94-854c-4c05686c59e8",
+    "name": "Kavya",
+    "role": "member",
+    "me": false
+   },
+   {
+    "id": "c6765619-0fe4-4d10-ba22-73be716a96a6",
+    "name": "Ramesh",
+    "role": "member",
+    "me": false
+   }
+  ],
+  "listeners": [
+   {
+    "id": "2b6e6e09-2d94-4b8b-ae94-7396f392c96e",
+    "name": "Ammamma",
+    "phone": "+91 00000 00000",
+    "language": "te-IN",
+    "callTime": "18:30",
+    "agreed": true,
+    "autoCall": false
+   }
+  ]
+ }
+}

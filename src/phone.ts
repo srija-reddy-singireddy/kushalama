@@ -1,35 +1,68 @@
-export interface PhoneOptions {
+/** Signed links for one call. */
+export interface CallLinks {
+  answer: string;
+  audio: string;
+  recorded: string;
+  empty: string;
+  ended: string;
+}
+
+/** What the app needs from a company that places phone calls. Another one can be added by writing these four. */
+export interface CallService {
+  /** Rings the phone. Finishing doesn't mean anyone picked up. */
+  call(to: string, links: CallLinks): Promise<void>;
+  /** What to do once it is answered: play the bulletin, then record a reply. */
+  answer(links: CallLinks): string;
+  /** Where the recorded reply is, from what the service sent to the `recorded` link. */
+  recordingUrl(form: FormData): string;
+  downloadRecording(url: string): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+export interface VobizOptions {
   authId: string;
   authToken: string;
-  /** Our number and the listener's, both like +919876543210. */
+  /** Our number, like +919876543210. */
   from: string;
-  to: string;
   fetch?: typeof fetch;
 }
 
-/** Places calls through Vobiz. It can only ever dial the one configured listener. */
-export class Phone {
-  readonly #options: PhoneOptions;
+const checkNumber = (number: string) => {
+  if (!/^\+\d{8,15}$/.test(number)) throw new Error("Phone numbers must look like +919876543210");
+};
 
-  constructor(options: PhoneOptions) {
-    for (const number of [options.from, options.to]) {
-      if (!/^\+\d{8,15}$/.test(number)) throw new Error("Phone numbers must look like +919876543210");
-    }
+/** Places calls through Vobiz. The app decides who may be called. */
+export class Vobiz implements CallService {
+  readonly #options: VobizOptions;
+
+  constructor(options: VobizOptions) {
+    checkNumber(options.from);
     this.#options = options;
   }
 
-  async call(answerUrl: string): Promise<string> {
-    const { authId, authToken, from, to, fetch: fetchImpl = fetch } = this.#options;
+  async call(to: string, links: CallLinks): Promise<void> {
+    checkNumber(to);
+    const { authId, authToken, from, fetch: fetchImpl = fetch } = this.#options;
     const res = await fetchImpl(`https://api.vobiz.ai/api/v1/Account/${encodeURIComponent(authId)}/Call/`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-auth-id": authId, "x-auth-token": authToken },
-      body: JSON.stringify({ from, to, answer_url: answerUrl, answer_method: "POST", ring_timeout: 45, time_limit: 300 }),
+      body: JSON.stringify({
+        from, to, answer_url: links.answer, answer_method: "POST", hangup_url: links.ended, hangup_method: "POST",
+        ring_timeout: 45, time_limit: 300,
+      }),
       signal: AbortSignal.timeout(20_000),
     });
     // A failed or timed-out call is not retried, so the phone never rings twice by accident.
     if (!res.ok) throw new Error(`The call could not be placed (${res.status}): ${(await res.text()).slice(0, 300)}`);
-    return ((await res.json()) as { request_uuid: string }).request_uuid;
   }
+
+  answer = ({ audio, recorded, empty }: CallLinks) => `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Play>${escapeXml(audio)}</Play>
+  <Record action="${escapeXml(empty)}" method="POST" callbackUrl="${escapeXml(recorded)}" callbackMethod="POST" maxLength="29" timeout="5" playBeep="true" fileFormat="mp3"/>
+  <Hangup/>
+</Response>`;
+
+  recordingUrl = (form: FormData) => String(form.get("RecordUrl") ?? form.get("RecordFile") ?? "");
 
   /** Recordings need our login, which is only ever sent to Vobiz itself, even after a redirect. */
   async downloadRecording(url: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -59,15 +92,5 @@ const isVobiz = (url: URL) => url.protocol === "https:" && url.hostname.endsWith
 
 const escapeXml = (s: string) =>
   s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** What happens when the call is answered: play the bulletin, then record a reply. */
-export function answerXml(audioUrl: string, recordedUrl: string, emptyUrl: string): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Play>${escapeXml(audioUrl)}</Play>
-  <Record action="${escapeXml(emptyUrl)}" method="POST" callbackUrl="${escapeXml(recordedUrl)}" callbackMethod="POST" maxLength="29" timeout="5" playBeep="true" fileFormat="mp3"/>
-  <Hangup/>
-</Response>`;
-}
 
 export const EMPTY_XML = `<?xml version="1.0" encoding="UTF-8"?>\n<Response></Response>`;

@@ -4,26 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#14594d">
+<meta name="theme-color" content="#1f1b16">
+<link rel="icon" href="/app-icon.svg">
 <title>kushalama</title>
 <style>
-  :root { color-scheme:light; --ink:#1d2624; --soft:#5d6966; --bar:#14594d; --wall:#ebe5da; --mine:#d5efd9; --card:#fff; --go:#17806b; --line:#d9d3c7; --hold:#6b4e00; --holdbg:#fdf0c8; }
+  @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
+  @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; unicode-range:U+0951-0952,U+0964-0965,U+0C00-0C7F,U+200C-200D,U+25CC; }
+  @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
+  :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --mine:#ffd6c2; --card:#fffaf0; --go:#f04e1b; --deep:#a8330b; --line:#dccba8; --holdbg:#fbe2a0; }
   * { box-sizing:border-box; }
-  body { margin:0; background:#d8d2c6; color:var(--ink); font:16px/1.45 system-ui, "Noto Sans Telugu", sans-serif; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:1.06rem/1.45 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
+  h1, h2, h3 { font-family:"Baloo", "Anek Telugu", system-ui, sans-serif; line-height:1.15; }
   button, input, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
   button:disabled { opacity:.55; cursor:default; }
-  :focus-visible { outline:3px solid #e39a2d; outline-offset:2px; }
+  :focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
   [hidden] { display:none !important; }
-  .phone { display:flex; flex-direction:column; height:100dvh; max-width:32rem; margin:0 auto; background:var(--wall); }
-  header { display:flex; align-items:center; gap:.75rem; padding:.6rem .9rem; background:var(--bar); color:#fff; }
-  header h1 { font-size:1.08rem; line-height:1.2; margin:0; }
+  .phone { display:flex; flex-direction:column; height:100dvh; max-width:44rem; margin:0 auto; }
+  header { display:flex; align-items:center; gap:.75rem; padding:.6rem .9rem; background:var(--ink); color:var(--cream); }
+  header h1 { font-size:1.25rem; line-height:1.1; margin:0; }
+  header img { width:44px; height:44px; }
   header p { margin:0; font-size:.84rem; opacity:.88; }
-  header .who { margin-left:auto; min-height:44px; padding:.3rem .8rem; border:1px solid #ffffff70; border-radius:99px; background:none; font-size:.88rem; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .face { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:#f2c14e; color:#3a2a00; font-weight:700; }
+  nav { display:flex; background:var(--ink); padding:0 .4rem; }
+  nav button { flex:1; min-height:48px; border:0; background:none; color:var(--cream); border-bottom:4px solid transparent; font-weight:500; }
+  nav button[aria-current] { border-color:var(--go); font-weight:700; }
+  @media (max-width:26rem) { nav { padding:0; } nav button { padding:0 2px; font-size:.92rem; } nav i { min-width:1.1rem; padding:0 .25rem; margin-left:.15rem; } }
+  nav i { display:inline-block; min-width:1.4rem; padding:0 .35rem; margin-left:.3rem; border-radius:99px; background:var(--go); color:var(--ink); font-style:normal; font-size:.85rem; font-weight:700; }
+  nav button { position:relative; }
+  nav #due { position:absolute; top:9px; right:3px; min-width:0; width:11px; height:11px; padding:0; margin:0; font-size:0; }
+  .view { flex:1; overflow-y:auto; padding:1rem .9rem 2rem; }
+  .view h2 { font-size:1.45rem; margin:1.6rem 0 .5rem; }
+  .view h2:first-child { margin-top:.2rem; }
+  .view h3 { font-size:1.1rem; margin:1.1rem 0 .4rem; }
+  .view p { margin:0 0 .7rem; }
+  .panel { background:var(--card); border-radius:16px; padding:1rem; margin-bottom:1rem; }
+  .panel > :first-child { margin-top:0; } .panel > :last-child { margin-bottom:0; }
+  .rows { list-style:none; margin:0; padding:0; }
+  .rows li { padding:.6rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  .rows li:first-child { border-top:0; }
+  .hold { background:var(--holdbg); border-radius:12px; padding:.8rem !important; border:0 !important; margin-bottom:.5rem; }
+  .pair { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
+  .pair button, .quiet { min-height:44px; padding:.5rem 1rem .3rem; border:1.5px solid var(--ink); border-radius:99px; background:none; font-weight:600; }
+  .pair .yes { background:var(--ink); color:var(--cream); }
+  .tag { display:inline-block; padding:.25rem .6rem .05rem; border:1.5px solid var(--ink); border-radius:99px; font-size:.88rem; font-weight:600; }
+  .code { font-size:1.35rem; font-weight:700; letter-spacing:.08em; user-select:all; }
+  .link { display:block; border:0; background:none; min-height:44px; padding:0; text-decoration:underline; text-align:left; }
+  summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; text-decoration:underline; }
+  .fields label { display:block; font-weight:600; margin-bottom:.8rem; }
+  .fields input:not([type=checkbox]), .fields select { display:block; width:100%; min-height:48px; margin-top:.2rem; padding:.5rem .7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .panel > h2:first-child { font-size:1.3rem; }
+  .panel > form { margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--line); }
+  .due { font-weight:700; }
+  ol { margin:.2rem 0 .8rem; padding-left:1.4rem; } ol li { padding:.15rem 0; }
+  .note .link { display:inline; min-height:0; text-align:center; }
+  .fields .tick { display:flex; gap:.7rem; font-weight:500; }
+  .tick input { flex:none; width:24px; height:24px; accent-color:var(--ink); }
   #chat { flex:1; overflow-y:auto; padding:.9rem .8rem; display:flex; flex-direction:column; gap:.4rem; }
   #chat > :first-child { margin-top:auto; }
-  .bubble { max-width:84%; padding:.45rem .65rem .35rem; border-radius:12px; background:var(--card); box-shadow:0 1px 1px #0002; align-self:flex-start; }
+  .bubble { max-width:min(84%, 28rem); padding:.45rem .65rem .35rem; border-radius:12px; background:var(--card); box-shadow:0 1px 1px #0002; align-self:flex-start; }
   .bubble.mine { align-self:flex-end; background:var(--mine); }
   .bubble p { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
   .bubble img { display:block; width:100%; min-height:8rem; max-height:16rem; object-fit:cover; border-radius:8px; margin:.15rem 0 .35rem; background:#0001; }
@@ -31,16 +69,17 @@
   .meta { display:block; text-align:right; font-size:.74rem; color:var(--soft); margin-top:.1rem; }
   .soft { color:var(--soft); font-size:.88rem; }
   .note { align-self:center; text-align:center; background:#fffdf6; border-radius:10px; padding:.4rem .8rem; font-size:.86rem; color:var(--soft); max-width:88%; }
-  .bulletin { width:92%; max-width:92%; border-left:4px solid var(--go); }
+  .bulletin { width:92%; max-width:32rem; border-left:5px solid var(--go); }
+  .tongue { margin-top:.7rem; font-weight:700; }
   .script { font-size:1.06rem; line-height:1.7; margin:.35rem 0 !important; }
   .player { display:flex; align-items:center; gap:.7rem; margin:.4rem 0; }
-  .player button, .round { flex:none; display:grid; place-items:center; width:46px; height:46px; border:0; border-radius:50%; background:var(--go); color:#fff; }
+  .player button, .round { flex:none; display:grid; place-items:center; width:46px; height:46px; border:0; border-radius:50%; background:var(--go); color:var(--ink); }
   .track { flex:1; height:5px; border-radius:9px; background:#0002; overflow:hidden; }
   .track i { display:block; height:100%; width:0; background:var(--go); }
   .player span { font-size:.8rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
-  .held { background:var(--holdbg); color:var(--hold); border-radius:8px; padding:.5rem .7rem; margin:.5rem 0 .2rem; font-size:.92rem; }
+  .held { background:var(--holdbg); border-radius:8px; padding:.5rem .7rem; margin:.5rem 0 .2rem; font-size:.92rem; }
   .held ul { margin:.2rem 0 0; padding-left:1.1rem; }
-  .wide { width:100%; min-height:46px; border:0; border-radius:10px; background:var(--go); color:#fff; font-weight:600; margin:.3rem 0; }
+  .wide { width:100%; min-height:48px; padding:.35rem 1rem .15rem; border:0; border-radius:12px; background:var(--go); color:var(--ink); font-weight:700; margin:.3rem 0; }
   footer { padding:.5rem .6rem calc(.6rem + env(safe-area-inset-bottom)); }
   #status { text-align:center; font-size:.9rem; padding:.1rem .5rem; }
   #status:not(:empty) { background:#fffdf6; border-radius:10px; padding:.4rem .7rem; margin-bottom:.45rem; }
@@ -49,36 +88,80 @@
   .bar { display:flex; align-items:flex-end; gap:.45rem; }
   .box { flex:1; display:flex; align-items:flex-end; background:#fff; border-radius:24px; padding:0 .3rem 0 .9rem; min-width:0; }
   .box textarea { flex:1; min-width:0; border:0; outline:0; background:none; resize:none; height:46px; max-height:8rem; padding:.7rem 0; }
-  .box:focus-within { outline:2px solid var(--go); }
+  .box:focus-within { outline:2px solid var(--ink); }
   .icon { flex:none; display:grid; place-items:center; width:44px; height:46px; border:0; border-radius:50%; background:none; color:var(--soft); }
   .recording { background:#b3261e !important; color:#fff !important; }
   svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  #enter { margin:auto; width:min(22rem, 90%); background:#fff; padding:1.4rem; border-radius:16px; }
-  #enter h2 { margin:0 0 1rem; font-size:1.25rem; }
-  #enter label { display:block; font-weight:600; margin-bottom:.9rem; }
-  #enter input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #8b9692; border-radius:8px; }
+  #door { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:1.6rem; padding:1.5rem 1rem; }
+  #door > a img { display:block; width:13rem; }
+  .card { width:min(23rem, 100vw - 2rem); background:#fffaf0; padding:1.5rem; border-radius:18px; }
+  .card h1 { margin:0 0 .4rem; font-size:1.35rem; line-height:1.25; }
+  .card p { margin:0 0 1rem; }
+  .card label { display:block; font-weight:600; margin-bottom:.9rem; }
+  .card input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .plain { display:grid; place-items:center; text-decoration:none; background:none; border:1.5px solid var(--ink); color:inherit; }
+  .card [role=status]:not(:empty) { margin:.8rem 0 0; }
+  .small { font-size:.88rem; color:#5f5545; }
 </style>
 </head>
 <body>
-<div class="phone">
-  <header>
-    <div class="face" aria-hidden="true">కు</div>
-    <div><h1>Our family</h1><p id="people">kushalama</p></div>
-    <button class="who" id="who" type="button" hidden></button>
-  </header>
+<main id="door" hidden>
+  <a href="/"><img src="/wordmark.svg" alt="kushalama"></a>
 
-  <form id="enter">
-    <h2>Join the family chat</h2>
-    <label>Your name <input id="name" maxlength="60" autocomplete="given-name" required></label>
-    <label id="codeRow">Family code <input id="code" type="password" autocomplete="off" required></label>
-    <button class="wide">Open the chat</button>
-    <p id="enterStatus" role="status"></p>
+  <form class="card" id="askEmail" hidden>
+    <h1>Sign in</h1>
+    <p>There's no password to remember.</p>
+    <label class="byEmail">Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    <button class="wide byEmail">Email me a code</button>
+    <a class="wide plain" id="google" href="/auth/google" hidden>Continue with Google</a>
+    <p role="status"></p>
   </form>
 
-  <main id="chat" hidden></main>
+  <form class="card" id="askCode" hidden>
+    <h1>Enter your code</h1>
+    <p>We sent it to <strong id="sentTo"></strong>. If it isn't there, look in spam.</p>
+    <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></label>
+    <button class="wide">Sign in</button>
+    <button class="link" id="otherEmail" type="button">Use a different email</button>
+    <p role="status"></p>
+  </form>
 
-  <footer id="compose" hidden>
+  <form class="card" id="askFamily" hidden>
+    <h1 id="familyTitle"></h1>
+    <label>Your name, as your family knows you <input name="name" maxlength="60" autocomplete="given-name" required></label>
+    <label id="familyRow">Family name <input name="family" maxlength="60" placeholder="Such as Lakshmi's family"></label>
+    <label id="codeRow">Family code <input name="code" maxlength="40" autocomplete="off"></label>
+    <p class="small">What you share here is read by a computer, using Sarvam, to pick out the news. Other families can't see it.</p>
+    <button class="wide" id="familyGo"></button>
+    <button class="link" id="swap" type="button"></button>
+    <button class="link" id="back" type="button">Back to the chat</button>
+    <p role="status"></p>
+  </form>
+</main>
+
+<div class="phone" id="room" hidden>
+  <header>
+    <a href="/"><img src="/app-icon.svg" alt="kushalama home"></a>
+    <div><h1 id="familyName"></h1><p id="people"></p></div>
+  </header>
+  <nav aria-label="Family">
+    <button type="button" data-tab="chat">Chat</button>
+    <button type="button" data-tab="news">News<i id="todo" hidden></i></button>
+    <button type="button" data-tab="connect">Connect<i id="due" hidden>, upload due</i></button>
+    <button type="button" data-tab="folk">People</button>
+    <button type="button" data-tab="settings">Settings</button>
+  </nav>
+
+  <main id="chat"></main>
+  <main class="view" id="news" hidden></main>
+  <main class="view" id="connect" hidden></main>
+  <main class="view" id="folk" hidden></main>
+  <main class="view" id="settings" hidden></main>
+
+  <footer>
     <div id="status" role="status"></div>
+    <a class="wide plain" id="sampleEnd" href="/app" hidden>Made-up family. Start your own</a>
+    <div id="compose">
     <button class="wide" id="make" type="button" hidden></button>
     <div class="chips" id="chips"></div>
     <form class="bar" id="send">
@@ -90,12 +173,16 @@
       <button class="round" id="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
       <input id="photo" type="file" accept="image/*" hidden>
     </form>
+    </div>
   </footer>
 </div>
 <script type="module">
 const $ = (id) => document.getElementById(id);
-let code = localStorage.getItem("code") ?? "";
-let me = localStorage.getItem("name") ?? "";
+const forms = ["askEmail", "askCode", "askFamily"];
+let family = null, families = [], canCall = false, me = {}, email = "", joining = false;
+const SAMPLE = location.pathname === "/sample";
+const TABS = ["chat", "news", "connect", "folk", "settings"];
+let tab = "chat", state = null, folk = null;
 let clip = null, recorder = null, last = "", playing = null;
 
 const el = (tag, props = {}, ...children) => {
@@ -103,21 +190,54 @@ const el = (tag, props = {}, ...children) => {
   node.append(...children.filter(Boolean));
   return node;
 };
-const say = (text) => { ($("enter").hidden ? $("status") : $("enterStatus")).textContent = text; };
+const say = (text) => {
+  const form = forms.map($).find((f) => !f.hidden);
+  ($("room").hidden && form ? form.querySelector("[role=status]") : $("status")).textContent = text;
+};
 const time = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const COLOURS = ["#a03c2b", "#1f5fa8", "#7a3f9d", "#8a5a00", "#0f6e62", "#a12d6b"];
 const colour = (name) => COLOURS[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % COLOURS.length];
 
 async function api(path, options = {}) {
+  if (SAMPLE) return sampleApi(path, options);
   let res;
-  try { res = await fetch(path, { ...options, headers: { "x-family-code": code } }); }
+  try { res = await fetch(path, options); }
   catch { throw new Error("You seem to be offline. Check your connection and try again."); }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
+    if (res.status === 401 && !$("room").hidden) askEmail();
     throw new Error(body.error ?? "Something went wrong. Try again in a minute.");
   }
   return res;
 }
+
+// "Try a sample family" never asks the server for anything but its made-up files, and saves nothing.
+let made;
+async function sampleApi(path, { method = "GET" } = {}) {
+  made ??= await (await fetch("/sample-family.json")).json();
+  const [, , , , kind, id, action] = path.split("/");
+  const answer = (body) => new Response(JSON.stringify(body));
+  if (path === "/api/me") {
+    return answer({ signedIn: true, canCall: false, google: false, email: false, families: [
+      { id: "sample", name: "Lakshmi's family", joinCode: "MADE-UP", me: { name: "Lakshmi", role: "owner" } }] });
+  }
+  if (method === "GET" && kind === "chat") return answer(made.chat);
+  if (method === "GET" && kind === "people") return answer(made.people);
+  if (action === "photo") return fetch(`/${made.chat.messages.find((m) => m.id === id).photo}`);
+  if (action === "audio") return fetch(kind === "replies" ? "/sample-reply.mp3" : "/sample-bulletin.mp3");
+  if (kind === "news") {
+    made.chat.bulletins[0].news.find((n) => n.id === id).status = action === "approve" ? "approved" : "private";
+    return answer({});
+  }
+  throw new Error("This is only a sample. Start your own family to use this.");
+}
+
+const here = (path) => `/api/families/${family.id}/${path}`;
+const post = (path, fields = {}) => {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields)) body.set(k, v);
+  return api(path, { method: "POST", body });
+};
 
 async function busy(button, text, work) {
   button.disabled = true;
@@ -125,7 +245,7 @@ async function busy(button, text, work) {
   try { say(await work() ?? ""); } catch (error) { say(error.message); } finally { button.disabled = false; }
 }
 
-// Photos and audio need the family code, so they are fetched once and kept.
+// Photos and audio are fetched once and kept.
 const files = new Map();
 function file(path) {
   if (!files.has(path)) {
@@ -158,58 +278,74 @@ function player(path, label) {
 }
 
 function message(m) {
-  const mine = m.from === me;
+  const mine = m.mine;
   const node = el("article", { className: `bubble${mine ? " mine" : ""}` });
   if (!mine) node.append(el("div", { className: "name", textContent: m.from, style: `color:${colour(m.from)}` }));
   if (m.photo) {
     const img = el("img", { alt: `Photo from ${m.from}` });
-    file(`/api/messages/${m.id}/photo`).then((url) => { img.src = url; }, () => img.remove());
+    file(here(`messages/${m.id}/photo`)).then((url) => { img.src = url; }, () => img.remove());
     node.append(img);
   }
   if (m.voice) node.append(el("div", { className: "soft", textContent: "Voice note" }));
-  const text = m.shown ?? m.text;
-  if (text) node.append(el("p", { textContent: text }));
+  if (m.shown) node.append(el("p", { textContent: m.shown }));
   node.append(el("span", { className: "meta", textContent: time(m.at) }));
   return node;
 }
 
-function bulletin(b, canCall) {
-  const node = el("article", { className: "bubble bulletin" }, el("div", { className: "name", textContent: "kushalama", style: "color:var(--go)" }));
-  if (b.script) {
-    node.append(player(`/api/bulletins/${b.id}/bulletin.mp3`, "the bulletin"), el("p", { className: "script", lang: "te", textContent: b.script }));
+/** The player, and the language when there is more than one to choose from. */
+const recording = (r, b) => [
+  b.recordings.length > 1 && el("div", { className: "tongue", textContent: LANGUAGES[r.language] + (r.listener ? `, for ${r.listener}` : "") }),
+  player(here(`recordings/${r.id}/audio`), `the ${LANGUAGES[r.language]} bulletin`),
+].filter(Boolean);
+
+const called = (c) => `${{ placed: "Called", answered: "Spoke to", missed: "No answer from" }[c.status]} ${c.name}, ${time(c.at)}`;
+const replyTitle = (r) => `${r.from}'s reply${r.forNames.length ? `, for ${r.forNames.join(", ")}` : ""}`;
+
+function bulletin(b) {
+  const node = el("article", { className: "bubble bulletin" }, el("div", { className: "name", textContent: "kushalama", style: "color:var(--deep)" }));
+  if (b.recordings.length) {
+    for (const r of b.recordings) node.append(...recording(r, b), el("p", { className: "script", lang: r.language, textContent: r.script }));
     if (canCall) {
-      const call = el("button", { className: "wide", type: "button", textContent: b.calledAt ? "Call again" : "Call now" });
-      call.onclick = () => busy(call, "Placing the call…", async () => {
-        await api(`/api/bulletins/${b.id}/call`, { method: "POST" });
-        await refresh();
-        return "The phone should ring in a few seconds.";
-      });
-      node.append(call);
+      for (const l of state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id)))) {
+        node.append(button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
+          await post(here(`bulletins/${b.id}/call`), { listener: l.id });
+          await refresh();
+          return `${l.name}'s phone should ring in a few seconds.`;
+        }), "wide"));
+      }
+      if (!state.callable.length) node.append(button("Add someone to call", () => showTab("folk"), "link"));
     }
   } else {
-    node.append(el("p", { textContent: "There was nothing to read out this time." }));
+    node.append(el("p", { textContent: b.news.some((n) => n.status === "read") ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
   }
-  if (b.held.length) {
-    node.append(el("div", { className: "held" }, el("strong", { textContent: "Left out. Better told in person:" }),
-      el("ul", {}, ...b.held.map((h) => el("li", { textContent: h.summary })))));
+  const held = b.news.filter((n) => n.status === "held");
+  if (held.length) {
+    const go = el("button", { className: "link", type: "button", textContent: "Decide in News", onclick: () => open(family, "news") });
+    node.append(el("div", { className: "held" }, el("strong", { textContent: "Left out until someone decides:" }),
+      el("ul", {}, ...held.map((h) => el("li", { textContent: h.summary }))), go));
   }
-  node.append(el("span", { className: "meta", textContent: b.calledAt ? `Called ${time(b.calledAt)}` : time(b.at) }));
+  for (const c of b.calls) node.append(el("p", { className: "soft", textContent: called(c) }));
+  node.append(el("span", { className: "meta", textContent: time(b.at) }));
   return node;
 }
 
-function reply(b) {
+function reply(r) {
   return el("article", { className: "bubble" },
-    el("div", { className: "name", textContent: "Reply by phone", style: "color:#a03c2b" }),
-    player(`/api/bulletins/${b.id}/reply.mp3`, "the reply"),
-    b.reply.text && el("p", { lang: "te", textContent: b.reply.text }),
-    b.reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${b.reply.english}` }),
-    el("span", { className: "meta", textContent: time(b.reply.at) }));
+    el("div", { className: "name", textContent: replyTitle(r) + (SAMPLE ? " (made up)" : ""), style: "color:#a03c2b" }),
+    player(here(`replies/${r.id}/audio`), "the reply"),
+    r.text && el("p", { lang: r.language, textContent: r.text }),
+    r.english && el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` }),
+    el("span", { className: "meta", textContent: time(r.at) }));
 }
 
 async function refresh() {
-  const state = await (await api("/api/state")).json();
-  const now = JSON.stringify([state, me]);
-  if (now === last || playing) return;
+  const id = family.id;
+  const fresh = await (await api(here("chat"))).json();
+  const now = JSON.stringify([fresh, id]);
+  if (now === last || playing || family?.id !== id) return;
+  state = fresh;
+  renderNews();
+  $("due").hidden = !(state.reporter.me && state.reporter.due);
   const first = last === "";
   last = now;
   const chat = $("chat");
@@ -217,17 +353,17 @@ async function refresh() {
   const items = [
     ...state.messages.map((m) => ({ at: m.at, node: () => message(m) })),
     ...state.bulletins.flatMap((b) => [
-      { at: b.at, node: () => bulletin(b, state.canCall) },
-      ...(b.reply ? [{ at: b.reply.at, node: () => reply(b) }] : []),
+      { at: b.at, node: () => bulletin(b) },
+      ...b.replies.map((r) => ({ at: r.at, node: () => reply(r) })),
     ]),
   ].sort((a, b) => a.at.localeCompare(b.at));
   chat.replaceChildren(...(items.length ? items.map((i) => i.node())
-    : [el("div", { className: "note", textContent: "No messages yet. Share the first piece of family news below." })]));
+    : [el("div", { className: "note" }, "No messages yet. Share the first piece of family news below, or ",
+      button("bring in your WhatsApp group", () => showTab("connect"), "link"))]));
   if (atEnd) chat.scrollTop = chat.scrollHeight;
-  const count = state.waiting.length;
-  $("make").hidden = count === 0;
-  $("make").textContent = `Make the bulletin (${count} new)`;
-  const people = [...new Set([...state.messages.map((m) => m.from), me])];
+  $("make").hidden = !canMake();
+  $("make").textContent = makeLabel();
+  const people = [...new Set([...state.messages.map((m) => m.from), family.me.name])];
   $("people").textContent = people.slice(0, 4).join(", ") + (people.length > 4 ? "…" : "");
 }
 
@@ -290,11 +426,10 @@ $("send").onsubmit = (event) => {
   if (!text && !photo && !clip) return say("Write a message, or add a photo or voice note.");
   busy($("go"), "Sending…", async () => {
     const data = new FormData();
-    data.set("from", me);
     data.set("text", text);
     if (photo) data.set("photo", await shrink(photo), "photo.jpg");
     if (clip) data.set("voice", clip, clip.name);
-    await api("/api/messages", { method: "POST", body: data });
+    await api(here("messages"), { method: "POST", body: data });
     $("text").value = ""; $("photo").value = ""; clip = null;
     grow(); chips();
     await refresh();
@@ -302,38 +437,483 @@ $("send").onsubmit = (event) => {
   });
 };
 
-$("make").onclick = () => busy($("make"), "Making the bulletin…", async () => {
-  await api("/api/bulletins", { method: "POST" });
-  await refresh();
-  $("chat").scrollTop = $("chat").scrollHeight;
+async function makeBulletin(button) {
+  await busy(button, "Making the bulletin…", async () => {
+    await post(here("bulletins"));
+    playing?.pause();
+    await refresh();
+    $("chat").scrollTop = $("chat").scrollHeight;
+  });
+}
+const canMake = () => !SAMPLE && state.waiting + state.approved > 0;
+const makeLabel = () => `Make the bulletin (${[state.waiting && `${state.waiting} new`, state.approved && `${state.approved} approved`].filter(Boolean).join(", ")})`;
+$("make").onclick = () => makeBulletin($("make"));
+
+// ---- News ----
+
+const row = (...children) => el("li", {}, ...children);
+const list = (items) => el("ul", { className: "rows" }, ...items);
+const button = (text, onclick, className = "") => {
+  const node = el("button", { type: "button", textContent: text, className });
+  node.onclick = () => onclick(node);
+  return node;
+};
+
+function decide(item, allow) {
+  return (pressed) => busy(pressed, "Saving…", async () => {
+    await post(here(`news/${item.id}/${allow ? "approve" : "private"}`));
+    playing?.pause();
+    await refresh();
+    return allow ? "Approved. It goes into the next bulletin." : "Kept private. It won't be read out.";
+  });
+}
+
+function heldRow(item) {
+  const node = row(el("div", { textContent: item.summary }));
+  node.className = "hold";
+  node.append(item.canDecide
+    ? el("div", { className: "pair" }, button("Keep it private", decide(item, false)), button("Read it out", decide(item, true)))
+    : el("div", { className: "soft", textContent: "Only the person who shared this, or who created the family, can decide." }));
+  return node;
+}
+
+function renderNews() {
+  const waiting = state.bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
+  $("todo").hidden = waiting === 0;
+  $("todo").textContent = waiting;
+  const parts = [];
+  if (canMake()) parts.push(button(makeLabel(), makeBulletin, "wide"));
+  for (const b of state.bulletins) {
+    const day = new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    const some = (status) => b.news.filter((n) => n.status === status);
+    const panel = el("section", { className: "panel" }, el("h2", { textContent: `${day}, ${time(b.at)}` }));
+    for (const r of b.recordings) panel.append(...recording(r, b));
+    for (const c of b.calls) panel.append(el("p", { className: "soft", textContent: called(c) }));
+    if (some("read").length) panel.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(n.summary))));
+    if (some("held").length) panel.append(el("h3", { textContent: "Should this be read out?" }), list(some("held").map(heldRow)));
+    if (some("approved").length) {
+      panel.append(el("h3", { textContent: "In the next bulletin" }), list(some("approved").map((n) => {
+        const node = row(n.summary);
+        if (n.canDecide) node.append(el("div", { className: "pair" }, button("Keep it private", decide(n, false))));
+        return node;
+      })));
+    }
+    if (some("private").length) panel.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(n.summary))));
+    for (const r of b.replies) {
+      panel.append(el("h3", { textContent: replyTitle(r) }), player(here(`replies/${r.id}/audio`), "the reply"),
+        ...(r.text ? [el("p", { lang: r.language, textContent: r.text })] : []),
+        ...(r.english ? [el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` })] : []));
+    }
+    if (b.skipped.length) {
+      panel.append(el("details", {}, el("summary", { textContent: `Skipped, not news (${b.skipped.length})` }),
+        list(b.skipped.map((m) => row(el("strong", { textContent: `${m.from}: ` }), m.shown || "Photo",
+          !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
+            await post(here(`messages/${m.id}/want`));
+            playing?.pause();
+            await refresh();
+            return "It goes into the next bulletin, unless it needs someone to decide.";
+          }), "link"))))));
+    }
+    parts.push(panel);
+  }
+  if (state.bulletins.length === 0) parts.push(el("p", { textContent: "No bulletins yet. Share some news in the chat, then make the first one." }));
+  $("news").replaceChildren(...parts);
+}
+
+// ---- Connect ----
+
+const steps = (title, items) => el("details", {}, el("summary", { textContent: title }), el("ol", {}, ...items.map((text) => el("li", { textContent: text }))));
+const REMIND = { 1: "Every day", 3: "Every 3 days", 7: "Every week", 14: "Every 2 weeks", 0: "Never" };
+
+/** A repeating event for their own calendar, because a web page can't remind anyone while it is closed. */
+function calendar(days) {
+  const stamp = (d) => d.toISOString().replace(/[-:]|\.\d+/g, "");
+  const at = new Date();
+  at.setDate(at.getDate() + days);
+  at.setHours(17, 0, 0, 0);
+  const local = `${at.getFullYear()}${String(at.getMonth() + 1).padStart(2, "0")}${String(at.getDate()).padStart(2, "0")}T170000`;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//kushalama//EN", "BEGIN:VEVENT", `UID:${family.id}@kushalama`, `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${local}`, "DURATION:PT5M", `RRULE:FREQ=DAILY;INTERVAL=${days}`, "SUMMARY:Upload the family chat to kushalama", `URL:${location.origin}/app`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Upload the family chat", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""];
+  const link = el("a", { href: URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" })), download: "kushalama-reminder.ics" });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+function whatsapp() {
+  const r = state.reporter;
+  const file = el("input", { type: "file", accept: ".zip,.txt,application/zip,text/plain", hidden: true });
+  const upload = button("Upload the exported chat", () => file.click(), "wide");
+  file.onchange = () => file.files[0] && busy(upload, "Reading the chat…", async () => {
+    try {
+      const { chatText } = await import("/chat-file.js");
+      const text = await chatText(file.files[0]);
+      const { added, leftOut } = await (await post(here("export"), { chat: new Blob([text], { type: "text/plain" }), zone: new Date().getTimezoneOffset() })).json();
+      playing?.pause();
+      await refresh();
+      renderConnect();
+      return `${added === 0 ? "Nothing new since last time." : `${added} new message${added === 1 ? "" : "s"} added. Make the bulletin in Chat or News.`}`
+        + (leftOut ? ` ${leftOut} older ones were left out, because there were too many.` : "");
+    } finally { file.value = ""; }
+  });
+  const panel = el("section", { className: "panel fields" }, el("h2", { textContent: "WhatsApp" }),
+    el("p", { textContent: r.me ? "You are the family reporter. Export your family's group chat and upload it here." : `${r.name} is the family reporter, who uploads the family's WhatsApp group chat.` }),
+    el("p", { className: "soft", textContent: r.exportedAt ? `Last uploaded ${new Date(r.exportedAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}.` : "Nothing has been uploaded yet." }));
+  if (r.me) {
+    panel.append(...[
+      r.due && r.exportedAt && el("p", { className: "due", textContent: "It's time for the next upload." }),
+      steps("How to export on an iPhone", ["Open the family group in WhatsApp.", "Tap the group's name at the top.", "Scroll down and tap Export chat.", "Tap Without media.", "Tap Save to Files.", "Come back here and upload that file."]),
+      steps("How to export on Android", ["Open the family group in WhatsApp.", "Tap the three dots, then More, then Export chat.", "Tap Without media.", "Save it to your phone or Google Drive.", "Come back here and upload that file."]),
+      upload, file,
+      el("p", { className: "soft", textContent: "Tell the group you're doing this. The first upload reads the last 7 days, and later ones only what's new. Photos and videos stay on your phone. Everyone in this family can see what you upload." }),
+    ].filter(Boolean));
+  }
+  if (r.me || isOwner()) {
+    const who = el("select", { name: "member" }, ...folk.members.map((m) => el("option", { value: m.id, textContent: m.me ? `${m.name} (you)` : m.name })));
+    who.value = r.id;
+    const often = el("select", { name: "days" }, ...[1, 3, 7, 14, 0].map((d) => el("option", { value: d, textContent: REMIND[d] })));
+    often.value = r.days ?? 0;
+    const save = el("button", { className: "quiet", textContent: "Save" });
+    const form = el("form", { className: "fields" }, el("label", { textContent: "Family reporter" }, who), el("label", { textContent: "Remind them to upload" }, often), save);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const name = who.selectedOptions[0].textContent;
+      busy(save, "Saving…", async () => {
+        const handed = who.value !== r.id;
+        await post(here("reporter"), { member: who.value, days: often.value });
+        await refresh();
+        renderConnect();
+        return handed ? `Saved. ${name} is now the family reporter.` : "Saved.";
+      });
+    };
+    panel.append(form);
+  }
+  if (r.me && r.days) {
+    panel.append(el("p", { className: "soft", textContent: "The reminder shows up here. To get one on your phone, add it to your calendar." }), button("Add to my calendar", () => calendar(r.days), "link"));
+  }
+  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Direct WhatsApp connection: coming next" })));
+  return panel;
+}
+
+function telegram() {
+  const panel = el("section", { className: "panel" }, el("h2", { textContent: "Telegram" }),
+    el("p", { textContent: "Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read." }));
+  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
+  if (!me.telegram) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
+  if (state.groups.length) {
+    panel.append(list(state.groups.map((g) => {
+      const node = row(el("strong", { textContent: g.title || "A group" }), g.by ? `, connected by ${g.by}` : "");
+      if (g.canRemove) node.append(el("div", { className: "pair" }, twice("Disconnect", "Tap again to delete what came from it", (pressed) => busy(pressed, "Disconnecting…", async () => {
+        await api(here(`telegram/${g.id}`), { method: "DELETE" });
+        playing?.pause();
+        await refresh();
+        renderConnect();
+        return "Disconnected, and everything from that group was deleted.";
+      }))));
+      return node;
+    })));
+  }
+  panel.append(button("Connect a Telegram group", (pressed) => busy(pressed, "Getting a link…", async () => {
+    const { url } = await (await post(here("telegram"))).json();
+    pressed.replaceWith(el("a", { className: "wide plain", href: url, target: "_blank", rel: "noopener", textContent: "Open Telegram and choose the group" }),
+      el("p", { className: "soft", textContent: "This link works once, for 15 minutes." }));
+  }), "wide"));
+  return panel;
+}
+
+function instagram() {
+  const panel = el("section", { className: "panel" }, el("h2", { textContent: "Instagram" }),
+    el("p", { textContent: "Share a reel with our account in a direct message, and it's described in the next bulletin. The video isn't kept. We never ask for your Instagram password." }));
+  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
+  if (!me.instagram) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
+  panel.append(el("p", { className: "soft", textContent: "For now it only works for accounts we've added as testers." }));
+  if (state.instagram) {
+    panel.append(el("p", { textContent: "✓ Your account is connected." }), twice("Unlink", "Tap again to unlink", (pressed) => busy(pressed, "Unlinking…", async () => {
+      await api(here("instagram"), { method: "DELETE" });
+      await refresh();
+      renderConnect();
+      return "Unlinked.";
+    })));
+    panel.lastChild.className = "quiet";
+  } else {
+    panel.append(button("Connect Instagram", (pressed) => busy(pressed, "Getting a code…", async () => {
+      const { code, account } = await (await post(here("instagram"))).json();
+      pressed.replaceWith(el("p", { textContent: `Send this code to @${account} in a direct message:` }), el("p", { className: "code", textContent: code }),
+        el("p", { className: "soft", textContent: "It works once, for 15 minutes. Come back here afterwards." }));
+    }), "wide"));
+  }
+  return panel;
+}
+
+function renderConnect() {
+  $("connect").replaceChildren(whatsapp(), telegram(), instagram());
+}
+async function loadConnect() {
+  const id = family.id;
+  const found = await (await api(here("people"))).json();
+  if (family?.id !== id) return;
+  folk = found;
+  renderConnect();
+}
+
+// ---- People ----
+
+const LANGUAGES = { "te-IN": "Telugu", "hi-IN": "Hindi", "ta-IN": "Tamil", "kn-IN": "Kannada", "ml-IN": "Malayalam",
+  "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "pa-IN": "Punjabi", "od-IN": "Odia" };
+const isOwner = () => family.me.role === "owner";
+const clockTime = (hm) => new Date(`2026-01-01T${hm}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** Asks once more on the button itself before doing something that can't be undone. */
+function twice(text, sure, work) {
+  const node = button(text, () => {
+    if (node.textContent === sure) return work(node);
+    node.textContent = sure;
+    setTimeout(() => { node.textContent = text; }, 5_000);
+  });
+  return node;
+}
+
+function listenerForm(l) {
+  const field = (label, props) => el("label", { textContent: label }, el("input", { required: true, ...props }));
+  const language = el("select", { name: "language" }, ...[["Working", (code) => code === "te-IN"], ["Being tested", (code) => code !== "te-IN"]].map(([label, fits]) =>
+    el("optgroup", { label }, ...Object.entries(LANGUAGES).filter(([code]) => fits(code)).map(([code, name]) => el("option", { value: code, textContent: name })))));
+  language.value = l?.language ?? "te-IN";
+  const phone = field("Phone number", { name: "phone", type: "tel", autocomplete: "off", placeholder: "98765 43210", value: l?.phone ?? "" });
+  const agreed = el("input", { type: "checkbox", name: "agreed", value: "yes", checked: l?.agreed ?? false });
+  // A new number may be someone else's phone, so the yes has to be given again.
+  phone.querySelector("input").oninput = () => { agreed.checked = false; };
+  const save = el("button", { className: "wide", textContent: l ? "Save changes" : "Add" });
+  const form = el("form", { className: "panel fields" },
+    el("h3", { textContent: l ? `Change ${l.name}'s details` : "Add someone to call" }),
+    field("Name", { name: "name", maxLength: 60, autocomplete: "off", placeholder: "Such as Ammamma", value: l?.name ?? "" }), phone,
+    el("label", { textContent: "Language" }, language),
+    field("Best time to call, between 9 AM and 9 PM India time", { name: "callTime", type: "time", min: "09:00", max: "20:59", value: l?.callTime ?? "18:00" }),
+    el("label", { className: "tick" }, el("input", { type: "checkbox", name: "autoCall", value: "yes", checked: l?.autoCall ?? false }),
+      el("span", { textContent: canCall ? "Call them at this time whenever there's a new bulletin" : "Call them at this time whenever there's a new bulletin, once phone calls are ready" })),
+    el("label", { className: "tick" }, agreed,
+      el("span", { textContent: "I asked them. They agree to calls from a computer voice, and to their reply being recorded for the family." })),
+    save, button("Cancel", () => renderFolk(), "link"));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    busy(save, "Saving…", async () => {
+      await post(here(`listeners${l ? `/${l.id}` : ""}`), Object.fromEntries(new FormData(form)));
+      await loadFolk();
+      return "Saved.";
+    });
+  };
+  return form;
+}
+
+const remove = (path) => (pressed) => busy(pressed, "Removing…", async () => {
+  await api(here(path), { method: "DELETE" });
+  await loadFolk();
 });
 
-async function open() {
-  await refresh();
-  localStorage.setItem("code", code);
-  localStorage.setItem("name", me);
-  $("who").textContent = me;
-  $("who").setAttribute("aria-label", `You are ${me}. Change name`);
-  $("enter").hidden = true;
-  for (const id of ["chat", "compose", "who"]) $(id).hidden = false;
-  $("chat").scrollTop = $("chat").scrollHeight;
+function renderFolk(editing) {
+  const listeners = folk.listeners.map((l) => {
+    if (editing === l.id) return listenerForm(l);
+    const panel = el("section", { className: "panel" }, el("h3", { textContent: l.name }),
+      el("p", { textContent: `${l.phone}, ${LANGUAGES[l.language] ?? l.language}, around ${clockTime(l.callTime)}${l.autoCall ? ", by itself" : ""}` }),
+      el("p", { textContent: l.agreed ? "✓ Agreed to be called" : "Hasn't agreed yet, so won't be called" }));
+    if (isOwner()) panel.append(el("div", { className: "pair" }, button("Change", () => renderFolk(l.id)), twice("Remove", `Tap again to remove ${l.name}`, remove(`listeners/${l.id}`))));
+    return panel;
+  });
+  const parts = [el("h2", { textContent: "Who gets the calls" }),
+    el("p", {}, el("span", { className: "tag", textContent: "Phone calls: being tested" })),
+    el("p", { textContent: `${canCall ? "Calls go out from 9 AM to 9 PM India time, to Indian numbers, and only to people who agreed." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
+  if (editing === "new") parts.push(listenerForm());
+  else if (isOwner()) parts.push(button("Add someone to call", () => renderFolk("new"), "quiet"));
+  else if (!listeners.length) parts.push(el("p", { textContent: "The person who created the family can add them." }));
+
+  const link = `${location.origin}/app#join=${family.joinCode}`;
+  const invite = el("section", { className: "panel" }, el("h3", { textContent: "Invite relatives" }),
+    el("p", { textContent: "Send them this link, or read out the code:" }), el("p", { className: "code", textContent: family.joinCode }),
+    el("div", { className: "pair" },
+      button("Copy link", async () => {
+        try { if (SAMPLE) throw 0; await navigator.clipboard.writeText(link); say("Link copied."); }
+        catch { say(SAMPLE ? "This is only a sample. Start your own family to invite people." : link); }
+      }, "yes"),
+      !SAMPLE && navigator.share && button("Share", () => navigator.share({ title: "Join our family on kushalama", url: link }).catch(() => {})),
+      isOwner() && twice("New code", "Tap again. The old link will stop working", (pressed) => busy(pressed, "Changing the code…", async () => {
+        family.joinCode = (await (await post(here("code"))).json()).joinCode;
+        renderFolk();
+        return "Done. The old link and code no longer work.";
+      }))));
+  const members = el("section", { className: "panel" }, list(folk.members.map((m) => {
+    const node = row(el("strong", { textContent: m.name }), m.me ? " (you)" : "", m.role === "owner" ? ", created the family" : "");
+    if (isOwner() && !m.me) node.append(el("div", { className: "pair" }, twice("Remove", `Tap again to remove ${m.name}`, (pressed) => busy(pressed, "Removing…", async () => {
+      await api(here(`members/${m.id}`), { method: "DELETE" });
+      const me = await (await api("/api/me")).json();
+      family.joinCode = me.families.find((f) => f.id === family.id).joinCode;
+      await loadFolk();
+      return `${m.name} was removed, and the family code has changed.`;
+    }))));
+    return node;
+  })));
+  $("folk").replaceChildren(...parts, el("h2", { textContent: "Family members" }), members, invite);
+  if (editing) $("folk").querySelector("form input").focus();
 }
-$("enter").onsubmit = (event) => {
+async function loadFolk() {
+  const id = family.id;
+  const found = await (await api(here("people"))).json();
+  if (family?.id !== id) return;
+  folk = found;
+  renderFolk();
+}
+
+// ---- Settings ----
+
+function renderSettings() {
+  const others = families.filter((f) => f.id !== family.id);
+  const you = el("section", { className: "panel" }, el("h3", { textContent: "You" }), el("p", { textContent: `You are ${family.me.name} in ${family.name}.` }),
+    ...others.map((f) => button(`Open ${f.name}`, () => open(f).catch((e) => say(e.message)), "link")),
+    !SAMPLE && button("Create or join another family", () => { $("askFamily").reset(); askFamily(true); }, "link"),
+    !SAMPLE && button("Sign out", signOut, "link"));
+  const gone = async (text) => { localStorage.removeItem("family"); await start(); return text; };
+  let end;
+  if (isOwner()) {
+    const typed = el("input", { name: "name", autocomplete: "off", required: true });
+    const go = el("button", { className: "quiet", textContent: "Delete everything" });
+    end = el("form", { className: "panel fields" }, el("h3", { textContent: `Delete ${family.name}` }),
+      el("p", { textContent: "This deletes every message, photo, voice note, bulletin, reply and phone number, for everyone in the family. It can't be undone. Your sign-in stays." }),
+      el("label", { textContent: `To confirm, type ${family.name}` }, typed), go);
+    end.onsubmit = (event) => {
+      event.preventDefault();
+      busy(go, "Deleting everything…", async () => { await post(here("delete"), { name: typed.value }); return gone("Everything was deleted."); });
+    };
+  } else {
+    end = el("section", { className: "panel" }, el("h3", { textContent: `Leave ${family.name}` }),
+      el("p", { textContent: "What you've shared stays with the family. The person who created it can delete everything." }),
+      twice("Leave", "Tap again to leave", (pressed) => busy(pressed, "Leaving…", async () => {
+        await api(here(`members/${family.me.id}`), { method: "DELETE" });
+        return gone("You've left the family.");
+      })));
+    end.lastChild.className = "quiet";
+  }
+  $("settings").replaceChildren(you, end);
+}
+
+function showTab(name) {
+  tab = name;
+  for (const id of TABS) $(id).hidden = id !== name;
+  for (const b of document.querySelectorAll("nav button")) {
+    if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+  $("compose").hidden = SAMPLE || name !== "chat";
+  say("");
+  if (name === "chat") $("chat").scrollTop = SAMPLE ? 0 : $("chat").scrollHeight;
+  if (name === "folk") loadFolk().catch((e) => say(e.message));
+  if (name === "connect") loadConnect().catch((e) => say(e.message));
+  if (name === "settings") renderSettings();
+}
+document.querySelector("nav").onclick = (event) => { const b = event.target.closest("button"); if (b) showTab(b.dataset.tab); };
+
+// Which screen is showing: one of the forms, or the family's chat.
+function show(form) {
+  $("door").hidden = !form;
+  $("room").hidden = Boolean(form);
+  for (const id of forms) $(id).hidden = id !== form;
+  if (form) { say(""); $(form).querySelector("input").focus(); }
+}
+function askEmail() { family = null; show("askEmail"); }
+function askFamily(join) {
+  joining = join;
+  $("familyTitle").textContent = join ? "Join your family" : "Create your family";
+  $("back").hidden = !family;
+  $("familyRow").hidden = join;
+  $("codeRow").hidden = !join;
+  $("askFamily").elements.family.required = !join;
+  $("askFamily").elements.code.required = join;
+  $("familyGo").textContent = join ? "Join" : "Create";
+  $("swap").textContent = join ? "Create a new family instead" : "I have a family code";
+  show("askFamily");
+}
+
+async function open(chosen, first = "chat") {
+  family = chosen;
+  last = "";
+  files.forEach((loading) => loading.then(URL.revokeObjectURL, () => {}));
+  files.clear();
+  $("chat").replaceChildren();
+  if (!SAMPLE) localStorage.setItem("family", family.id);
+  $("familyName").textContent = family.name;
+  show();
+  say("");
+  await refresh();
+  showTab(first);
+}
+
+async function start(prefer = localStorage.getItem("family")) {
+  me = await (await api("/api/me")).json();
+  canCall = me.canCall;
+  families = me.families;
+  $("google").hidden = !me.google;
+  for (const part of document.querySelectorAll(".byEmail")) part.hidden = !me.email;
+  if (!me.signedIn) return askEmail();
+  // An invite link carries the code after the #, which browsers never send to a server.
+  const invited = sessionStorage.getItem("join");
+  if (invited && !SAMPLE) {
+    askFamily(true);
+    $("askFamily").elements.code.value = invited;
+    return;
+  }
+  if (families.length === 0) return askFamily(false);
+  await open(families.find((f) => f.id === prefer) ?? families[0]);
+}
+
+$("askEmail").onsubmit = (event) => {
   event.preventDefault();
-  me = $("name").value.trim();
-  code = $("code").value.trim();
-  if (me) busy(event.submitter, "Opening…", open);
+  email = $("askEmail").elements.email.value.trim();
+  busy(event.submitter, "Sending the code…", async () => {
+    await post("/auth/code", { email });
+    $("sentTo").textContent = email;
+    $("askCode").reset();
+    show("askCode");
+  });
 };
-$("who").onclick = () => {
-  for (const id of ["chat", "compose", "who"]) $(id).hidden = true;
-  $("enter").hidden = false;
-  $("name").value = me;
-  $("code").value = code;
-  $("name").select();
+$("askCode").onsubmit = (event) => {
+  event.preventDefault();
+  busy(event.submitter, "Signing in…", async () => {
+    await post("/auth/check", { email, code: $("askCode").elements.code.value });
+    await start();
+  });
 };
-$("name").value = me;
-if (code && me) open().catch(() => {});
-setInterval(() => { if (!$("chat").hidden && !document.hidden) refresh().catch(() => {}); }, 5_000);
+$("otherEmail").onclick = askEmail;
+$("askFamily").onsubmit = (event) => {
+  event.preventDefault();
+  const { name, family: called, code } = $("askFamily").elements;
+  busy(event.submitter, "One moment…", async () => {
+    const answer = await post("/api/families", { name: name.value, ...(joining ? { code: code.value } : { family: called.value }) });
+    sessionStorage.removeItem("join");
+    await start((await answer.json()).id);
+  });
+};
+$("swap").onclick = () => askFamily(!joining);
+$("back").onclick = () => { sessionStorage.removeItem("join"); show(); showTab(tab); };
+function signOut(pressed) {
+  busy(pressed, "Signing out…", async () => {
+    await post("/auth/out");
+    localStorage.removeItem("family");
+    for (const id of forms) $(id).reset();
+    for (const id of TABS) $(id).replaceChildren();
+    askEmail();
+  });
+}
+
+// Opening an invite while the page is already open only changes the part after the #.
+addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) location.reload(); });
+$("sampleEnd").hidden = !SAMPLE;
+const invite = /^#join=([\w-]{1,40})$/.exec(location.hash);
+if (invite) {
+  sessionStorage.setItem("join", invite[1]);
+  history.replaceState(null, "", "/app");
+}
+if (new URLSearchParams(location.search).get("signin") === "failed") {
+  history.replaceState(null, "", "/app");
+  start().then(() => { if (!family) say("Signing in with Google didn't work. Try again."); }, (e) => { askEmail(); say(e.message); });
+} else {
+  start().catch((error) => { askEmail(); say(error.message); });
+}
+setInterval(() => { if (family && !SAMPLE && !$("room").hidden && !document.hidden) refresh().catch(() => {}); }, 5_000);
 </script>
 </body>
 </html>

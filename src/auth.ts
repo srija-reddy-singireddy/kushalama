@@ -1,0 +1,123 @@
+import { createHash, randomBytes } from "node:crypto";
+
+export interface Session {
+  access: string;
+  refresh: string;
+  /** Seconds until `access` stops working. */
+  lasts: number;
+}
+
+export interface Ways {
+  google: boolean;
+  email: boolean;
+}
+
+export interface Auth {
+  /** Emails a one-time code. */
+  sendCode(email: string): Promise<void>;
+  /** Null if the code is wrong or too old. */
+  checkCode(email: string, code: string): Promise<Session | null>;
+  refresh(token: string): Promise<Session | null>;
+  /** The id of the signed-in person, or null. */
+  user(access: string): Promise<string | null>;
+  signOut(access: string): Promise<void>;
+  /** Which ways to sign in are switched on. */
+  ways(): Promise<Ways>;
+  googleUrl(returnTo: string, challenge: string): string;
+  finishGoogle(code: string, verifier: string): Promise<Session | null>;
+}
+
+export class AuthError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`Sign-in failed with ${status}`);
+    this.status = status;
+  }
+}
+
+/** Proves that the browser that comes back from Google is the one that left. */
+export function newVerifier(): { verifier: string; challenge: string } {
+  const verifier = randomBytes(32).toString("base64url");
+  return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
+}
+
+export class SupabaseAuth implements Auth {
+  readonly #url: string;
+  readonly #key: string;
+  readonly #fetch: typeof fetch;
+  #ways: { on: Ways; until: number } | undefined;
+
+  constructor(url: string, publishableKey: string, fetchImpl: typeof fetch = fetch) {
+    this.#url = `${url}/auth/v1`;
+    this.#key = publishableKey;
+    this.#fetch = fetchImpl;
+  }
+
+  #send(path: string, body?: object, access?: string): Promise<Response> {
+    return this.#fetch(this.#url + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        apikey: this.#key,
+        ...(access ? { authorization: `Bearer ${access}` } : {}),
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15_000),
+    });
+  }
+
+  async #session(path: string, body: object): Promise<Session | null> {
+    const res = await this.#send(path, body);
+    // 4xx means the code or token was refused. Being told to slow down is not the same as a wrong code.
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) return null;
+    if (!res.ok) throw new AuthError(res.status);
+    const data = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+    return { access: data.access_token, refresh: data.refresh_token, lasts: data.expires_in };
+  }
+
+  async sendCode(email: string): Promise<void> {
+    const res = await this.#send("/otp", { email, create_user: true });
+    if (!res.ok) throw new AuthError(res.status);
+  }
+
+  checkCode(email: string, code: string) {
+    return this.#session("/verify", { type: "email", email, token: code });
+  }
+
+  refresh(token: string) {
+    return this.#session("/token?grant_type=refresh_token", { refresh_token: token });
+  }
+
+  async user(access: string): Promise<string | null> {
+    const res = await this.#send("/user", undefined, access);
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) throw new AuthError(res.status);
+    return ((await res.json()) as { id: string }).id;
+  }
+
+  async signOut(access: string): Promise<void> {
+    await this.#send("/logout?scope=local", {}, access);
+  }
+
+  /** Asks Supabase, so each way only shows once it is really set up there. */
+  async ways(): Promise<Ways> {
+    if (this.#ways && this.#ways.until > Date.now()) return this.#ways.on;
+    const res = await this.#send("/settings");
+    if (!res.ok) return { google: false, email: true };
+    const { external } = (await res.json()) as { external?: Partial<Ways> };
+    const on = { google: external?.google === true, email: external?.email !== false };
+    this.#ways = { on, until: Date.now() + 5 * 60_000 };
+    return on;
+  }
+
+  googleUrl(returnTo: string, challenge: string): string {
+    const query = new URLSearchParams({
+      provider: "google", redirect_to: returnTo, code_challenge: challenge, code_challenge_method: "s256",
+    });
+    return `${this.#url}/authorize?${query}`;
+  }
+
+  finishGoogle(code: string, verifier: string) {
+    return this.#session("/token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
+  }
+}
