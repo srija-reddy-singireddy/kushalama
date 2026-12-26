@@ -13,7 +13,8 @@ import { type CallLinks, type CallService, EMPTY_XML } from "./phone.ts";
 import { reelBox } from "./reel-box.ts";
 import type { WatchReel } from "./reels.ts";
 import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
-import { writeScripts, type ScriptOptions } from "./script.ts";
+import { writeScripts } from "./script.ts";
+import type { Voice } from "./settings.ts";
 import { type Call, type CallRefusal, ChangedError, type Family, type ListenerDetails, type Store } from "./store.ts";
 import type { NewsItem } from "./types.ts";
 import type { Telegram, TelegramUpdate } from "./telegram.ts";
@@ -30,8 +31,8 @@ export interface AppOptions {
   telegram?: Telegram;
   /** Leave out to run without Instagram. */
   instagram?: { api: Instagram; watch: WatchReel };
-  speak: (sarvam: Sarvam, script: string, language: string) => Promise<Uint8Array>;
-  scriptOptions: ScriptOptions;
+  /** How one family's bulletins open, and the voice that reads them. */
+  voiceFor: (familyId: string) => Voice;
   /** Signs the links given to the phone service. */
   secret: string;
   /** Public https address of this server. */
@@ -83,10 +84,12 @@ const REFUSALS: Record<CallRefusal, string> = {
   "no recording": "This bulletin isn't in their language. Make a new one, and it will be.",
   "too soon": "They were called in the last two minutes. Wait a little first.",
   "too many": "That's all the calls for today. You can call again tomorrow.",
+  "site full": "Kushalama has made all the calls it can today. You can call again tomorrow.",
 };
 
 export interface App {
-  fetch: (request: Request) => Promise<Response>;
+  /** `visitor` is the address the request came from, for slowing down guessing. */
+  fetch: (request: Request, visitor?: string) => Promise<Response>;
   /** Calls everyone whose usual time has come. Run it every minute. */
   callDue: () => Promise<void>;
   /** Something that happened in a Telegram group. */
@@ -94,15 +97,15 @@ export interface App {
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, speak, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
   const sign = (id: string) => createHmac("sha256", secret).update(id).digest("hex");
   const links = (id: string) => Object.fromEntries(["answer", "audio", "recorded", "empty", "ended"].map((action) =>
     [action, `${publicUrl}/call/${id}/${sign(id)}/${action}`])) as unknown as CallLinks;
-  /** Sarvam, with every paid request counted towards this person's day. */
-  const sarvamFor = (userId: string) => sarvam.limited((paise) => store.spend(userId, paise, limits));
+  /** Sarvam, with every paid request counted towards this person's day and the site's, or only the site's if they have left. */
+  const sarvamFor = (userId: string | null) => sarvam.limited((paise) => store.spend(userId, paise, limits));
 
   // ---- Signing in. The tokens stay in cookies that scripts on the page can't read. ----
 
@@ -160,11 +163,12 @@ export function createApp(options: AppOptions): App {
     cookies.push(...sessionCookies(session));
   }
 
-  const codeSent = tries(5, 15);
-  const codeTried = tries(8, 15);
+  // Many homes can share one address on a mobile network, so an address gets more tries than an email.
+  const codeSent = { visitor: tries(10, 15), email: tries(5, 15), site: tries(60, 60) };
+  const codeTried = { visitor: tries(30, 15), email: tries(8, 15) };
   const familyTried = tries(10, 60);
 
-  async function signIn(request: Request, action: string, cookies: string[]): Promise<Response> {
+  async function signIn(request: Request, action: string, cookies: string[], visitor: string): Promise<Response> {
     if (action === "out") {
       const access = readCookie(request, "access");
       if (access) {
@@ -178,7 +182,9 @@ export function createApp(options: AppOptions): App {
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new UserError("Check the email address.");
     if (action === "code") {
-      codeSent(email);
+      codeSent.visitor(visitor);
+      codeSent.email(email);
+      codeSent.site("all");
       await auth.sendCode(email).catch((error) => {
         logError(error);
         if (error instanceof AuthError && error.status === 429) throw new UserError("Wait a minute before asking for another code.", 429);
@@ -186,7 +192,8 @@ export function createApp(options: AppOptions): App {
       });
       return Response.json({ ok: true });
     }
-    codeTried(email);
+    codeTried.visitor(visitor);
+    codeTried.email(email);
     const code = String(form.get("code") ?? "").replace(/\s/g, "");
     const session = /^\d{6,10}$/.test(code) ? await auth.checkCode(email, code) : null;
     if (!session) throw new UserError("That code is wrong or too old. Check it, or ask for a new one.", 401);
@@ -283,7 +290,7 @@ export function createApp(options: AppOptions): App {
     ].filter((v) => v.news.length > 0);
     const written = [];
     for (const { listenerId, languages, news } of versions) {
-      const { scripts, ...rest } = await writeScripts(sarvam, news, languages, options.scriptOptions);
+      const { scripts, ...rest } = await writeScripts(sarvam, news, languages, voiceFor(family.id).options);
       written.push({ ...rest, scripts: scripts.map((s) => ({ ...s, listenerId })) });
     }
     const [read, unsaid] = [new Set(written.flatMap((w) => w.read)), new Set(written.flatMap((w) => w.unsaid))];
@@ -302,7 +309,7 @@ export function createApp(options: AppOptions): App {
       const found = await filterNews(sarvam, waiting.filter((m) => !m.summary));
       const described = waiting.flatMap(({ id, summary, listenerId }) => (summary ? [{ messageIds: [id], summary, listenerId }] : []));
       const { scripts, read, later, unsaid } = await writeForListeners(sarvam, userId, family, [...approved, ...found.news, ...described]);
-      const recordings = await inBatches(scripts, 3, async (s) => ({ ...s, audio: await speak(sarvam, s.script, s.language) }));
+      const recordings = await inBatches(scripts, 3, async (s) => ({ ...s, audio: await voiceFor(family.id).speak(sarvam, s.script, s.language) }));
       const id = await store.saveBulletin(userId, family.id, waiting, { read, later, held: [...unsaid, ...found.held] }, recordings);
       return { id };
     } catch (error) {
@@ -420,7 +427,7 @@ export function createApp(options: AppOptions): App {
     const url = phone?.recordingUrl(form);
     if (!url || !phone || call.replied) return;
     const audio = await phone.downloadRecording(url);
-    const heard = call.placedBy ? sarvamFor(call.placedBy) : sarvam;
+    const heard = sarvamFor(call.placedBy);
     // The voice matters more than the words on screen, so a failed transcript doesn't lose the reply.
     const { text, language: spoken } = await heard.transcribe(new Blob([audio], { type: "audio/mpeg" }), "reply.mp3")
       .catch((error) => (logError(error), { text: "", language: "" }));
@@ -484,7 +491,7 @@ export function createApp(options: AppOptions): App {
     return name;
   };
 
-  async function route(request: Request, cookies: string[]): Promise<Response> {
+  async function route(request: Request, cookies: string[], visitor: string): Promise<Response> {
     const { pathname } = new URL(request.url);
     const key = `${request.method} ${pathname}`;
     const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app } as Record<string, string>)[pathname];
@@ -502,7 +509,7 @@ export function createApp(options: AppOptions): App {
     // Browsers always say where a change came from, so other websites can't act for someone signed in here.
     if (request.method !== "GET" && request.headers.get("origin") !== origin) throw new UserError("Open the website and try again.", 403);
     const auths = /^POST \/auth\/(code|check|out)$/.exec(key);
-    if (auths) return signIn(request, auths[1]!, cookies);
+    if (auths) return signIn(request, auths[1]!, cookies, visitor);
 
     if (!pathname.startsWith("/api/")) throw notFound();
     const user = await signedIn(request, cookies);
@@ -576,14 +583,14 @@ export function createApp(options: AppOptions): App {
     throw notFound();
   }
 
-  const fetch = async (request: Request) => {
+  const fetch = async (request: Request, visitor = "unknown") => {
     const cookies: string[] = [];
     let response: Response;
     try {
       if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) {
         throw new UserError("That file is too big. Keep it under 9 MB.", 413);
       }
-      response = await route(request, cookies);
+      response = await route(request, cookies, visitor);
     } catch (error) {
       if (error instanceof SpendingLimitError) error = new UserError("That's all for today, to keep costs down. It starts fresh at midnight.", 429);
       if (error instanceof UserError) response = Response.json({ error: error.message }, { status: error.status });

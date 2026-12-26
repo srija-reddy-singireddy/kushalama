@@ -1,31 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
-import { DEFAULT_LANGUAGE } from "./languages.ts";
-import type { CallRules } from "./calling.ts";
 import { Instagram } from "./instagram.ts";
 import { watchReel } from "./reels.ts";
 import { type CallService, Vobiz } from "./phone.ts";
 import { Telegram } from "./telegram.ts";
 import { Sarvam } from "./sarvam.ts";
-import type { ScriptOptions } from "./script.ts";
+import { callRules, familyVoices } from "./settings.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const voiceId = process.env.VOICE_ID ?? "";
-
 export const sarvamFromEnv = () => new Sarvam({ apiKey: process.env.SARVAM_API_KEY ?? "" });
 
-export function scriptOptions(): ScriptOptions {
-  const senderName = process.env.SENDER_NAME ?? "";
-  if (voiceId && !senderName) throw new Error("Set SENDER_NAME so the bulletin can say whose voice it is");
-  return {
-    greeting: process.env.LISTENER_GREETING ?? "",
-    ...(voiceId ? { clonedVoiceOf: senderName } : {}),
-  };
-}
-
-/** A cloned voice only speaks Telugu, the language it was recorded in. */
-export const speak = (sarvam: Sarvam, script: string, language: string) =>
-  voiceId && language === DEFAULT_LANGUAGE ? sarvam.speakCloned(script, voiceId) : sarvam.speakStock(script, language);
+export const voicesFromEnv = () => familyVoices(process.env);
+export const callRulesFromEnv = () => callRules(process.env);
 
 export function required(name: string): string {
   const value = process.env[name];
@@ -57,14 +43,6 @@ export function instagramFromEnv() {
     INSTAGRAM_APP_SECRET: appSecret, INSTAGRAM_VERIFY_TOKEN: verifyToken } = process.env;
   if (!accountId || !username || !accessToken || !appSecret || !verifyToken) return {};
   return { instagram: { api: new Instagram({ accountId, username, accessToken, appSecret, verifyToken }), watch: watchReel(process.env.FFMPEG_PATH || "ffmpeg") } };
-}
-
-/** Only the numbers in CALL_ONLY_TO are called, until it is set to "everyone who agreed". */
-export function callRules(): CallRules {
-  const perDay = Number(process.env.FAMILY_DAILY_CALLS || 3);
-  if (!Number.isInteger(perDay) || perDay < 0) throw new Error("FAMILY_DAILY_CALLS must be a whole number");
-  const only = (process.env.CALL_ONLY_TO ?? "").trim();
-  return { perDay, onlyTo: only === "everyone who agreed" ? null : only.split(/[\s,]+/).filter(Boolean) };
 }
 
 /** Rupees in the settings, paise in the code. */

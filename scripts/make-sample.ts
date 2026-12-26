@@ -4,7 +4,7 @@
 // public/ for the front page and "Try a sample family". Calls Sarvam.
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { sarvamFromEnv, speak } from "../src/env.ts";
+import { sarvamFromEnv } from "../src/env.ts";
 import { filterNews } from "../src/filter.ts";
 import { inBatches } from "../src/batches.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES } from "../src/languages.ts";
@@ -32,7 +32,7 @@ if (process.argv[2] === "languages") {
   const { scripts, unsaid } = await writeScripts(sarvam, news, others);
   if (unsaid.length > 0) throw new Error("Some of it couldn't be put into words safely. Run it again.");
   await inBatches(scripts, 3, async ({ language, script }) => {
-    writeFileSync(new URL(`sample-${language}.mp3`, folder), await speak(sarvam, script, language));
+    writeFileSync(new URL(`sample-${language}.mp3`, folder), await sarvam.speakStock(script, language));
   });
   writeFileSync(new URL("sample-languages.json", folder), JSON.stringify(Object.fromEntries(scripts.map((s) => [s.language, s.script])), null, 1));
   for (const { language, script } of scripts) console.log(language, script);
@@ -58,7 +58,7 @@ const { news, held } = await filterNews(sarvam, messages);
 const { scripts, read, later, unsaid } = await writeScripts(sarvam, news);
 const { script, language } = scripts[0]!;
 const [audio, replyAudio, english] = await Promise.all([
-  speak(sarvam, script, language), sarvam.speakStock(REPLY, language, process.argv[2]), sarvam.toEnglish(REPLY),
+  sarvam.speakStock(script, language), sarvam.speakStock(REPLY, language, process.argv[2]), sarvam.toEnglish(REPLY),
 ]);
 writeFileSync(new URL("sample-bulletin.mp3", folder), audio);
 writeFileSync(new URL("sample-reply.mp3", folder), replyAudio);

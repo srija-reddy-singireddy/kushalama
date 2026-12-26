@@ -3,7 +3,7 @@
 // sign-in codes are printed here instead of being emailed. It only listens on this computer.
 import { mkdirSync } from "node:fs";
 import { createApp } from "../src/app.ts";
-import { dailyLimits, sarvamFromEnv, scriptOptions, speak, telegramFromEnv } from "../src/env.ts";
+import { dailyLimits, sarvamFromEnv, telegramFromEnv, voicesFromEnv } from "../src/env.ts";
 import { Store } from "../src/store.ts";
 import { readAssets, readPages, serve } from "../src/web.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "../test/local.ts";
@@ -19,9 +19,8 @@ const app = createApp({
   sarvam: sarvamFromEnv(),
   store: new Store(db, new LocalFiles("private/dev/files")),
   auth: new LocalAuth(db, (_, code) => console.log(`Sign-in code: ${code}`)),
-  speak,
-  callRules: { perDay: 0, onlyTo: [] },
-  scriptOptions: scriptOptions(),
+  voiceFor: voicesFromEnv(),
+  callRules: { perDay: 0, sitePerDay: 0, onlyTo: [] },
   secret: "only for this computer",
   publicUrl,
   limits: dailyLimits(),
@@ -29,6 +28,6 @@ const app = createApp({
   assets: readAssets(),
 });
 
-await serve(app.fetch, port, publicUrl, "localhost");
+await serve(app.fetch, port, publicUrl, { host: "localhost" });
 void bot.telegram?.poll(app.onTelegram);
 console.log(`Open ${publicUrl}. This is a local copy: sign-in codes are printed here.`);

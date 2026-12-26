@@ -128,7 +128,7 @@ export interface Group {
 }
 
 /** Why a call can't be placed. */
-export type CallRefusal = "not agreed" | "abroad" | "testing" | "no recording" | "too soon" | "too many";
+export type CallRefusal = "not agreed" | "abroad" | "testing" | "no recording" | "too soon" | "too many" | "site full";
 
 /** Someone who has agreed to be called. */
 export type Callable = Pick<Listener, "id" | "name" | "language">;
@@ -142,7 +142,7 @@ export interface Call {
   recordingId: string;
   /** The language the listener was called in. */
   language: string;
-  /** Who made the bulletin or placed the call, and so whose limit the reply counts towards. */
+  /** Who made the bulletin or placed the call, and so whose limit the reply counts towards. Null once they have left. */
   placedBy: string | null;
   replied: boolean;
 }
@@ -517,7 +517,7 @@ export class Store {
    * Notes a call before it is dialled, so two quick taps can't ring a phone twice. The rules are checked
    * here, so they hold for every call. The caller checks the time of day.
    */
-  startCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string, { perDay, onlyTo }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
+  startCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string, { perDay, sitePerDay, onlyTo }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
     return this.#db.system(async (query) => {
       // One at a time for everyone, because two families can have the same phone.
       await query("select pg_advisory_xact_lock(724002)");
@@ -527,7 +527,7 @@ export class Store {
          from public.listeners l where l.family_id = $1 and l.id = $3`, [familyId, bulletinId, listenerId]);
       if (!listener?.agreed) return "not agreed";
       if (!/^\+91\d{10}$/.test(listener.phone)) return "abroad";
-      if (onlyTo && !onlyTo.includes(listener.phone)) return "testing";
+      if (!onlyTo.includes(listener.phone)) return "testing";
       if (!listener.recording) return "no recording";
       const [used] = await query<{ recent: boolean; family: number; phone: number }>(
         `select coalesce(bool_or(l.phone = $2 and c.at > $3::timestamptz - interval '${MIN_GAP}'), false) as recent,
@@ -537,16 +537,25 @@ export class Store {
         [familyId, listener.phone, now]);
       if (used!.recent) return "too soon";
       if (Math.max(used!.family, used!.phone) >= perDay) return "too many";
+      const [site] = await query<{ calls: number }>(
+        `select count(*)::int as calls from public.call_counts
+         where at >= date_trunc('day', $1::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`, [now]);
+      if (site!.calls >= sitePerDay) return "site full";
       const [call] = await query<{ id: string }>(
         "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at) values ($1, $2, $3, $4, $5, $6) returning id",
         [familyId, bulletinId, listener.id, userId, listener.recording, now]);
+      await query("insert into public.call_counts (call_id, at) values ($1, $2)", [call!.id, now]);
       return { id: call!.id, phone: listener.phone };
     });
   }
 
   async callStatus(id: string, status: "answered" | "missed" | "failed"): Promise<void> {
     // The end of an answered call must not turn it into a missed one.
-    await this.#db.system((query) => query("update public.calls set status = $2 where id = $1 and (status = 'placed' or $2 = 'answered')", [id, status]));
+    await this.#db.system(async (query) => {
+      await query("update public.calls set status = $2 where id = $1 and (status = 'placed' or $2 = 'answered')", [id, status]);
+      // It never rang, so it doesn't use up the day.
+      if (status === "failed") await query("delete from public.call_counts where call_id = $1", [id]);
+    });
   }
 
   /** Listeners whose usual time has come, with the newest bulletin in their language that they haven't been called about. */
@@ -664,10 +673,13 @@ export class Store {
     for (const kind of KINDS) await this.#files.empty(`${familyId}/${kind}`);
   }
 
-  /** Notes what a request is about to cost. False means it would go over today's limit. */
-  async spend(userId: string, paise: number, limits: { person: number; site: number }): Promise<boolean> {
+  /**
+   * Notes what a request is about to cost. False means it would go over today's limit.
+   * With no person, because they have left, it only counts towards the site's.
+   */
+  async spend(userId: string | null, paise: number, limits: { person: number; site: number }): Promise<boolean> {
     const [row] = await this.#db.system((query) =>
-      query<{ ok: boolean }>("select app.spend($1, $2, $3, $4) as ok", [userId, paise, limits.person, limits.site]));
+      query<{ ok: boolean }>("select app.spend($1, $2, $3, $4) as ok", [userId, paise, userId ? limits.person : limits.site, limits.site]));
     return row!.ok;
   }
 }

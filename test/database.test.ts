@@ -22,9 +22,10 @@ async function fill(db: Db, name: string) {
   const member = (await store.families(user))[0]!.me.id;
   const message = { id: randomUUID(), memberId: member, from: name, text: `${name} news`, shown: name, voice: false };
   await store.addMessage(user, family, message);
+  const phone = `+9199${String(phones++).padStart(8, "0")}`;
   const listener = await db.as(user, async (query) => {
     const [row] = await query<{ id: string }>(
-      "insert into public.listeners (family_id, name, phone) values ($1, 'Listener', $2) returning id", [family, `+9199${String(phones++).padStart(8, "0")}`]);
+      "insert into public.listeners (family_id, name, phone) values ($1, 'Listener', $2) returning id", [family, phone]);
     await query("insert into public.consents (family_id, listener_id, kind, agreed, recorded_by) values ($1, $2, 'calls', true, $3)",
       [family, row!.id, user]);
     return row!.id;
@@ -32,7 +33,7 @@ async function fill(db: Db, name: string) {
   const bulletin = await store.saveBulletin(user, family, await store.waiting(user, family),
     { read: [{ messageIds: [message.id], summary: "News" }], later: [], held: [] },
     [{ language: "te-IN", script: "script", audio: new Uint8Array([1]) }]);
-  const started = await store.startCall(user, family, bulletin, listener, { perDay: 100, onlyTo: null }, new Date());
+  const started = await store.startCall(user, family, bulletin, listener, { perDay: 100, sitePerDay: 1000, onlyTo: [phone] }, new Date());
   assert.ok(typeof started === "object");
   await store.saveReply((await store.call(started.id))!, new Uint8Array([1]), { text: "reply", english: "reply", language: "te-IN", forNames: [name] });
   await store.linkGroup(await store.newLinkCode(family, member, "telegram"), phones, name);
@@ -124,6 +125,13 @@ test("every table has row-level security, and no function is open to everyone", 
   assert.deepEqual(open, []);
   const loose = await db.system((query) => query("select proname from pg_proc where pronamespace = 'app'::regnamespace and has_function_privilege('anon', oid, 'execute')"));
   assert.deepEqual(loose, []);
+});
+
+test("nobody signed in can see or change the site's call count", async () => {
+  const { db } = await localDatabase();
+  const { user } = await fill(db, "Asha");
+  await denied(db.as(user, (query) => query("select * from public.call_counts")), "see the count");
+  await denied(db.as(user, (query) => query("delete from public.call_counts")), "clear the count");
 });
 
 test("two people spending at once can't slip past the limit", async () => {

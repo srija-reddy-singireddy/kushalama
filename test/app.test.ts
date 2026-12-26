@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { type CallRules, replyFor } from "../src/calling.ts";
 import { createApp } from "../src/app.ts";
@@ -11,6 +13,9 @@ import { Sarvam } from "../src/sarvam.ts";
 import { Store } from "../src/store.ts";
 import { Telegram, type TelegramMessage } from "../src/telegram.ts";
 import { SupabaseAuth } from "../src/auth.ts";
+import { callRules, familyVoices, productionProblem, type Voice } from "../src/settings.ts";
+import { LANGUAGES } from "../src/languages.ts";
+import { serve, visitorOf } from "../src/web.ts";
 import { Instagram } from "../src/instagram.ts";
 import type { ReelFacts } from "../src/reels.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
@@ -18,7 +23,7 @@ import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
 const BASE = "https://example.test";
 
 /** The whole app with stand-ins for Sarvam and the phone service. */
-async function setup({ documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, onlyTo: null } as CallRules } = {}) {
+async function setup({ documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211", "+919900000000"] } as CallRules, voiceFor = (() => ({ options: {}, speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]) })) as (familyId: string) => Voice } = {}) {
   // Noon in India, whenever the tests are run.
   const clock = { now: new Date(`${new Date().toISOString().slice(0, 10)}T06:30:00Z`) };
   const { db } = await localDatabase();
@@ -95,12 +100,11 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
         return Response.json({ request_uuid: "call-1" });
       }) as typeof fetch,
     }),
-    speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]),
-    scriptOptions: {},
+    voiceFor,
     secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>" }, assets: new Map(),
   });
-  const raw = (method: string, path: string, body?: FormData, headers: Record<string, string> = {}) =>
-    app.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method, headers, ...(body ? { body } : {}) }));
+  const raw = (method: string, path: string, body?: FormData, headers: Record<string, string> = {}, visitor?: string) =>
+    app.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method, headers, ...(body ? { body } : {}) }), visitor);
 
   /** Signs someone in and gives back a way to act as them. */
   async function person(email: string) {
@@ -476,7 +480,7 @@ test("the reporter's uploads only add what is new, even from another phone after
 });
 
 test("calls keep to the hours, the daily limit and the test phone, however they are started", async () => {
-  const rules: CallRules = { perDay: 2, onlyTo: ["+919876543210"] };
+  const rules: CallRules = { perDay: 2, sitePerDay: 100, onlyTo: ["+919876543210"] };
   const { raw, owner, dials, clock, callDue } = await setup({ callRules: rules });
   const { send, at } = await owner("kavya@example.test");
   const listen = (name: string, phone: string, autoCall = "") =>
@@ -511,7 +515,7 @@ test("calls keep to the hours, the daily limit and the test phone, however they 
   await raw("POST", dials[0]!.hangup_url);
   assert.equal((await chat()).bulletins[0].calls[0].status, "missed");
 
-  rules.onlyTo = null;
+  rules.onlyTo = ["+919876543210", "+919876543211"];
   setTime("18:40");
   assert.equal(await call(ammamma), "rang");
   setTime("18:50");
@@ -688,4 +692,162 @@ test("only the ways to sign in that Supabase has switched on are offered", async
   assert.deepEqual(await ways({ google: false, email: true }), { google: false, email: true });
   const down = new SupabaseAuth("https://x.test", "key", (async () => new Response("", { status: 500 })) as typeof fetch);
   assert.deepEqual(await down.ways(), { google: false, email: true });
+});
+
+test("the cloned voice, name and greeting are only for one family", async () => {
+  const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const other = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const settings = { VOICE_ID: "v1", SENDER_NAME: "పేరు", LISTENER_GREETING: "బాగున్నావా", VOICE_FAMILY_ID: id };
+  const used: string[] = [];
+  const sarvam = { speakCloned: async () => used.push("cloned"), speakStock: async () => used.push("stock") } as unknown as Sarvam;
+  const sound = async (env: Record<string, string>, family?: string, language = "te-IN") => {
+    const { options, speak } = familyVoices(env)(family);
+    await speak(sarvam, "", language);
+    return [used.at(-1), options.clonedVoiceOf, options.greeting];
+  };
+  assert.deepEqual(await sound(settings, id), ["cloned", "పేరు", "బాగున్నావా"]);
+  assert.equal((await sound(settings, id, "hi-IN"))[0], "stock", "it only speaks Telugu");
+  for (const family of [other, "", undefined]) assert.deepEqual(await sound(settings, family), ["stock", undefined, undefined]);
+  const { VOICE_FAMILY_ID: _, ...unnamed } = settings;
+  for (const env of [unnamed, { ...unnamed, VOICE_FAMILY_ID: "" }]) assert.deepEqual(await sound(env, id), ["stock", undefined, undefined]);
+  assert.throws(() => familyVoices({ ...settings, SENDER_NAME: "" }), /SENDER_NAME/);
+
+  // The same through the website, where the family is the one the bulletin is for.
+  let chosen = "";
+  const read: string[] = [];
+  const { owner } = await setup({ voiceFor: (family) => {
+    const { options } = familyVoices({ ...settings, VOICE_FAMILY_ID: chosen })(family);
+    return { options, speak: async () => (read.push(options.clonedVoiceOf ? "cloned" : "stock"), new Uint8Array([1])) };
+  } });
+  const [ours, theirs] = [await owner("kavya@example.test"), await owner("ravi@example.test", "Ravi")];
+  chosen = ours.id;
+  const script = async ({ send, at }: typeof ours) => {
+    await send("POST", `${at}/messages`, form({ text: "I won!" }));
+    await send("POST", `${at}/bulletins`);
+    return (await json(await send("GET", `${at}/chat`))).bulletins[0].recordings[0].script as string;
+  };
+  assert.match(await script(ours), /^బాగున్నావా! ఇది పేరు గొంతుతో/);
+  assert.ok((await script(theirs)).startsWith(LANGUAGES["te-IN"]!.opening));
+  assert.deepEqual(read, ["cloned", "stock"]);
+});
+
+test("the whole site has a daily call limit, which deleting a family doesn't reset", async () => {
+  const { owner, clock, db, dials } = await setup({ callRules: { perDay: 5, sitePerDay: 2, onlyTo: ["+919876543210", "+919876543211", "+919876543212"] } });
+  const ready = async (email: string, phone: string) => {
+    const family = await owner(email);
+    await family.send("POST", `${family.at}/listeners`, form({ name: "Ammamma", phone, language: "te-IN", callTime: "18:30", agreed: "yes" }));
+    await family.send("POST", `${family.at}/messages`, form({ text: "I won!" }));
+    const { id } = await json(await family.send("POST", `${family.at}/bulletins`));
+    const [listener] = (await json(await family.send("GET", `${family.at}/chat`))).callable;
+    return { ...family, call: async () => {
+      const res = await family.send("POST", `${family.at}/bulletins/${id}/call`, form({ listener: listener.id }));
+      return res.ok ? "rang" : (await json(res)).error as string;
+    } };
+  };
+  const [a, b, c] = [await ready("a@example.test", "9876543210"), await ready("b@example.test", "9876543211"), await ready("c@example.test", "9876543212")];
+  assert.deepEqual([await a.call(), await b.call()], ["rang", "rang"]);
+  assert.match(await c.call(), /all the calls it can today/);
+  assert.equal((await a.send("POST", `${a.at}/delete`, form({ name: "Home" }))).status, 200);
+  assert.match(await c.call(), /all the calls it can today/, "the deleted family's call still counts");
+  assert.equal(dials.length, 2);
+
+  // A call that never rang gives its place back.
+  const [{ id }] = await db.system((query) => query<{ id: string }>("select id from public.calls")) as [{ id: string }];
+  await new Store(db, new LocalFiles(mkdtempSync(join(tmpdir(), "app-")))).callStatus(id, "failed");
+  assert.equal(await c.call(), "rang");
+  clock.now = new Date(clock.now.getTime() + 86_400_000);
+  assert.equal(await b.call(), "rang", "it starts again the next day");
+});
+
+test("only listed numbers can be called, and there is no setting that opens it to everyone", () => {
+  assert.deepEqual(callRules({}), { perDay: 3, sitePerDay: 10, onlyTo: [] });
+  assert.deepEqual(callRules({ CALL_ONLY_TO: "+919876543210, +919876543211", SITE_DAILY_CALLS: "4", FAMILY_DAILY_CALLS: "0" }),
+    { perDay: 0, sitePerDay: 4, onlyTo: ["+919876543210", "+919876543211"] });
+  for (const wrong of ["everyone who agreed", "*", "9876543210", "+91 98765 43210"]) assert.throws(() => callRules({ CALL_ONLY_TO: wrong }), /CALL_ONLY_TO/, wrong);
+  assert.throws(() => callRules({ SITE_DAILY_CALLS: "lots" }), /SITE_DAILY_CALLS/);
+});
+
+test("sign-in codes are limited for each address, and for the whole site", async () => {
+  const ask = async (raw: Awaited<ReturnType<typeof setup>>["raw"], email: string, visitor: string) =>
+    (await raw("POST", "/auth/code", form({ email }), { origin: BASE }, visitor)).status;
+  const { raw, codes } = await setup();
+  for (let i = 0; i < 10; i++) assert.equal(await ask(raw, `a${i}@example.test`, "1.1.1.1"), 200);
+  assert.equal(await ask(raw, "new@example.test", "1.1.1.1"), 429, "a new email doesn't help");
+  assert.equal(codes.has("new@example.test"), false);
+  assert.equal(await ask(raw, "new@example.test", "2.2.2.2"), 200, "someone else isn't slowed down");
+
+  const check = async (email: string, visitor: string, code = "000000") =>
+    (await raw("POST", "/auth/check", form({ email, code }), { origin: BASE }, visitor)).status;
+  for (let i = 0; i < 30; i++) assert.equal(await check(`b${i}@example.test`, "3.3.3.3"), 401);
+  assert.equal(await check("new@example.test", "3.3.3.3", codes.get("new@example.test")), 429, "even with the right code");
+  assert.equal(await check("new@example.test", "4.4.4.4", codes.get("new@example.test")), 200);
+
+  const site = (await setup()).raw;
+  for (let i = 0; i < 60; i++) assert.equal(await ask(site, `c${i}@example.test`, `5.5.5.${i}`), 200);
+  assert.equal(await ask(site, "late@example.test", "6.6.6.6"), 429);
+});
+
+test("a visitor's address can't be faked with a header", async () => {
+  const fake = { "x-forwarded-for": "9.9.9.9", "x-real-ip": "9.9.9.9", "true-client-ip": "9.9.9.9", "cf-connecting-ip": "8.8.8.8" };
+  assert.equal(visitorOf(fake, "::ffff:1.2.3.4"), "1.2.3.4", "with nothing in the settings, headers are ignored");
+  assert.equal(visitorOf(fake, "10.0.0.1", "CF-Connecting-IP"), "8.8.8.8", "only the named one counts");
+  assert.equal(visitorOf({ "x-forwarded-for": "9.9.9.9" }, "10.0.0.1", "cf-connecting-ip"), "10.0.0.1");
+  for (const odd of ["nonsense", "8.8.8.8, 9.9.9.9", ""]) assert.equal(visitorOf({ "cf-connecting-ip": odd }, "10.0.0.1", "cf-connecting-ip"), "10.0.0.1");
+  // One phone can use any address in its block, so the whole block is one visitor.
+  assert.equal(visitorOf({}, "2001:db8:1:2::5"), "2001:db8:1:2::/64");
+  assert.equal(visitorOf({}, "2001:0DB8:1:2:ffff:1:2:3"), "2001:db8:1:2::/64");
+  assert.notEqual(visitorOf({}, "2001:db8:1:3::5"), visitorOf({}, "2001:db8:1:2::5"));
+  assert.equal(visitorOf({}, "::1"), "0:0:0:0::/64");
+
+  // Through the real web server.
+  const seen: string[] = [];
+  const server = await serve(async (_, visitor) => (seen.push(visitor), new Response("ok")), 0, "http://localhost", { host: "127.0.0.1" });
+  const { port } = server.address() as { port: number };
+  await fetch(`http://127.0.0.1:${port}/`, { headers: fake });
+  server.close();
+  assert.deepEqual(seen, ["127.0.0.1"]);
+});
+
+test("a reply to someone who has left counts towards the site's limit", async () => {
+  for (const [room, text] of [[1_000, "చాలా సంతోషం"], [0, ""]] as const) {
+    const limits = { person: 10_000, site: 10_000 };
+    const { raw, owner, dials, db } = await setup({ limits });
+    const { send, at } = await owner("kavya@example.test");
+    await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+    await send("POST", `${at}/messages`, form({ text: "I won!" }));
+    const { id } = await json(await send("POST", `${at}/bulletins`));
+    const [listener] = (await json(await send("GET", `${at}/chat`))).callable;
+    await send("POST", `${at}/bulletins/${id}/call`, form({ listener: listener.id }));
+    await db.system((query) => query("update public.calls set placed_by = null"));
+    const spent = async () => (await db.system((query) => query<{ all: number; nobody: number }>(
+      `select coalesce(sum(paise), 0)::int as "all", coalesce(sum(paise) filter (where user_id is null), 0)::int as nobody from public.spending`)))[0]!;
+    const before = await spent();
+    limits.site = before.all + room;
+    limits.person = 0;
+    const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+    await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+    const [reply] = (await json(await send("GET", `${at}/chat`))).bulletins[0].replies;
+    assert.equal(reply.text, text, "over the limit, the voice is kept without the words");
+    assert.equal((await spent()).nobody > 0, room > 0);
+    assert.equal(before.nobody, 0);
+  }
+});
+
+test("the live site won't start with an unsafe address or secret", () => {
+  const good = { NODE_ENV: "production", PUBLIC_URL: "https://x.test", APP_SECRET: "s".repeat(32) };
+  assert.equal(productionProblem(good), null);
+  assert.equal(productionProblem({ PUBLIC_URL: "http://localhost:3000" }), null, "only the live site is this strict");
+  for (const PUBLIC_URL of [undefined, "http://x.test", "x.test"]) assert.match(productionProblem({ ...good, PUBLIC_URL })!, /PUBLIC_URL/);
+  for (const APP_SECRET of [undefined, "short", `${"s".repeat(31)} `]) assert.match(productionProblem({ ...good, APP_SECRET })!, /APP_SECRET/);
+
+  // The real start, in an empty folder so no .env is read.
+  const start = (settings: Record<string, string>) => spawnSync(process.execPath, [fileURLToPath(new URL("../src/server.ts", import.meta.url))], {
+    cwd: mkdtempSync(join(tmpdir(), "start-")), env: { SystemRoot: process.env.SystemRoot, ...good, ...settings }, encoding: "utf8", timeout: 20_000 });
+  const http = start({ PUBLIC_URL: "http://x.test" });
+  assert.deepEqual([http.status, http.stderr.trim().split("\n").length], [1, 1], http.stderr);
+  assert.match(http.stderr, /Not starting\. PUBLIC_URL must/);
+  const weak = start({ APP_SECRET: "too short" });
+  assert.equal(weak.status, 1);
+  assert.match(weak.stderr, /Not starting\. APP_SECRET must/);
+  assert.ok(!weak.stderr.includes("too short"), "the secret itself is never shown");
 });

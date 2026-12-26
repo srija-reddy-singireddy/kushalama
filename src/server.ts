@@ -1,11 +1,18 @@
 import { createApp } from "./app.ts";
 import { SupabaseAuth } from "./auth.ts";
 import { connect } from "./db.ts";
-import { callRules, databaseCa, dailyLimits, instagramFromEnv, phoneFromEnv, required, sarvamFromEnv, scriptOptions, speak, telegramFromEnv } from "./env.ts";
+import { callRulesFromEnv, databaseCa, dailyLimits, instagramFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, voicesFromEnv } from "./env.ts";
 import { SupabaseFiles } from "./files.ts";
 import { logError } from "./log.ts";
+import { productionProblem } from "./settings.ts";
 import { Store } from "./store.ts";
 import { readAssets, readPages, serve } from "./web.ts";
+
+const problem = productionProblem(process.env);
+if (problem) {
+  console.error(`Not starting. ${problem}`);
+  process.exit(1);
+}
 
 const port = Number(process.env.PORT ?? 3000);
 const publicUrl = (process.env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, "");
@@ -13,7 +20,7 @@ const supabase = required("SUPABASE_URL").replace(/\/$/, "");
 const { db } = connect(required("DATABASE_URL"), databaseCa());
 
 const phone = phoneFromEnv(publicUrl);
-const rules = callRules();
+const rules = callRulesFromEnv();
 const bot = await telegramFromEnv();
 const app = createApp({
   ...bot,
@@ -23,8 +30,7 @@ const app = createApp({
   auth: new SupabaseAuth(supabase, required("SUPABASE_PUBLISHABLE_KEY")),
   ...(phone ? { phone } : {}),
   callRules: rules,
-  speak,
-  scriptOptions: scriptOptions(),
+  voiceFor: voicesFromEnv(),
   secret: required("APP_SECRET"),
   publicUrl,
   limits: dailyLimits(),
@@ -32,7 +38,7 @@ const app = createApp({
   assets: readAssets(),
 });
 
-await serve(app.fetch, port, publicUrl);
+await serve(app.fetch, port, publicUrl, { visitorHeader: process.env.VISITOR_IP_HEADER });
 void bot.telegram?.poll(app.onTelegram);
 setInterval(() => app.callDue().catch(logError), 60_000);
-console.log(`Listening on ${port}. Calling is ${!phone ? "off" : rules.onlyTo ? `limited to ${rules.onlyTo.length} test phone(s)` : "on"}.`);
+console.log(`Listening on ${port}. Calling is ${phone ? `limited to ${rules.onlyTo.length} test phone(s)` : "off"}.`);

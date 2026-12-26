@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
+import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import { logError } from "./log.ts";
 
@@ -20,8 +21,33 @@ export function readAssets() {
   }));
 }
 
+/** An address as limits should see it. One home or phone has a whole block of IPv6 addresses, so only the block counts. */
+function addressKey(address: string): string | null {
+  const plain = address.trim().replace(/^::ffff:(?=\d+\.)/i, "");
+  if (isIP(plain) === 4) return plain;
+  if (isIP(plain) !== 6) return null;
+  // The URL parser writes every IPv6 address the same short way.
+  const [start = "", end] = new URL(`http://[${plain.split("%")[0]}]`).hostname.slice(1, -1).split("::");
+  const [before, after] = [start, end ?? ""].map((part) => part.split(":").filter(Boolean));
+  const all = [...before!, ...Array(end === undefined ? 0 : 8 - before!.length - after!.length).fill("0"), ...after!];
+  return `${all.slice(0, 4).join(":")}::/64`;
+}
+
+/**
+ * Where a request came from. Anyone can send any header, so one is only believed if it is named in the settings,
+ * which should only be done if the host always sets it itself. X-Forwarded-For is never read, because visitors
+ * can add to it. Otherwise it is whoever connected to us.
+ */
+export function visitorOf(headers: IncomingHttpHeaders, connected = "", header = ""): string {
+  const named = headers[header.trim().toLowerCase()];
+  return (typeof named === "string" && addressKey(named)) || addressKey(connected) || "unknown";
+}
+
 /** Connects the app, which speaks web-standard requests, to Node's own server. */
-export function serve(app: (request: Request) => Promise<Response>, port: number, publicUrl: string, host?: string): Promise<void> {
+export function serve(
+  app: (request: Request, visitor: string) => Promise<Response>, port: number, publicUrl: string,
+  { host, visitorHeader }: { host?: string; visitorHeader?: string | undefined } = {},
+): Promise<Server> {
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -41,6 +67,7 @@ export function serve(app: (request: Request) => Promise<Response>, port: number
           headers: Object.entries(req.headers).flatMap(([k, v]) => (typeof v === "string" ? [[k, v] as [string, string]] : [])),
           ...(hasBody ? { body: Buffer.concat(chunks) } : {}),
         }),
+        visitorOf(req.headers, req.socket.remoteAddress, visitorHeader),
       );
       // Each cookie needs its own header, and a plain object would keep only the last one.
       const headers: Record<string, string | string[]> = Object.fromEntries(response.headers);
@@ -55,5 +82,5 @@ export function serve(app: (request: Request) => Promise<Response>, port: number
       res.end();
     }
   });
-  return new Promise((done) => server.listen(port, host, done));
+  return new Promise((done) => server.listen(port, host, () => done(server)));
 }

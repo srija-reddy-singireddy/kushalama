@@ -719,7 +719,7 @@ function renderFolk(editing) {
   });
   const parts = [el("h2", { textContent: "Who gets the calls" }),
     el("p", {}, el("span", { className: "tag", textContent: "Phone calls: being tested" })),
-    el("p", { textContent: `${canCall ? "Calls go out from 9 AM to 9 PM India time, to Indian numbers, and only to people who agreed." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
+    el("p", { textContent: `${canCall ? "Calls are still being tested, so only our test phones can be called for now, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
   if (editing === "new") parts.push(listenerForm());
   else if (isOwner()) parts.push(button("Add someone to call", () => renderFolk("new"), "quiet"));
   else if (!listeners.length) parts.push(el("p", { textContent: "The person who created the family can add them." }));

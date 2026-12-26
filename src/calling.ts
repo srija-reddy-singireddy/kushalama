@@ -2,8 +2,10 @@
 export interface CallRules {
   /** The most calls to one family, and to one phone, in a day. */
   perDay: number;
-  /** While calls are being tested, the only numbers that may be rung. Null once anyone who agreed can be. */
-  onlyTo: string[] | null;
+  /** The most calls in a day from the whole site, across all families. */
+  sitePerDay: number;
+  /** Calls are still being tested, so these are the only numbers that may be rung. */
+  onlyTo: string[];
 }
 
 /** Hours and minutes in India, like "18:30". Only Indian numbers are called, so this is always the listener's own time. */
