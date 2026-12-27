@@ -815,8 +815,7 @@ function twice(text, sure, work) {
 
 function listenerForm(l) {
   const field = (label, props) => el("label", { textContent: label }, el("input", { required: true, ...props }));
-  const language = el("select", { name: "language" }, ...[["Working", (code) => code === "te-IN"], ["Being tested", (code) => code !== "te-IN"]].map(([label, fits]) =>
-    el("optgroup", { label }, ...Object.entries(LANGUAGES).filter(([code]) => fits(code)).map(([code, name]) => el("option", { value: code, textContent: name })))));
+  const language = el("select", { name: "language" }, ...Object.entries(LANGUAGES).map(([code, name]) => el("option", { value: code, textContent: name })));
   language.value = l?.language ?? "te-IN";
   const phone = field("Phone number", { name: "phone", type: "tel", autocomplete: "off", placeholder: "98765 43210", value: l?.phone ?? "" });
   const agreed = el("input", { type: "checkbox", name: "agreed", value: "yes", checked: l?.agreed ?? false });

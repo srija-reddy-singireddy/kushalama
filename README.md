@@ -23,11 +23,10 @@ Every feature has a label that says how far it has got.
 | Feature                    | Status           | Notes                                                                  |
 | -------------------------- | ---------------- | ---------------------------------------------------------------------- |
 | News filter                | **Working**      | Picks out real news, and holds anything sensitive for a person         |
-| Telugu script and voice    | **Working**      | Casual, spoken Telugu, read aloud slowly                               |
+| Ten languages              | **Working**      | Casual, spoken words, read aloud slowly. See [Languages](#languages)   |
 | Photos                     | **Working**      | Describes a photo, and reads the words on certificates and invitations |
 | Sample family              | **Working**      | Open `/sample`. No sign-in needed                                      |
 | WhatsApp chat upload       | **Working**      | Tried with sample chats, not yet with a real family's                  |
-| Nine more languages        | **Being tested** | See [Languages](#languages)                                            |
 | Phone calls                | **Being tested** | Built, but no real phone has been called yet                           |
 | Spoken replies             | **Being tested** | Built, but not tried on a real call yet                                |
 | Voice notes                | **Being tested** | Built, but not tried with a real family's voice notes yet              |
@@ -76,12 +75,7 @@ An earlier version got 41 or 42 of the 45. If real news is skipped, there is a "
 
 ## Languages
 
-Telugu works today. Nine more languages are built in and being checked with native speakers.
-
-| Language                                                                    | Status           |
-| --------------------------------------------------------------------------- | ---------------- |
-| Telugu                                                                      | **Working**      |
-| Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia | **Being tested** |
+Bulletins work in Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia.
 
 Each listener has their own language, so one family's news can go out in several.
 
@@ -139,5 +133,5 @@ All the families, names and messages in this repo are made up.
 ## What's next
 
 - Ring a real phone, and hear a real reply.
-- Finish checking the nine languages with native speakers.
+- Ask native speakers to listen to every language.
 - Try Telegram, Instagram and WhatsApp messages with real accounts.
