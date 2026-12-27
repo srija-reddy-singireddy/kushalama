@@ -10,98 +10,144 @@
 <style>
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; unicode-range:U+0951-0952,U+0964-0965,U+0C00-0C7F,U+200C-200D,U+25CC; }
-  @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
-  :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --mine:#ffd6c2; --card:#fffaf0; --go:#f04e1b; --deep:#a8330b; --line:#dccba8; --holdbg:#fbe2a0; }
+  :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --page:#faf6ee; --card:#fffdf9; --tint:#fde9df; --ok:#1d6b3f; --go:#f04e1b; --deep:#a8330b; --line:#e6dcc8; --holdbg:#fbe2a0; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--cream); color:var(--ink); font:1.06rem/1.45 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
-  h1, h2, h3 { font-family:"Baloo", "Anek Telugu", system-ui, sans-serif; line-height:1.15; }
+  body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.5 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
+  h1, h2, h3 { line-height:1.25; font-weight:700; }
   button, input, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
   button:disabled { opacity:.55; cursor:default; }
   :focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
   [hidden] { display:none !important; }
-  .phone { display:flex; flex-direction:column; height:100dvh; max-width:44rem; margin:0 auto; }
-  header { display:flex; align-items:center; gap:.75rem; padding:.6rem .9rem; background:var(--ink); color:var(--cream); }
-  header h1 { font-size:1.25rem; line-height:1.1; margin:0; }
-  header img { width:44px; height:44px; }
-  header p { margin:0; font-size:.84rem; opacity:.88; }
-  nav { display:flex; background:var(--ink); padding:0 .4rem; }
-  nav button { flex:1; min-height:48px; border:0; background:none; color:var(--cream); border-bottom:4px solid transparent; font-weight:500; }
-  nav button[aria-current] { border-color:var(--go); font-weight:700; }
-  @media (max-width:26rem) { nav { padding:0; } nav button { padding:0 2px; font-size:.92rem; } nav i { min-width:1.1rem; padding:0 .25rem; margin-left:.15rem; } }
-  nav i { display:inline-block; min-width:1.4rem; padding:0 .35rem; margin-left:.3rem; border-radius:99px; background:var(--go); color:var(--ink); font-style:normal; font-size:.85rem; font-weight:700; }
-  nav button { position:relative; }
-  nav #due { position:absolute; top:9px; right:3px; min-width:0; width:11px; height:11px; padding:0; margin:0; font-size:0; }
-  .view { flex:1; overflow-y:auto; padding:1rem .9rem 2rem; }
-  .view h2 { font-size:1.45rem; margin:1.6rem 0 .5rem; }
-  .view h2:first-child { margin-top:.2rem; }
-  .view h3 { font-size:1.1rem; margin:1.1rem 0 .4rem; }
+  /* The frame: a bar across the top, the menu down the left, and the page in the rest. */
+  #room { display:grid; grid-template:"top top" 4rem "side page" minmax(0,1fr) / 15.5rem minmax(0,1fr); height:100dvh; }
+  .top { grid-area:top; display:flex; align-items:center; gap:1rem; padding:0 1.5rem; background:var(--card); border-bottom:1px solid var(--line); }
+  .top .logo img { display:block; height:1.7rem; }
+  .which { min-width:0; padding-left:1rem; border-left:1px solid var(--line); font-weight:600; }
+  .which span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .which select { max-width:100%; min-height:44px; border:0; background:none; font:inherit; color:inherit; }
+  .account { display:flex; align-items:center; gap:.9rem; margin-left:auto; min-width:0; font-size:.92rem; }
+  .account .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); }
+  .side { grid-area:side; display:flex; flex-direction:column; overflow-y:auto; padding:1rem .75rem; background:var(--card); border-right:1px solid var(--line); }
+  .side button[data-tab] { display:flex; align-items:center; gap:.75rem; width:100%; min-height:46px; margin-bottom:.15rem; padding:0 .8rem; border:0; border-radius:10px; background:none; text-align:left; font-weight:500; }
+  .side button[data-tab]:hover { background:var(--page); }
+  .side button[aria-current] { background:var(--tint); color:var(--deep); font-weight:700; }
+  .side svg { flex:none; width:20px; height:20px; }
+  .side i { margin-left:auto; min-width:1.5rem; padding:.1rem .4rem 0; border-radius:99px; background:var(--deep); color:#fff; font-style:normal; font-size:.8rem; font-weight:700; text-align:center; }
+  .side .account { display:none; }
+  #menu, #shade { display:none; }
+  .page { grid-area:page; overflow-y:auto; padding:1.75rem 2rem 5rem; }
+  .sample { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; margin-bottom:1.5rem; padding:.7rem 1rem; border-radius:10px; background:var(--holdbg); }
+  .sample a { font-weight:700; color:inherit; }
+  #status { position:fixed; z-index:5; left:50%; bottom:1.5rem; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 2rem); border-radius:10px; background:var(--ink); color:#fff; box-shadow:0 6px 24px #0003; }
+  #status:not(:empty) { padding:.75rem 1.2rem .65rem; }
+
+  .head { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; margin-bottom:1.5rem; }
+  .head > div:first-child { flex:1; min-width:min(100%, 18rem); }
+  .head h1 { margin:0; font-size:1.7rem; }
+  .head p { margin:.2rem 0 0; color:var(--soft); }
+  .view h2 { margin:0 0 .9rem; font-size:1.2rem; }
+  .view h3 { margin:1.2rem 0 .4rem; font-size:1.02rem; }
   .view p { margin:0 0 .7rem; }
-  .panel { background:var(--card); border-radius:16px; padding:1rem; margin-bottom:1rem; }
+  .panel { min-width:0; margin-bottom:1.25rem; padding:1.35rem 1.5rem; border:1px solid var(--line); border-radius:14px; background:#fff; }
   .panel > :first-child { margin-top:0; } .panel > :last-child { margin-bottom:0; }
+  .panel > form { margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--line); }
+  .titled { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.6rem; }
+  .titled h2 { margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1.25rem; margin-bottom:1.25rem; }
+  .stat { display:block; width:100%; padding:1.2rem 1.4rem; border:1px solid var(--line); border-radius:14px; background:#fff; text-align:left; }
+  .stat:hover { border-color:var(--deep); }
+  .stat span { display:block; font-weight:600; }
+  .stat strong { display:block; margin:.35rem 0 .1rem; font-size:2.3rem; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat small { display:block; font-size:.9rem; color:var(--soft); }
+  .two { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:0 1.25rem; align-items:start; }
+  .three { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap:0 1.25rem; align-items:start; }
+  .steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1.25rem; margin:0; padding:0; list-style:none; }
+  .steps li { padding:0; } .steps p { color:var(--soft); }
+  .steps .done { color:var(--ok); }
+  .alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; margin-bottom:1.25rem; padding:.8rem 1.2rem; border-radius:14px; background:var(--holdbg); font-weight:600; }
+
+  table { width:100%; border-collapse:collapse; }
+  th { padding:.4rem .8rem .5rem 0; border-bottom:1px solid var(--line); text-align:left; font-size:.88rem; font-weight:600; color:var(--soft); }
+  td { padding:.8rem .8rem .7rem 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
+  tr:last-child td { border-bottom:0; } td:last-child, th:last-child { padding-right:0; }
+  td img { display:block; max-width:9rem; max-height:7rem; margin-bottom:.4rem; border-radius:8px; }
+  td p { margin:0 !important; white-space:pre-line; }
+  .when { white-space:nowrap; }
+  .yes-text { color:var(--ok); font-weight:600; } .no-text { color:var(--soft); }
   .rows { list-style:none; margin:0; padding:0; }
-  .rows li { padding:.6rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  .rows li { padding:.65rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
   .rows li:first-child { border-top:0; }
-  .hold { background:var(--holdbg); border-radius:12px; padding:.8rem !important; border:0 !important; margin-bottom:.5rem; }
+  .hold { background:var(--holdbg); border-radius:12px; padding:.8rem 1rem !important; border:0 !important; margin-bottom:.5rem; }
   .pair { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
-  .pair button, .quiet { min-height:44px; padding:.5rem 1rem .3rem; border:1.5px solid var(--ink); border-radius:99px; background:none; font-weight:600; }
-  .pair .yes { background:var(--ink); color:var(--cream); }
-  .tag { display:inline-block; padding:.25rem .6rem .05rem; border:1.5px solid var(--ink); border-radius:99px; font-size:.88rem; font-weight:600; }
+  .pair button, .quiet { min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:#fff; font-weight:600; }
+  .pair button:hover, .quiet:hover { background:var(--page); }
+  .pair .yes { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .wide { display:inline-block; min-height:46px; padding:.45rem 1.3rem .3rem; border:0; border-radius:10px; background:var(--go); color:var(--ink); font-weight:700; }
+  .panel > .wide { margin:.4rem 0 .9rem; }
+  .tag { display:inline-block; padding:.15rem .6rem 0; border-radius:99px; background:var(--tint); color:var(--deep); font-size:.84rem; font-weight:600; white-space:nowrap; }
   .code { font-size:1.35rem; font-weight:700; letter-spacing:.08em; user-select:all; }
   .link { display:block; border:0; background:none; min-height:44px; padding:0; text-decoration:underline; text-align:left; }
+  .titled .link, td .link { min-height:0; font-weight:600; color:var(--deep); }
+  .titled .link { min-height:44px; }
   summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; text-decoration:underline; }
-  .fields label { display:block; font-weight:600; margin-bottom:.8rem; }
-  .fields input:not([type=checkbox]), .fields select { display:block; width:100%; min-height:48px; margin-top:.2rem; padding:.5rem .7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
-  .panel > h2:first-child { font-size:1.3rem; }
-  .panel > form { margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--line); }
-  .due { font-weight:700; }
-  ol { margin:.2rem 0 .8rem; padding-left:1.4rem; } ol li { padding:.15rem 0; }
-  .note .link { display:inline; min-height:0; text-align:center; }
+  .fields label { display:block; max-width:32rem; font-weight:600; margin-bottom:.9rem; }
+  .fields input:not([type=checkbox]), .fields select, .fields textarea { display:block; width:100%; min-height:46px; margin-top:.25rem; padding:.6rem .75rem .5rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .fields textarea { min-height:6.5rem; resize:vertical; }
   .fields .tick { display:flex; gap:.7rem; font-weight:500; }
   .tick input { flex:none; width:24px; height:24px; accent-color:var(--ink); }
-  #chat { flex:1; overflow-y:auto; padding:.9rem .8rem; display:flex; flex-direction:column; gap:.4rem; }
-  #chat > :first-child { margin-top:auto; }
-  .bubble { max-width:min(84%, 28rem); padding:.45rem .65rem .35rem; border-radius:12px; background:var(--card); box-shadow:0 1px 1px #0002; align-self:flex-start; }
-  .bubble.mine { align-self:flex-end; background:var(--mine); }
-  .bubble p { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
-  .bubble img { display:block; width:100%; min-height:8rem; max-height:16rem; object-fit:cover; border-radius:8px; margin:.15rem 0 .35rem; background:#0001; }
-  .name { font-weight:600; font-size:.88rem; }
-  .meta { display:block; text-align:right; font-size:.74rem; color:var(--soft); margin-top:.1rem; }
-  .soft { color:var(--soft); font-size:.88rem; }
-  .note { align-self:center; text-align:center; background:#fffdf6; border-radius:10px; padding:.4rem .8rem; font-size:.86rem; color:var(--soft); max-width:88%; }
-  .bulletin { width:92%; max-width:32rem; border-left:5px solid var(--go); }
+  .due { font-weight:700; }
+  ol { margin:.2rem 0 .8rem; padding-left:1.4rem; } ol li { padding:.15rem 0; }
+  .soft { color:var(--soft); font-size:.92rem; }
   .tongue { margin-top:.7rem; font-weight:700; }
-  .script { font-size:1.06rem; line-height:1.7; margin:.35rem 0 !important; }
-  .player { display:flex; align-items:center; gap:.7rem; margin:.4rem 0; }
-  .player button, .round { flex:none; display:grid; place-items:center; width:46px; height:46px; border:0; border-radius:50%; background:var(--go); color:var(--ink); }
+  .script { font-size:1.06rem; line-height:1.7; max-width:48rem; }
+  .player { display:flex; align-items:center; gap:.8rem; max-width:34rem; margin:.5rem 0; }
+  .player button { flex:none; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--go); color:var(--ink); }
   .track { flex:1; height:5px; border-radius:9px; background:#0002; overflow:hidden; }
   .track i { display:block; height:100%; width:0; background:var(--go); }
-  .player span { font-size:.8rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
-  .held { background:var(--holdbg); border-radius:8px; padding:.5rem .7rem; margin:.5rem 0 .2rem; font-size:.92rem; }
-  .held ul { margin:.2rem 0 0; padding-left:1.1rem; }
-  .wide { width:100%; min-height:48px; padding:.35rem 1rem .15rem; border:0; border-radius:12px; background:var(--go); color:var(--ink); font-weight:700; margin:.3rem 0; }
-  footer { padding:.5rem .6rem calc(.6rem + env(safe-area-inset-bottom)); }
-  #status { text-align:center; font-size:.9rem; padding:.1rem .5rem; }
-  #status:not(:empty) { background:#fffdf6; border-radius:10px; padding:.4rem .7rem; margin-bottom:.45rem; }
+  .player span { font-size:.84rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
-  .chip { border:1px solid var(--line); background:#fff; border-radius:99px; min-height:36px; padding:.2rem .8rem; font-size:.88rem; margin-bottom:.4rem; }
-  .bar { display:flex; align-items:flex-end; gap:.45rem; }
-  .box { flex:1; display:flex; align-items:flex-end; background:#fff; border-radius:24px; padding:0 .3rem 0 .9rem; min-width:0; }
-  .box textarea { flex:1; min-width:0; border:0; outline:0; background:none; resize:none; height:46px; max-height:8rem; padding:.7rem 0; }
-  .box:focus-within { outline:2px solid var(--ink); }
-  .icon { flex:none; display:grid; place-items:center; width:44px; height:46px; border:0; border-radius:50%; background:none; color:var(--soft); }
-  .recording { background:#b3261e !important; color:#fff !important; }
+  .chip { border:1px solid var(--line); background:var(--page); border-radius:99px; min-height:36px; padding:.2rem .8rem; font-size:.9rem; margin-bottom:.6rem; }
+  .recording { background:#b3261e !important; border-color:#b3261e !important; color:#fff !important; }
   svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  #door { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:1.6rem; padding:1.5rem 1rem; }
+
+  @media (max-width:75rem) { .stats { grid-template-columns:repeat(2, minmax(0,1fr)); } .two { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:56rem) {
+    #room { grid-template:"top" 3.6rem "page" minmax(0,1fr) / minmax(0,1fr); }
+    .top { padding:0 .75rem; gap:.6rem; } .top .account { display:none; } .top .logo img { height:1.4rem; } .which { padding-left:.7rem; }
+    #menu { display:grid; place-items:center; flex:none; width:44px; height:44px; border:0; background:none; }
+    .side { position:fixed; z-index:4; inset:0 auto 0 0; width:min(17rem, 82vw); visibility:hidden; transform:translateX(-100%); transition:transform .18s, visibility .18s; }
+    .menu .side { visibility:visible; transform:none; }
+    .menu #shade { display:block; position:fixed; z-index:3; inset:0; background:#0006; }
+    .side .account:not([hidden]) { display:block; margin:auto 0 0; padding:1rem .8rem 0; border-top:1px solid var(--line); }
+    .side .account .who { display:block; margin-bottom:.5rem; }
+    .page { padding:1.25rem 1rem 5rem; } .steps { grid-template-columns:minmax(0,1fr); }
+  }
+  @media (max-width:40rem) {
+    .stats { gap:.75rem; } .stat { padding:.9rem 1rem; } .stat strong { font-size:1.9rem; } .panel { padding:1.1rem; }
+    thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    table, tbody, tr, td { display:block; }
+    tr { padding:.7rem 0; border-bottom:1px solid var(--line); } tr:last-child { border-bottom:0; }
+    td { display:grid; grid-template-columns:7rem minmax(0,1fr); gap:.6rem; padding:.2rem 0; border:0; }
+    td.blank { display:none; }
+    td::before { content:attr(data-label); color:var(--soft); font-size:.9rem; }
+    .when { white-space:normal; }
+  }
+  @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
+  #door { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:1.6rem; padding:1.5rem 1rem; background:var(--cream); }
   #door > a img { display:block; width:13rem; }
   .card { width:min(23rem, 100vw - 2rem); background:#fffaf0; padding:1.5rem; border-radius:18px; }
   .card h1 { margin:0 0 .4rem; font-size:1.35rem; line-height:1.25; }
   .card p { margin:0 0 1rem; }
   .card label { display:block; font-weight:600; margin-bottom:.9rem; }
   .card input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .card .wide { width:100%; margin:.3rem 0; }
   .plain { display:grid; place-items:center; text-decoration:none; background:none; border:1.5px solid var(--ink); color:inherit; }
   .card [role=status]:not(:empty) { margin:.8rem 0 0; }
   .small { font-size:.88rem; color:#5f5545; }
+  .signedInAs { margin:1rem 0 0; }
+  .signedInAs .who { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .signedInAs button { min-height:44px; padding:0; border:0; background:none; color:var(--ink); font-weight:700; text-decoration:underline; }
 </style>
 </head>
 <body>
@@ -114,6 +160,7 @@
     <label class="byEmail">Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
     <button class="wide byEmail">Email me a code</button>
     <a class="wide plain" id="google" href="/auth/google" hidden>Continue with Google</a>
+    <p>Read <a href="/privacy">what we keep, and how to delete it</a>.</p>
     <p role="status"></p>
   </form>
 
@@ -134,55 +181,61 @@
     <p class="small">What you share here is read by a computer, using Sarvam, to pick out the news. Other families can't see it.</p>
     <button class="wide" id="familyGo"></button>
     <button class="link" id="swap" type="button"></button>
-    <button class="link" id="back" type="button">Back to the chat</button>
+    <button class="link" id="back" type="button">Back to the dashboard</button>
     <p role="status"></p>
+    <p class="small signedInAs">Signed in as <strong class="who"></strong> <button class="signOut" type="button">Sign out</button></p>
   </form>
 </main>
 
-<div class="phone" id="room" hidden>
-  <header>
-    <a href="/"><img src="/app-icon.svg" alt="kushalama home"></a>
-    <div><h1 id="familyName"></h1><p id="people"></p></div>
+<div id="room" hidden>
+  <header class="top">
+    <button id="menu" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="logo" href="/"><img src="/wordmark.svg" alt="kushalama home"></a>
+    <div class="which" id="which"></div>
+    <div class="account"><span class="who"></span><button class="signOut quiet" type="button">Sign out</button></div>
   </header>
-  <nav aria-label="Family">
-    <button type="button" data-tab="chat">Chat</button>
-    <button type="button" data-tab="news">News<i id="todo" hidden></i></button>
-    <button type="button" data-tab="connect">Connect<i id="due" hidden>, upload due</i></button>
-    <button type="button" data-tab="folk">People</button>
-    <button type="button" data-tab="settings">Settings</button>
+  <div id="shade"></div>
+  <nav class="side" aria-label="Main">
+    <button type="button" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
+    <button type="button" data-tab="folk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5A6.500 6.500 0 0 1 21.500 20"/></svg>People</button>
+    <button type="button" data-tab="connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.500 4.500 0 0 0 6.400 0l3-3A4.500 4.500 0 0 0 13 4.600l-1 1M14 10a4.500 4.500 0 0 0-6.400 0l-3 3A4.500 4.500 0 0 0 11 19.400l1-1"/></svg>Groups and platforms<i id="due" aria-label="upload due" hidden>!</i></button>
+    <button type="button" data-tab="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l6 5V4L8 9zM18 9a4 4 0 0 1 0 6"/></svg>Bulletins<i id="todo" hidden></i></button>
+    <button type="button" data-tab="messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/></svg>Messages</button>
+    <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
+    <div class="account"><span class="who"></span><button class="signOut quiet" type="button">Sign out</button></div>
   </nav>
-
-  <main id="chat"></main>
-  <main class="view" id="news" hidden></main>
-  <main class="view" id="connect" hidden></main>
-  <main class="view" id="folk" hidden></main>
-  <main class="view" id="settings" hidden></main>
-
-  <footer>
-    <div id="status" role="status"></div>
-    <a class="wide plain" id="sampleEnd" href="/app" hidden>Made-up family. Start your own</a>
-    <div id="compose">
-    <button class="wide" id="make" type="button" hidden></button>
-    <div class="chips" id="chips"></div>
-    <form class="bar" id="send">
-      <div class="box">
-        <textarea id="text" rows="1" aria-label="Message" placeholder="Message"></textarea>
-        <button class="icon" id="attach" type="button" aria-label="Add a photo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg></button>
-        <button class="icon" id="record" type="button" aria-label="Record a voice note"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      </div>
-      <button class="round" id="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-      <input id="photo" type="file" accept="image/*" hidden>
-    </form>
+  <main class="page">
+    <div class="sample" id="sampleEnd" hidden>This is a made-up family, so you can look around. <a href="/app">Start your own</a></div>
+    <div class="view" id="home"></div>
+    <div class="view" id="folk" hidden></div>
+    <div class="view" id="connect" hidden></div>
+    <div class="view" id="news" hidden></div>
+    <div class="view" id="messages" hidden>
+      <div class="head"><div><h1>Messages</h1><p>Everything your family has shared. The news for each bulletin is picked from here.</p></div></div>
+      <form class="panel fields" id="send">
+        <h2>Share some news yourself</h2>
+        <textarea id="text" aria-label="Your news" placeholder="Such as: Kavya passed her exam!"></textarea>
+        <div class="chips" id="chips"></div>
+        <div class="pair">
+          <button class="yes" id="go">Share</button>
+          <button id="attach" type="button">Add a photo</button>
+          <button id="record" type="button">Record a voice note</button>
+        </div>
+        <input id="photo" type="file" accept="image/*" hidden>
+      </form>
+      <section class="panel"><h2>Shared so far</h2><div id="shared"></div></section>
     </div>
-  </footer>
+    <div class="view" id="settings" hidden></div>
+  </main>
+  <div id="status" role="status"></div>
 </div>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const forms = ["askEmail", "askCode", "askFamily"];
 let family = null, families = [], canCall = false, me = {}, email = "", joining = false;
 const SAMPLE = location.pathname === "/sample";
-const TABS = ["chat", "news", "connect", "folk", "settings"];
-let tab = "chat", state = null, folk = null;
+const TABS = ["home", "folk", "connect", "news", "messages", "settings"];
+let tab = "home", state = null, folk = null;
 let clip = null, recorder = null, last = "", playing = null;
 
 const el = (tag, props = {}, ...children) => {
@@ -195,8 +248,8 @@ const say = (text) => {
   ($("room").hidden && form ? form.querySelector("[role=status]") : $("status")).textContent = text;
 };
 const time = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const COLOURS = ["#a03c2b", "#1f5fa8", "#7a3f9d", "#8a5a00", "#0f6e62", "#a12d6b"];
-const colour = (name) => COLOURS[[...name].reduce((n, c) => n + c.codePointAt(0), 0) % COLOURS.length];
+const day = (at) => new Date(at).toLocaleDateString([], { day: "numeric", month: "short" });
+const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 async function api(path, options = {}) {
   if (SAMPLE) return sampleApi(path, options);
@@ -277,21 +330,6 @@ function player(path, label) {
   return el("div", { className: "player" }, button, el("div", { className: "track" }, fill), clock);
 }
 
-function message(m) {
-  const mine = m.mine;
-  const node = el("article", { className: `bubble${mine ? " mine" : ""}` });
-  if (!mine) node.append(el("div", { className: "name", textContent: m.from, style: `color:${colour(m.from)}` }));
-  if (m.photo) {
-    const img = el("img", { alt: `Photo from ${m.from}` });
-    file(here(`messages/${m.id}/photo`)).then((url) => { img.src = url; }, () => img.remove());
-    node.append(img);
-  }
-  if (m.voice) node.append(el("div", { className: "soft", textContent: "Voice note" }));
-  if (m.shown) node.append(el("p", { textContent: m.shown }));
-  node.append(el("span", { className: "meta", textContent: time(m.at) }));
-  return node;
-}
-
 /** The player, and the language when there is more than one to choose from. */
 const recording = (r, b) => [
   b.recordings.length > 1 && el("div", { className: "tongue", textContent: LANGUAGES[r.language] + (r.listener ? `, for ${r.listener}` : "") }),
@@ -301,41 +339,35 @@ const recording = (r, b) => [
 const called = (c) => `${{ placed: "Called", answered: "Spoke to", missed: "No answer from" }[c.status]} ${c.name}, ${time(c.at)}`;
 const replyTitle = (r) => `${r.from}'s reply${r.forNames.length ? `, for ${r.forNames.join(", ")}` : ""}`;
 
-function bulletin(b) {
-  const node = el("article", { className: "bubble bulletin" }, el("div", { className: "name", textContent: "kushalama", style: "color:var(--deep)" }));
-  if (b.recordings.length) {
-    for (const r of b.recordings) node.append(...recording(r, b), el("p", { className: "script", lang: r.language, textContent: r.script }));
-    if (canCall) {
-      for (const l of state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id)))) {
-        node.append(button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
-          await post(here(`bulletins/${b.id}/call`), { listener: l.id });
-          await refresh();
-          return `${l.name}'s phone should ring in a few seconds.`;
-        }), "wide"));
-      }
-      if (!state.callable.length) node.append(button("Add someone to call", () => showTab("folk"), "link"));
-    }
-  } else {
-    node.append(el("p", { textContent: b.news.some((n) => n.status === "read") ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
-  }
-  const held = b.news.filter((n) => n.status === "held");
-  if (held.length) {
-    const go = el("button", { className: "link", type: "button", textContent: "Decide in News", onclick: () => open(family, "news") });
-    node.append(el("div", { className: "held" }, el("strong", { textContent: "Left out until someone decides:" }),
-      el("ul", {}, ...held.map((h) => el("li", { textContent: h.summary }))), go));
-  }
-  for (const c of b.calls) node.append(el("p", { className: "soft", textContent: called(c) }));
-  node.append(el("span", { className: "meta", textContent: time(b.at) }));
-  return node;
+const heading = (title, text, ...actions) => el("div", { className: "head" }, el("div", {}, el("h1", { textContent: title }), el("p", { textContent: text })), ...actions);
+const titled = (title, ...more) => el("div", { className: "titled" }, el("h2", { textContent: title }), ...more);
+/** Each cell is text or an element. On a phone, every row becomes a small list with the headings beside it. */
+function table(headings, rows) {
+  return el("table", {}, el("thead", {}, el("tr", {}, ...headings.map((h) => el("th", { textContent: h, scope: "col" })))),
+    el("tbody", {}, ...rows.map((cells) => el("tr", {}, ...cells.map((cell, i) => {
+      const node = el("td", {}, el("div", {}, cell));
+      node.dataset.label = headings[i];
+      if (cell === "–") node.className = "blank";
+      return node;
+    })))));
 }
 
-function reply(r) {
-  return el("article", { className: "bubble" },
-    el("div", { className: "name", textContent: replyTitle(r) + (SAMPLE ? " (made up)" : ""), style: "color:#a03c2b" }),
-    player(here(`replies/${r.id}/audio`), "the reply"),
-    r.text && el("p", { lang: r.language, textContent: r.text }),
-    r.english && el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` }),
-    el("span", { className: "meta", textContent: time(r.at) }));
+const SOURCES = { web: "Shared here", export: "WhatsApp", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" };
+function renderMessages() {
+  const rows = state.messages.toReversed().map((m) => {
+    const what = el("div", {});
+    if (m.photo) {
+      const img = el("img", { alt: `Photo from ${m.from}` });
+      file(here(`messages/${m.id}/photo`)).then((url) => { img.src = url; }, () => img.remove());
+      what.append(img);
+    }
+    if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
+    if (m.shown) what.append(el("p", { textContent: m.shown }));
+    return [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
+      m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })];
+  });
+  $("shared").replaceChildren(rows.length ? table(["From", "Message", "Came from", "When", "Status"], rows)
+    : el("p", { className: "soft", textContent: "Nothing yet. Share something above, or connect a family group." }));
 }
 
 async function refresh() {
@@ -344,27 +376,11 @@ async function refresh() {
   const now = JSON.stringify([fresh, id]);
   if (now === last || playing || family?.id !== id) return;
   state = fresh;
-  renderNews();
   $("due").hidden = !(state.reporter.me && state.reporter.due);
-  const first = last === "";
   last = now;
-  const chat = $("chat");
-  const atEnd = first || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160;
-  const items = [
-    ...state.messages.map((m) => ({ at: m.at, node: () => message(m) })),
-    ...state.bulletins.flatMap((b) => [
-      { at: b.at, node: () => bulletin(b) },
-      ...b.replies.map((r) => ({ at: r.at, node: () => reply(r) })),
-    ]),
-  ].sort((a, b) => a.at.localeCompare(b.at));
-  chat.replaceChildren(...(items.length ? items.map((i) => i.node())
-    : [el("div", { className: "note" }, "No messages yet. Share the first piece of family news below, or ",
-      button("bring in your WhatsApp group", () => showTab("connect"), "link"))]));
-  if (atEnd) chat.scrollTop = chat.scrollHeight;
-  $("make").hidden = !canMake();
-  $("make").textContent = makeLabel();
-  const people = [...new Set([...state.messages.map((m) => m.from), family.me.name])];
-  $("people").textContent = people.slice(0, 4).join(", ") + (people.length > 4 ? "…" : "");
+  renderNews();
+  renderMessages();
+  if (tab === "home") renderHome();
 }
 
 // Shrink photos so they upload quickly on mobile data.
@@ -403,37 +419,32 @@ $("record").onclick = async () => {
     const type = recorder.mimeType.split(";")[0];
     clip = new File(parts, `note.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type });
     button.classList.remove("recording");
-    button.setAttribute("aria-label", "Record a voice note");
+    button.textContent = "Record a voice note";
     say("");
     chips();
   };
   recorder.start();
   button.classList.add("recording");
-  button.setAttribute("aria-label", "Stop recording");
-  say("Recording, up to 28 seconds. Tap the microphone to stop.");
+  button.textContent = "Stop recording";
+  say("Recording, up to 28 seconds. Press Stop when you are done.");
 };
 
-const grow = () => { const t = $("text"); t.style.height = "46px"; t.style.height = `${Math.min(t.scrollHeight, 128)}px`; };
-$("text").oninput = grow;
-$("text").onkeydown = (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("send").requestSubmit(); }
-};
 $("send").onsubmit = (event) => {
   event.preventDefault();
   if ($("go").disabled) return;
   if (recorder?.state === "recording") return say("Stop the recording first.");
   const text = $("text").value.trim(), photo = $("photo").files[0];
   if (!text && !photo && !clip) return say("Write a message, or add a photo or voice note.");
-  busy($("go"), "Sending…", async () => {
+  busy($("go"), "Sharing…", async () => {
     const data = new FormData();
     data.set("text", text);
     if (photo) data.set("photo", await shrink(photo), "photo.jpg");
     if (clip) data.set("voice", clip, clip.name);
     await api(here("messages"), { method: "POST", body: data });
     $("text").value = ""; $("photo").value = ""; clip = null;
-    grow(); chips();
+    chips();
     await refresh();
-    $("chat").scrollTop = $("chat").scrollHeight;
+    return "Shared. It will be checked for the next bulletin.";
   });
 };
 
@@ -442,12 +453,12 @@ async function makeBulletin(button) {
     await post(here("bulletins"));
     playing?.pause();
     await refresh();
-    $("chat").scrollTop = $("chat").scrollHeight;
+    showTab("news");
+    return "The bulletin is ready.";
   });
 }
 const canMake = () => !SAMPLE && state.waiting + state.approved > 0;
 const makeLabel = () => `Make the bulletin (${[state.waiting && `${state.waiting} new`, state.approved && `${state.approved} approved`].filter(Boolean).join(", ")})`;
-$("make").onclick = () => makeBulletin($("make"));
 
 // ---- News ----
 
@@ -481,13 +492,23 @@ function renderNews() {
   const waiting = state.bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
   $("todo").hidden = waiting === 0;
   $("todo").textContent = waiting;
-  const parts = [];
-  if (canMake()) parts.push(button(makeLabel(), makeBulletin, "wide"));
+  const parts = [heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, "wide"))];
   for (const b of state.bulletins) {
-    const day = new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    const date = new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
     const some = (status) => b.news.filter((n) => n.status === status);
-    const panel = el("section", { className: "panel" }, el("h2", { textContent: `${day}, ${time(b.at)}` }));
-    for (const r of b.recordings) panel.append(...recording(r, b));
+    const panel = el("section", { className: "panel" }, el("h2", { textContent: `${date}, ${time(b.at)}` }));
+    for (const r of b.recordings) {
+      panel.append(...recording(r, b), el("details", { open: b === state.bulletins[0] }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
+    }
+    if (!b.recordings.length) panel.append(el("p", { textContent: b.news.some((n) => n.status === "read") ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
+    if (canCall && b.recordings.length) {
+      const reached = state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id)));
+      panel.append(el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
+        await post(here(`bulletins/${b.id}/call`), { listener: l.id });
+        await refresh();
+        return `${l.name}'s phone should ring in a few seconds.`;
+      }), "yes")), !state.callable.length && button("Add someone to call", () => showTab("folk"))));
+    }
     for (const c of b.calls) panel.append(el("p", { className: "soft", textContent: called(c) }));
     if (some("read").length) panel.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(n.summary))));
     if (some("held").length) panel.append(el("h3", { textContent: "Should this be read out?" }), list(some("held").map(heldRow)));
@@ -500,7 +521,7 @@ function renderNews() {
     }
     if (some("private").length) panel.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(n.summary))));
     for (const r of b.replies) {
-      panel.append(el("h3", { textContent: replyTitle(r) }), player(here(`replies/${r.id}/audio`), "the reply"),
+      panel.append(el("h3", { textContent: replyTitle(r) + (SAMPLE ? " (made up)" : "") }), player(here(`replies/${r.id}/audio`), "the reply"),
         ...(r.text ? [el("p", { lang: r.language, textContent: r.text })] : []),
         ...(r.english ? [el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` })] : []));
     }
@@ -516,8 +537,89 @@ function renderNews() {
     }
     parts.push(panel);
   }
-  if (state.bulletins.length === 0) parts.push(el("p", { textContent: "No bulletins yet. Share some news in the chat, then make the first one." }));
+  if (state.bulletins.length === 0) parts.push(el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
+    el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages")))));
   $("news").replaceChildren(...parts);
+}
+
+// ---- Overview ----
+
+function renderHome() {
+  if (!state || !folk) return;
+  const { reporter, groups, bulletins } = state;
+  const uploaded = Boolean(reporter.exportedAt);
+  const agreed = folk.listeners.filter((l) => l.agreed).length;
+  const groupCount = groups.length + (uploaded ? 1 : 0);
+  const on = [(uploaded || state.whatsapp) && "WhatsApp", groups.length > 0 && "Telegram", state.instagram && "Instagram"].filter(Boolean);
+  const stat = (title, number, note, to) => {
+    const node = button("", () => showTab(to), "stat");
+    node.append(el("span", { textContent: title }), el("strong", { textContent: number }), el("small", { textContent: note }));
+    return node;
+  };
+  const parts = [heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
+    !SAMPLE && button("Share news", () => showTab("messages"), "quiet"), canMake() && button(makeLabel(), makeBulletin, "wide"))];
+
+  const undecided = bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
+  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to), "quiet"));
+  if (undecided) parts.push(alert(`${many(undecided, "piece")} of private news ${undecided === 1 ? "needs" : "need"} your decision before anyone hears ${undecided === 1 ? "it" : "them"}.`, "Decide", "news"));
+  if (uploaded && reporter.me && reporter.due) parts.push(alert("It's time to upload the WhatsApp chat again.", "Upload", "connect"));
+
+  parts.push(el("div", { className: "stats" },
+    stat("Grandparents enrolled", folk.listeners.length, folk.listeners.length ? `${agreed} agreed to calls` : "Nobody added yet", "folk"),
+    stat("Groups connected", groupCount, groupCount ? "Sharing family news" : "No groups yet", "connect"),
+    stat("Platforms connected", `${on.length} of 3`, on.join(", ") || "WhatsApp, Telegram, Instagram", "connect"),
+    stat("New messages", state.waiting, state.waiting ? "Ready for the next bulletin" : "Nothing waiting", "messages")));
+
+  if (!SAMPLE && (!folk.listeners.length || !on.length || !bulletins.length)) {
+    const step = (done, title, text, action, work) => el("li", {}, el("h3", { textContent: `${done ? "✓ " : ""}${title}`, className: done ? "done" : "" }), el("p", { textContent: text }), !done && action && button(action, work, "quiet"));
+    parts.push(el("section", { className: "panel" }, el("h2", { textContent: "Set up your family" }), el("ol", { className: "steps" },
+      step(folk.listeners.length > 0, "Add a grandparent", "Their name, phone number and language.", isOwner() && "Add a grandparent", () => { showTab("folk", "new"); }),
+      step(on.length > 0, "Connect where your news comes from", "Your family group, or a chat with us on WhatsApp.", "Connect", () => showTab("connect")),
+      step(bulletins.length > 0, "Make the first bulletin", "The family's news, read out in their language.", canMake() && makeLabel(), makeBulletin))));
+  }
+
+  const heard = (l) => {
+    const reply = bulletins.flatMap((b) => b.replies).filter((r) => r.from === l.name).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const call = bulletins.flatMap((b) => b.calls).filter((c) => c.listenerId === l.id).sort((a, b) => b.at.localeCompare(a.at))[0];
+    return reply ? `Replied ${day(reply.at)}` : call ? `${{ placed: "Called", answered: "Answered", missed: "No answer" }[call.status]}, ${day(call.at)}` : "Not called yet";
+  };
+  const elders = el("section", { className: "panel" }, titled("Grandparents", button(isOwner() ? "Manage" : "See all", () => showTab("folk"), "link")),
+    folk.listeners.length ? table(["Name", "Phone", "Language", "Call time", "Agreed to calls", "Last contact"], folk.listeners.map((l) => [
+      el("strong", { textContent: l.name }), l.phone, LANGUAGES[l.language] ?? l.language, clockTime(l.callTime),
+      el("span", { className: l.agreed ? "yes-text" : "no-text", textContent: l.agreed ? "✓ Yes" : "Not yet" }), heard(l)]))
+      : el("p", { className: "soft", textContent: isOwner() ? "Nobody yet. Add a grandparent to choose their language and call time." : "Nobody yet. The person who created the family can add them." }));
+
+  const name = (text, testing) => el("span", {}, el("strong", { textContent: text }), testing && " ", testing && el("span", { className: "tag", textContent: "Being tested" }));
+  const go = (text) => button(text, () => showTab("connect"), "link");
+  const none = (ready) => el("span", { className: "no-text", textContent: SAMPLE || ready ? "Not connected" : "Not switched on yet" });
+  const linked = () => el("span", { className: "yes-text", textContent: "✓ Connected" });
+  const sources = el("section", { className: "panel" }, titled("Groups and platforms", go("Manage")), table(["Platform", "Group", "Added by", "Messages", "Last update", "Status"], [
+    uploaded ? [name("WhatsApp"), "Family group chat", reporter.name, String(reporter.messages), day(reporter.exportedAt), el("span", { className: "yes-text", textContent: "✓ Uploaded by hand" })]
+      : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat") : none(true)],
+    [name("WhatsApp", true), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : me.whatsapp ? go("Connect") : none(false)],
+    ...(groups.length ? groups.map((g) => [name("Telegram", true), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
+      : [[name("Telegram", true), "–", "–", "–", "–", me.telegram ? go("Connect") : none(false)]]),
+    [name("Instagram", true), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : me.instagram ? go("Connect") : none(false)],
+  ]));
+
+  const b = bulletins[0];
+  const reply = bulletins.flatMap((x) => x.replies).sort((x, y) => y.at.localeCompare(x.at))[0];
+  const latest = el("section", { className: "panel" }, titled("Latest bulletin", b && button("See all", () => showTab("news"), "link")),
+    ...(b ? [el("p", { className: "soft", textContent: `${day(b.at)}, ${time(b.at)}. ${many(b.news.filter((n) => n.status === "read").length, "piece")} of news read out.` }), ...b.recordings.flatMap((r) => recording(r, b))]
+      : [el("p", { className: "soft", textContent: "Nothing made yet." })]));
+  const said = el("section", { className: "panel" }, titled("Latest reply"),
+    ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
+      reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
+      : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
+  parts.push(el("div", { className: "two" }, el("div", {}, elders, sources), el("div", {}, latest, said)));
+  $("home").replaceChildren(...parts);
+}
+async function loadHome() {
+  const id = family.id;
+  const found = await (await api(here("people"))).json();
+  if (family?.id !== id) return;
+  folk = found;
+  if (tab === "home" && !playing) renderHome();
 }
 
 // ---- Connect ----
@@ -540,6 +642,46 @@ function calendar(days) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+function whatsappChat() {
+  const panel = el("section", { className: "panel fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
+    el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }),
+    el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
+  if (!me.whatsapp) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
+  if (!state.whatsapp) {
+    panel.append(button("Connect WhatsApp", (pressed) => busy(pressed, "Getting a link…", async () => {
+      const { url } = await (await post(here("whatsapp"))).json();
+      pressed.replaceWith(el("a", { className: "wide plain", href: url, target: "_blank", rel: "noopener", textContent: "Open WhatsApp and press send" }),
+        el("p", { className: "soft", textContent: "The message is already typed for you. It works once, for 15 minutes. Come back here afterwards." }));
+    }), "wide"));
+    return panel;
+  }
+  const half = (i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
+  const when = el("select", { name: "time" }, el("option", { value: "", textContent: "Don't ask me" }),
+    ...Array.from({ length: 24 }, (_, i) => el("option", { value: half(i), textContent: `Every day at ${clockTime(half(i))}` })));
+  when.value = state.whatsapp.askAt ?? "";
+  const save = el("button", { className: "quiet", textContent: "Save" });
+  const form = el("form", { className: "fields" }, el("label", { textContent: "Ask me for news (India time)" }, when), save);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    busy(save, "Saving…", async () => {
+      await post(here("whatsapp/ask"), { time: when.value });
+      await refresh();
+      renderConnect();
+      return when.value ? "Saved. We'll message you on WhatsApp." : "Saved. We won't ask.";
+    });
+  };
+  panel.append(el("p", { textContent: "✓ Your WhatsApp is connected." }), form,
+    el("p", { className: "soft", textContent: "You can send your exported family chat there too. Send STOP any time to disconnect." }),
+    twice("Disconnect", "Tap again to disconnect", (pressed) => busy(pressed, "Disconnecting…", async () => {
+      await api(here("whatsapp"), { method: "DELETE" });
+      await refresh();
+      renderConnect();
+      return "Disconnected.";
+    })));
+  panel.lastChild.className = "quiet";
+  return panel;
+}
+
 function whatsapp() {
   const r = state.reporter;
   const file = el("input", { type: "file", accept: ".zip,.txt,application/zip,text/plain", hidden: true });
@@ -552,11 +694,11 @@ function whatsapp() {
       playing?.pause();
       await refresh();
       renderConnect();
-      return `${added === 0 ? "Nothing new since last time." : `${added} new message${added === 1 ? "" : "s"} added. Make the bulletin in Chat or News.`}`
+      return `${added === 0 ? "Nothing new since last time." : `${added} new message${added === 1 ? "" : "s"} added. Make the bulletin from the Overview.`}`
         + (leftOut ? ` ${leftOut} older ones were left out, because there were too many.` : "");
     } finally { file.value = ""; }
   });
-  const panel = el("section", { className: "panel fields" }, el("h2", { textContent: "WhatsApp" }),
+  const panel = el("section", { className: "panel fields" }, el("h2", { textContent: "WhatsApp family group" }),
     el("p", { textContent: r.me ? "You are the family reporter. Export your family's group chat and upload it here." : `${r.name} is the family reporter, who uploads the family's WhatsApp group chat.` }),
     el("p", { className: "soft", textContent: r.exportedAt ? `Last uploaded ${new Date(r.exportedAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}.` : "Nothing has been uploaded yet." }));
   if (r.me) {
@@ -591,7 +733,6 @@ function whatsapp() {
   if (r.me && r.days) {
     panel.append(el("p", { className: "soft", textContent: "The reminder shows up here. To get one on your phone, add it to your calendar." }), button("Add to my calendar", () => calendar(r.days), "link"));
   }
-  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Direct WhatsApp connection: coming next" })));
   return panel;
 }
 
@@ -646,7 +787,7 @@ function instagram() {
 }
 
 function renderConnect() {
-  $("connect").replaceChildren(whatsapp(), telegram(), instagram());
+  $("connect").replaceChildren(heading("Groups and platforms", "Where the family's news comes from."), el("div", { className: "three" }, whatsappChat(), whatsapp(), telegram(), instagram()));
 }
 async function loadConnect() {
   const id = family.id;
@@ -683,7 +824,7 @@ function listenerForm(l) {
   phone.querySelector("input").oninput = () => { agreed.checked = false; };
   const save = el("button", { className: "wide", textContent: l ? "Save changes" : "Add" });
   const form = el("form", { className: "panel fields" },
-    el("h3", { textContent: l ? `Change ${l.name}'s details` : "Add someone to call" }),
+    el("h3", { textContent: l ? `Change ${l.name}'s details` : "Add a grandparent" }),
     field("Name", { name: "name", maxLength: 60, autocomplete: "off", placeholder: "Such as Ammamma", value: l?.name ?? "" }), phone,
     el("label", { textContent: "Language" }, language),
     field("Best time to call, between 9 AM and 9 PM India time", { name: "callTime", type: "time", min: "09:00", max: "20:59", value: l?.callTime ?? "18:00" }),
@@ -717,11 +858,11 @@ function renderFolk(editing) {
     if (isOwner()) panel.append(el("div", { className: "pair" }, button("Change", () => renderFolk(l.id)), twice("Remove", `Tap again to remove ${l.name}`, remove(`listeners/${l.id}`))));
     return panel;
   });
-  const parts = [el("h2", { textContent: "Who gets the calls" }),
+  const parts = [el("h2", { textContent: "Grandparents" }),
     el("p", {}, el("span", { className: "tag", textContent: "Phone calls: being tested" })),
     el("p", { textContent: `${canCall ? "Calls are still being tested, so only our test phones can be called for now, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
   if (editing === "new") parts.push(listenerForm());
-  else if (isOwner()) parts.push(button("Add someone to call", () => renderFolk("new"), "quiet"));
+  else if (isOwner()) parts.push(button("Add a grandparent", () => renderFolk("new"), "wide"));
   else if (!listeners.length) parts.push(el("p", { textContent: "The person who created the family can add them." }));
 
   const link = `${location.origin}/app#join=${family.joinCode}`;
@@ -749,25 +890,27 @@ function renderFolk(editing) {
     }))));
     return node;
   })));
-  $("folk").replaceChildren(...parts, el("h2", { textContent: "Family members" }), members, invite);
+  $("folk").replaceChildren(heading("People", "Who gets the calls, and who in the family shares the news."),
+    el("div", { className: "two" }, el("div", {}, ...parts), el("div", {}, el("h2", { textContent: "Family members" }), members, invite)));
   if (editing) $("folk").querySelector("form input").focus();
 }
-async function loadFolk() {
+async function loadFolk(editing) {
   const id = family.id;
   const found = await (await api(here("people"))).json();
   if (family?.id !== id) return;
   folk = found;
-  renderFolk();
+  renderFolk(editing);
 }
 
 // ---- Settings ----
 
 function renderSettings() {
   const others = families.filter((f) => f.id !== family.id);
-  const you = el("section", { className: "panel" }, el("h3", { textContent: "You" }), el("p", { textContent: `You are ${family.me.name} in ${family.name}.` }),
+  const you = el("section", { className: "panel" }, el("h3", { textContent: "You" }), el("p", { textContent: `You are ${family.me.name} in ${family.name}.${me.account ? ` Signed in as ${me.account}.` : ""}` }),
     ...others.map((f) => button(`Open ${f.name}`, () => open(f).catch((e) => say(e.message)), "link")),
     !SAMPLE && button("Create or join another family", () => { $("askFamily").reset(); askFamily(true); }, "link"),
-    !SAMPLE && button("Sign out", signOut, "link"));
+    !SAMPLE && button("Sign out", signOut, "link"),
+    el("a", { href: "/privacy", textContent: "Privacy" }));
   const gone = async (text) => { localStorage.removeItem("family"); await start(); return text; };
   let end;
   if (isOwner()) {
@@ -789,25 +932,36 @@ function renderSettings() {
       })));
     end.lastChild.className = "quiet";
   }
-  $("settings").replaceChildren(you, end);
+  $("settings").replaceChildren(heading("Settings", "Your account and this family."), el("div", { className: "three" }, you, end));
 }
 
-function showTab(name) {
+function openMenu(yes) {
+  $("room").classList.toggle("menu", yes);
+  $("menu").setAttribute("aria-expanded", yes);
+}
+$("menu").onclick = () => { openMenu(true); document.querySelector(".side [aria-current]").focus(); };
+$("shade").onclick = () => openMenu(false);
+addEventListener("keydown", (event) => { if (event.key === "Escape" && $("room").classList.contains("menu")) { openMenu(false); $("menu").focus(); } });
+
+function showTab(name, editing) {
+  const moved = tab !== name;
   tab = name;
+  openMenu(false);
   for (const id of TABS) $(id).hidden = id !== name;
-  for (const b of document.querySelectorAll("nav button")) {
+  for (const b of document.querySelectorAll(".side [data-tab]")) {
     if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
-  $("compose").hidden = SAMPLE || name !== "chat";
+  if (moved) document.querySelector(".page").scrollTop = 0;
   say("");
-  if (name === "chat") $("chat").scrollTop = SAMPLE ? 0 : $("chat").scrollHeight;
-  if (name === "folk") loadFolk().catch((e) => say(e.message));
-  if (name === "connect") loadConnect().catch((e) => say(e.message));
+  const failed = (e) => say(e.message);
+  if (name === "home") { if (!playing) renderHome(); loadHome().catch(failed); }
+  if (name === "folk") loadFolk(editing).catch(failed);
+  if (name === "connect") loadConnect().catch(failed);
   if (name === "settings") renderSettings();
 }
-document.querySelector("nav").onclick = (event) => { const b = event.target.closest("button"); if (b) showTab(b.dataset.tab); };
+document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
 
-// Which screen is showing: one of the forms, or the family's chat.
+// Which screen is showing: one of the forms, or the family's dashboard.
 function show(form) {
   $("door").hidden = !form;
   $("room").hidden = Boolean(form);
@@ -828,14 +982,21 @@ function askFamily(join) {
   show("askFamily");
 }
 
-async function open(chosen, first = "chat") {
+async function open(chosen, first = "home") {
+  playing?.pause();
   family = chosen;
+  folk = null;
   last = "";
   files.forEach((loading) => loading.then(URL.revokeObjectURL, () => {}));
   files.clear();
-  $("chat").replaceChildren();
+  $("home").replaceChildren();
   if (!SAMPLE) localStorage.setItem("family", family.id);
-  $("familyName").textContent = family.name;
+  if (families.length > 1) {
+    const pick = el("select", { ariaLabel: "Family" }, ...families.map((f) => el("option", { value: f.id, textContent: f.name })));
+    pick.value = family.id;
+    pick.onchange = () => open(families.find((f) => f.id === pick.value)).catch((e) => say(e.message));
+    $("which").replaceChildren(pick);
+  } else $("which").replaceChildren(el("span", { textContent: family.name, title: family.name }));
   show();
   say("");
   await refresh();
@@ -848,6 +1009,8 @@ async function start(prefer = localStorage.getItem("family")) {
   families = me.families;
   $("google").hidden = !me.google;
   for (const part of document.querySelectorAll(".byEmail")) part.hidden = !me.email;
+  for (const account of document.querySelectorAll(".account")) account.hidden = SAMPLE;
+  for (const who of document.querySelectorAll(".who")) who.textContent = who.title = me.account ?? "";
   if (!me.signedIn) return askEmail();
   // An invite link carries the code after the #, which browsers never send to a server.
   const invited = sessionStorage.getItem("join");
@@ -894,10 +1057,14 @@ function signOut(pressed) {
     await post("/auth/out");
     localStorage.removeItem("family");
     for (const id of forms) $(id).reset();
-    for (const id of TABS) $(id).replaceChildren();
-    askEmail();
+    playing?.pause();
+    state = folk = null;
+    for (const id of ["home", "folk", "connect", "news", "shared", "settings", "which"]) $(id).replaceChildren();
+    // Asks again which ways to sign in to offer.
+    await start();
   });
 }
+for (const out of document.querySelectorAll(".signOut")) out.onclick = () => signOut(out);
 
 // Opening an invite while the page is already open only changes the part after the #.
 addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) location.reload(); });

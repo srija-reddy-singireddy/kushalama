@@ -63,16 +63,17 @@ const [audio, replyAudio, english] = await Promise.all([
 writeFileSync(new URL("sample-bulletin.mp3", folder), audio);
 writeFileSync(new URL("sample-reply.mp3", folder), replyAudio);
 
+const bulletinId = randomUUID();
 const item = (summary: string, status: string) => ({ id: randomUUID(), summary, status, canDecide: status !== "read" });
 const inNews = new Set([...news, ...held].flatMap((n) => n.messageIds));
 const members = ["Lakshmi", "Suresh", "Anil", "Padma", "Kavya", "Ramesh"].map((name, i) => (
   { id: randomUUID(), name, role: i === 0 ? "owner" : "member", me: i === 0 }));
 writeFileSync(new URL("sample-family.json", folder), JSON.stringify({
   chat: {
-    messages: messages.map(({ text: _, ...m }) => m), waiting: 0, approved: 0, callable: [], groups: [], instagram: false,
-    reporter: { id: members[0]!.id, name: members[0]!.name, me: true, days: 3, exportedAt: at(60), due: false },
+    messages: messages.map(({ text: _, ...m }) => ({ ...m, source: "export", bulletinId })), waiting: 0, approved: 0, callable: [], groups: [], instagram: false, whatsapp: null,
+    reporter: { id: members[0]!.id, name: members[0]!.name, me: true, days: 3, exportedAt: at(60), due: false, messages: messages.length },
     bulletins: [{
-      id: randomUUID(), at: at(60), recordings: [{ id: randomUUID(), language, script, listenerId: null, listener: null }], calls: [],
+      id: bulletinId, at: at(60), recordings: [{ id: randomUUID(), language, script, listenerId: null, listener: null }], calls: [],
       news: [...read.map((n) => item(n.summary, "read")), ...later.map((n) => item(n.summary, "approved")), ...[...unsaid, ...held].map((n) => item(n.summary, "held"))],
       skipped: messages.filter((m) => !inNews.has(m.id)).map(({ id, from, shown }) => ({ id, from, shown })),
       replies: [{ id: randomUUID(), at: at(190), text: REPLY, english, language, from: "Ammamma", forNames: ["Anil"] }],

@@ -245,6 +245,10 @@ test("the chat is taken out of a zip on the phone, and the media beside it is ig
   await assert.rejects(chatText(new File(["%PDF-1.7"], "a.pdf")), /Choose the file/);
   await assert.rejects(chatText(zip.slice(0, 60) as File), /couldn't be opened/);
   await assert.rejects(chatText(zipOf({ "a.jpg": "x" })), /no chat/);
+  await assert.rejects(chatText(zip, 1000), /couldn't be opened/);
+  const lying = Buffer.from(await zip.arrayBuffer());
+  for (let entry = lying.indexOf("PK\u0001\u0002"); entry >= 0; entry = lying.indexOf("PK\u0001\u0002", entry + 4)) lying.writeUInt32LE(10, entry + 24);
+  await assert.rejects(chatText(new File([lying], "chat.zip"), 1000), /couldn't be opened/, "what it unpacks to counts, not what it says");
 });
 
 function zipOf(files: Record<string, string>): File {

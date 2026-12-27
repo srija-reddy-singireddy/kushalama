@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { challenge, openSigned } from "./meta.ts";
 
 const API = "https://graph.instagram.com/v27.0";
 
@@ -37,18 +37,30 @@ export class Instagram {
 
   /** What to answer when Meta checks our address, or null if it isn't Meta. */
   challenge(query: URLSearchParams): string | null {
-    const known = query.get("hub.mode") === "subscribe" && query.get("hub.verify_token") === this.#options.verifyToken;
-    return known ? query.get("hub.challenge") : null;
+    return challenge(query, this.#options.verifyToken);
   }
 
   /** The messages in a signed request, or null if the signature is wrong. */
   open(body: Uint8Array, signature: string): InstagramMessage[] | null {
-    const right = Buffer.from(`sha256=${createHmac("sha256", this.#options.appSecret).update(body).digest("hex")}`);
-    const given = Buffer.from(signature);
-    if (right.length !== given.length || !timingSafeEqual(right, given)) return null;
-    const { entry = [] } = JSON.parse(Buffer.from(body).toString("utf8")) as { entry?: Array<{ messaging?: InstagramMessage[] }> };
-    return entry.flatMap((e) => e.messaging ?? [])
+    const sent = openSigned<{ entry?: Array<{ messaging?: InstagramMessage[] }> }>(body, signature, this.#options.appSecret);
+    return sent && (sent.entry ?? []).flatMap((e) => e.messaging ?? [])
       .filter(({ sender, message }) => message && sender.id !== this.#options.accountId && !message.is_echo && !message.is_self && !message.is_deleted);
+  }
+
+  /**
+   * Checks the token and the account, then asks Meta to send us that account's messages. Without that,
+   * nothing arrives. Returns what is wrong, or null.
+   */
+  async setUp(): Promise<string | null> {
+    const { accountId, username, accessToken, fetch: fetchImpl = fetch } = this.#options;
+    const ask = (path: string, method: string) => fetchImpl(`${API}/${path}`, { method, headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(20_000) });
+    const res = await ask("me?fields=user_id,username", "GET");
+    if (!res.ok) return `Instagram didn't accept INSTAGRAM_ACCESS_TOKEN (${res.status}).`;
+    const me = (await res.json()) as { user_id: string | number; username: string };
+    if (String(me.user_id) !== accountId) return `INSTAGRAM_ACCOUNT_ID should be ${me.user_id}.`;
+    if (me.username !== username) return `INSTAGRAM_USERNAME should be ${me.username}, without an @.`;
+    const subscribed = await ask(`${accountId}/subscribed_apps?subscribed_fields=messages`, "POST");
+    return subscribed.ok ? null : `Instagram didn't agree to send us messages (${subscribed.status}). Does the token allow managing messages?`;
   }
 
   /** `choices` become buttons. Instagram allows 13, with 20 letters each. */

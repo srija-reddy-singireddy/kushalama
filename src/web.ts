@@ -10,7 +10,11 @@ const TYPES: Record<string, string> = {
 };
 
 const page = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-export const readPages = () => ({ site: page("site.html"), app: page("page.html") });
+/** `contact` is where people write about their privacy. */
+export const readPages = (contact = "") => ({
+  site: page("site.html"), app: page("page.html"),
+  privacy: page("privacy.html").replaceAll("{{contact}}", contact || "(no address set yet)"),
+});
 
 /** Everything in public/, read once at the start. */
 export function readAssets() {

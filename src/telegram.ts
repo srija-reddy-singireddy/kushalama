@@ -32,17 +32,19 @@ export class Telegram {
   readonly #token: string;
   readonly #fetch: typeof fetch;
   readonly username: string;
+  /** False until /setprivacy is set to Disable in @BotFather. */
+  readonly seesGroups: boolean;
 
-  private constructor(token: string, fetchImpl: typeof fetch, username: string) {
+  private constructor(token: string, fetchImpl: typeof fetch, username: string, seesGroups: boolean) {
     this.#token = token;
     this.#fetch = fetchImpl;
     this.username = username;
+    this.seesGroups = seesGroups;
   }
 
   static async connect(token: string, fetchImpl: typeof fetch = fetch): Promise<Telegram> {
-    const me = await new Telegram(token, fetchImpl, "").#ask<{ username: string; can_read_all_group_messages?: boolean }>("getMe", {});
-    if (!me.can_read_all_group_messages) console.warn("The Telegram bot can't see group messages. In @BotFather, use /setprivacy and choose Disable.");
-    return new Telegram(token, fetchImpl, me.username);
+    const me = await new Telegram(token, fetchImpl, "", false).#ask<{ username: string; can_read_all_group_messages?: boolean }>("getMe", {});
+    return new Telegram(token, fetchImpl, me.username, me.can_read_all_group_messages === true);
   }
 
   async #ask<T>(method: string, body: object | FormData, seconds = 20): Promise<T> {

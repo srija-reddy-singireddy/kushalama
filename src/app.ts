@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { type Auth, AuthError, newVerifier, type Session } from "./auth.ts";
+import { type Auth, AuthError, newVerifier, type Person, type Session } from "./auth.ts";
 import { inBatches } from "./batches.ts";
 import { type CallRules, isQuiet, replyFor } from "./calling.ts";
 import { parseChatExport } from "./chat-export.ts";
@@ -19,6 +19,8 @@ import { type Call, type CallRefusal, ChangedError, type Family, type ListenerDe
 import type { NewsItem } from "./types.ts";
 import type { Telegram, TelegramUpdate } from "./telegram.ts";
 import { hearVoice, understandPhoto } from "./understand.ts";
+import type { WhatsApp } from "./whatsapp.ts";
+import { whatsappBox } from "./whatsapp-box.ts";
 
 export interface AppOptions {
   sarvam: Sarvam;
@@ -31,6 +33,8 @@ export interface AppOptions {
   telegram?: Telegram;
   /** Leave out to run without Instagram. */
   instagram?: { api: Instagram; watch: WatchReel };
+  /** Leave out to run without texting on WhatsApp. */
+  whatsapp?: WhatsApp;
   /** How one family's bulletins open, and the voice that reads them. */
   voiceFor: (familyId: string) => Voice;
   /** Signs the links given to the phone service. */
@@ -41,7 +45,7 @@ export interface AppOptions {
   limits: { person: number; site: number };
   now?: () => Date;
   /** The website's front page, and the page for families. */
-  pages: { site: string; app: string };
+  pages: { site: string; app: string; privacy: string };
   /** Files anyone may see, such as the logo, by path. */
   assets: Map<string, { body: Uint8Array<ArrayBuffer>; type: string }>;
 }
@@ -92,12 +96,14 @@ export interface App {
   fetch: (request: Request, visitor?: string) => Promise<Response>;
   /** Calls everyone whose usual time has come. Run it every minute. */
   callDue: () => Promise<void>;
+  /** Asks for news on WhatsApp, for everyone whose chosen time has come. Run it every minute. */
+  askDue: () => Promise<void>;
   /** Something that happened in a Telegram group. */
   onTelegram: (update: TelegramUpdate) => Promise<void>;
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
@@ -131,21 +137,21 @@ export function createApp(options: AppOptions): App {
     return result;
   }
 
-  const known = new Map<string, { id: string; until: number }>();
-  async function whoHas(access: string): Promise<string | null> {
+  const known = new Map<string, { person: Person; until: number }>();
+  async function whoHas(access: string): Promise<Person | null> {
     const hit = known.get(access);
-    if (hit && hit.until > Date.now()) return hit.id;
+    if (hit && hit.until > Date.now()) return hit.person;
     known.delete(access);
-    const id = await auth.user(access);
-    if (id) {
+    const person = await auth.user(access);
+    if (person) {
       if (known.size > 1_000) known.clear();
-      known.set(access, { id, until: Date.now() + 60_000 });
+      known.set(access, { person, until: Date.now() + 60_000 });
     }
-    return id;
+    return person;
   }
 
   /** The signed-in person, and any new cookies to send back. */
-  async function signedIn(request: Request, cookies: string[]): Promise<string | null> {
+  async function signedIn(request: Request, cookies: string[]): Promise<Person | null> {
     const access = readCookie(request, "access");
     const user = access && (await whoHas(access));
     if (user) return user;
@@ -159,7 +165,7 @@ export function createApp(options: AppOptions): App {
   async function begin(session: Session, cookies: string[]) {
     const user = await auth.user(session.access);
     if (!user) throw new UserError("Signing in didn't work. Try again.", 401);
-    await store.welcome(user);
+    await store.welcome(user.id);
     cookies.push(...sessionCookies(session));
   }
 
@@ -178,6 +184,7 @@ export function createApp(options: AppOptions): App {
       cookies.push(...noCookies);
       return Response.json({ ok: true });
     }
+    if (!(await auth.ways()).email) throw new UserError("Sign in with Google instead.", 403);
     const form = await request.formData();
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new UserError("Check the email address.");
@@ -258,11 +265,16 @@ export function createApp(options: AppOptions): App {
     const chat = form.get("chat");
     const zone = Number(form.get("zone"));
     if (!(chat instanceof File) || !Number.isInteger(zone) || Math.abs(zone) > 900) throw new UserError("Choose the file WhatsApp made.");
-    const messages = parseChatExport(await chat.text(), Date.now() - zone * 60_000);
+    return importChat(userId, family.id, await chat.text(), zone);
+  }
+
+  /** `zone` is how many minutes the phone that made the export is behind UTC. */
+  async function importChat(userId: string, familyId: string, chat: string, zone: number) {
+    const messages = parseChatExport(chat, Date.now() - zone * 60_000);
     if (messages.length === 0) throw new UserError("There are no messages we can read in that file. Export the chat from WhatsApp again.");
-    const { recent, leftOut } = newMessages(messages, family.id, await store.readUntil(userId, family.id), zone);
+    const { recent, leftOut } = newMessages(messages, familyId, await store.readUntil(userId, familyId), zone);
     const newest = Math.min(Date.now(), Math.max(...messages.map((m) => m.at)) + zone * 60_000);
-    const added = await store.saveExport(userId, family.id, recent, new Date(newest));
+    const added = await store.saveExport(userId, familyId, recent, new Date(newest));
     if (added === null) throw new UserError("Only the family reporter can upload the chat.", 403);
     return { added, leftOut };
   }
@@ -388,6 +400,20 @@ export function createApp(options: AppOptions): App {
       await store.unlinkInstagram(family.me.id);
       return Response.json({ ok: true });
     }
+    if (request.method === "POST" && rest === "whatsapp") {
+      if (!whatsapp) throw new UserError("WhatsApp messages aren't switched on here yet.", 503);
+      return Response.json({ url: whatsapp.link(`Join kushalama ${await store.newLinkCode(family.id, family.me.id, "whatsapp")}`) });
+    }
+    if (request.method === "POST" && rest === "whatsapp/ask") {
+      const time = String((await request.formData()).get("time") ?? "");
+      if (time && !/^(09|1\d|20):(00|30)$/.test(time)) throw new UserError("Choose one of the times in the list.");
+      if (!(await store.setQuestionTime(family.me.id, time || null))) throw new UserError("Connect WhatsApp first.", 409);
+      return Response.json({ ok: true });
+    }
+    if (request.method === "DELETE" && rest === "whatsapp") {
+      await store.unlinkWhatsApp(family.me.id);
+      return Response.json({ ok: true });
+    }
     const id = request.method === "DELETE" && new RegExp(`^telegram/(${ID})$`).exec(rest)?.[1];
     if (!id) return null;
     const group = (await store.chat(user, family.id)).groups.find((g) => g.id === id);
@@ -423,6 +449,15 @@ export function createApp(options: AppOptions): App {
     }
   }
 
+  async function askDue() {
+    if (!whatsapp || isQuiet(now())) return;
+    for (const { listeners, open, ...person } of await store.dueQuestions(now(), whatsapp.canAskAnytime)) {
+      await (open
+        ? whatsapp.say(person, `Any news for ${listeners} today? Send a text, a photo or a voice note. Send STOP to end these.`)
+        : whatsapp.askForNews(person, listeners)).catch(logError);
+    }
+  }
+
   async function saveReply(call: Call, form: FormData) {
     const url = phone?.recordingUrl(form);
     if (!url || !phone || call.replied) return;
@@ -441,6 +476,12 @@ export function createApp(options: AppOptions): App {
     for (const chatId of telegram ? await store.groupsHeard(call) : []) {
       await telegram!.sendVoice(chatId, audio, [`${listener}'s reply${forNames.length > 0 ? `, for ${forNames.join(", ")}` : ""}`, english && `Automatic English translation: ${english}`]
         .filter(Boolean).join("\n")).catch(logError);
+    }
+    for (const person of whatsapp ? await store.whatsappHeard(call, now()) : []) {
+      await (async () => {
+        await whatsapp!.say(person, [`${listener} replied${forNames.length > 0 ? `, for ${forNames.join(", ")}` : ""}:`, english && `"${english}"\n(Automatic English translation)`].filter(Boolean).join("\n"));
+        await whatsapp!.sendAudio(person, audio);
+      })().catch(logError);
     }
   }
 
@@ -462,6 +503,14 @@ export function createApp(options: AppOptions): App {
 
   const onReel = instagram && reelBox(instagram.api, instagram.watch, store, sarvamFor, tries(8, 15));
 
+  /** Anyone can send a wrong signature, so each is only logged once. */
+  const warned = new Set<string>();
+  function badSignature(setting: string): never {
+    if (!warned.has(setting)) console.warn(`Turned away a message with the wrong signature. If it was a real one, check ${setting}.`);
+    warned.add(setting);
+    throw notFound();
+  }
+
   /** Meta checks this address once, then sends each direct message here, signed. */
   async function instagramHook(request: Request): Promise<Response> {
     if (!instagram || !onReel) throw notFound();
@@ -471,10 +520,61 @@ export function createApp(options: AppOptions): App {
       return new Response(answer, { headers: { "content-type": "text/plain" } });
     }
     const messages = request.method === "POST" && instagram.api.open(new Uint8Array(await request.arrayBuffer()), request.headers.get("x-hub-signature-256") ?? "");
-    if (!messages) throw notFound();
+    if (!messages) return badSignature("INSTAGRAM_APP_SECRET");
     // Watching a reel takes longer than Meta waits, so it is answered first.
     void (async () => {
       for (const message of messages) await onReel(message).catch((error) => { if (!(error instanceof UserError)) logError(error); });
+    })();
+    return new Response("ok");
+  }
+
+  /** What went wrong, for someone who is chatting with us. Anything unexpected is passed on. */
+  const orTell = (work: Promise<string>) => work.catch((error) => {
+    if (error instanceof SpendingLimitError) return "That's all for today, to keep costs down. It starts fresh at midnight.";
+    if (error instanceof UserError) return error.message;
+    throw error;
+  });
+
+  /** Makes a bulletin from everything waiting, and calls everyone who agreed. */
+  async function callFromChat(userId: string, familyId: string): Promise<string> {
+    const family = (await store.families(userId)).find((f) => f.id === familyId);
+    if (!family) throw notFound();
+    const { id } = await makeBulletin(userId, family);
+    const { bulletins, callable } = await store.chat(userId, familyId);
+    const { news, recordings } = bulletins.find((b) => b.id === id)!;
+    const held = news.filter((n) => n.status === "held").length;
+    const told = [];
+    if (recordings.length === 0) told.push("There was nothing to read out this time.");
+    else if (!phone) told.push(`The bulletin is ready, but calling isn't switched on yet. Listen to it at ${publicUrl}/app`);
+    else if (callable.length === 0) told.push(`The bulletin is ready, but nobody has agreed to be called yet. Listen to it at ${publicUrl}/app`);
+    else for (const { id: listenerId, name } of callable) {
+      told.push(await orTell(placeCall(userId, familyId, id, listenerId).then(() => `Calling ${name} now. If they talk back, I'll send you their reply.`))
+        .then((said) => (said.startsWith("Calling ") ? said : `${name}: ${said}`)));
+    }
+    if (held > 0) told.push(`${held === 1 ? "One thing was" : `${held} things were`} left out for someone to decide on first. Open ${publicUrl}/app`);
+    return told.join("\n\n");
+  }
+
+  const onWhatsApp = whatsapp && whatsappBox(whatsapp, store, sarvamFor, tries(8, 15), {
+    makeCall: (person) => orTell(callFromChat(person.userId, person.familyId)),
+    // India's time. The file doesn't say which zone it is in.
+    readExport: (person, text) => orTell(importChat(person.userId, person.familyId, text, -330).then(({ added }) =>
+      added === 0 ? "I've read that chat, and there's nothing new since last time." : `I found ${added} new message${added === 1 ? "" : "s"} in that chat. The news in ${added === 1 ? "it" : "them"} goes in the next call to ${person.listeners}.`)),
+  }, publicUrl, now);
+
+  /** Works like the Instagram one. */
+  async function whatsappHook(request: Request): Promise<Response> {
+    if (!whatsapp || !onWhatsApp) throw notFound();
+    if (request.method === "GET") {
+      const answer = whatsapp.challenge(new URL(request.url).searchParams);
+      if (answer === null) throw notFound();
+      return new Response(answer, { headers: { "content-type": "text/plain" } });
+    }
+    const sent = request.method === "POST" && whatsapp.open(new Uint8Array(await request.arrayBuffer()), request.headers.get("x-hub-signature-256") ?? "");
+    if (!sent) return badSignature("WHATSAPP_APP_SECRET");
+    for (const code of sent.undelivered) logError(new Error(`A WhatsApp message didn't arrive (code ${code})`));
+    void (async () => {
+      for (const message of sent.messages) await onWhatsApp(message).catch((error) => { if (!(error instanceof UserError)) logError(error); });
     })();
     return new Response("ok");
   }
@@ -494,7 +594,7 @@ export function createApp(options: AppOptions): App {
   async function route(request: Request, cookies: string[], visitor: string): Promise<Response> {
     const { pathname } = new URL(request.url);
     const key = `${request.method} ${pathname}`;
-    const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app } as Record<string, string>)[pathname];
+    const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app, "/privacy": pages.privacy } as Record<string, string>)[pathname];
     if (html) return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (key === "GET /health") return new Response("ok");
     const asset = request.method === "GET" && assets.get(pathname);
@@ -504,6 +604,7 @@ export function createApp(options: AppOptions): App {
     if (hook) return callHook(request, hook[1]!, hook[2]!, hook[3]!);
 
     if (pathname === "/instagram") return instagramHook(request);
+    if (pathname === "/whatsapp") return whatsappHook(request);
     if (key === "GET /auth/google" || key === "GET /auth/callback") return google(request, cookies);
 
     // Browsers always say where a change came from, so other websites can't act for someone signed in here.
@@ -512,10 +613,11 @@ export function createApp(options: AppOptions): App {
     if (auths) return signIn(request, auths[1]!, cookies, visitor);
 
     if (!pathname.startsWith("/api/")) throw notFound();
-    const user = await signedIn(request, cookies);
+    const person = await signedIn(request, cookies);
+    const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram), instagram: instagram?.api.username ?? null,
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram), instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
         families: user ? await store.families(user) : [],
       });
     }
@@ -609,5 +711,5 @@ export function createApp(options: AppOptions): App {
     return response;
   };
 
-  return { fetch, callDue, onTelegram: telegram ? groupBot(telegram, store, sarvamFor) : async () => {} };
+  return { fetch, callDue, askDue, onTelegram: telegram ? groupBot(telegram, store, sarvamFor) : async () => {} };
 }

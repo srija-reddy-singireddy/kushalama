@@ -18,7 +18,7 @@ Kushalama doesn't replace ringing them yourself. It gives everyone something to 
 
 ## What works today
 
-Every feature has one of three labels.
+Every feature has a label that says how far it has got.
 
 | Feature                    | Status           | Notes                                                                  |
 | -------------------------- | ---------------- | ---------------------------------------------------------------------- |
@@ -33,13 +33,13 @@ Every feature has one of three labels.
 | Voice notes                | **Being tested** | Built, but not tried with a real family's voice notes yet              |
 | Telegram groups            | **Being tested** | Built, but not tried in a real group yet                               |
 | Instagram reels            | **Being tested** | Built, but not tried with a real account yet                           |
-| Direct WhatsApp connection | **Coming next**  | Until then, someone exports the chat and uploads it                    |
+| Texting us on WhatsApp     | **Being tested** | Built, but not tried with a real number yet                            |
 
-**Calls, Telegram and Instagram have not been tested for real yet.**
+**Calls, Telegram, Instagram and texting on WhatsApp have not been tested for real yet.**
 
 ## How it works
 
-1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone.
+1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(Being tested)_
 2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped. Illness, death and "don't tell her" wait for someone in the family to decide.
 3. **It writes a short script** in the listener's language, the way people talk at home. The script is translated back and compared with the original news, so that a changed name or number is caught.
 4. **It reads the script aloud,** slowly. Every bulletin starts by saying that a computer is speaking.
@@ -112,14 +112,14 @@ This needs no other accounts. Your data stays in `private/`, sign-in codes are p
 ## Put it online
 
 1. **Make a Supabase project.** Fill in the Supabase and database lines in `.env`. Each one says where to find it.
-2. **Choose how people sign in,** in Supabase under Authentication. The website only shows the ways that are switched on.
+2. **Choose how people sign in,** in Supabase under Authentication. Once Google is on, it is the only way in. Emailed codes are for when it is off.
    - Google: add a Google client, and allow `PUBLIC_URL/auth/callback` as a redirect URL.
    - Email code: connect an email service, and put `{{ .Token }}` in the "Confirm signup" and "Magic Link" emails.
-3. **Set `APP_SECRET`** to at least 32 random characters, and `PUBLIC_URL` to the site's https address. The live site won't start without them. If the host sits between visitors and the site, set `VISITOR_IP_HEADER` too.
+3. **Set `APP_SECRET`** to at least 32 random characters, and `PUBLIC_URL` to the site's https address. Set `CONTACT_EMAIL` to an address the privacy page can show. The live site won't start without them. If the host sits between visitors and the site, set `VISITOR_IP_HEADER` too.
 4. **Run the `Dockerfile`** on a host, as one copy, with the same settings. It sets up the database when it starts.
 5. **Open `/health`.** It should say `ok`.
 
-Use a host that never sleeps if you want automatic calls. Calls, Telegram and Instagram each stay off until their lines in `.env.example` are filled in.
+Use a host that never sleeps if you want automatic calls. Calls, Telegram, Instagram and WhatsApp messages each stay off until their lines in `.env.example` are filled in. `npm run connections:check` says whether the details for the last three work.
 
 ## What it's built with
 
@@ -140,5 +140,4 @@ All the families, names and messages in this repo are made up.
 
 - Ring a real phone, and hear a real reply.
 - Finish checking the nine languages with native speakers.
-- Try Telegram and Instagram with real accounts.
-- Connect to WhatsApp directly.
+- Try Telegram, Instagram and WhatsApp messages with real accounts.

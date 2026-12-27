@@ -12,6 +12,7 @@
     "languages:check": "node scripts/check-languages.ts",
     "start": "node src/server.ts",
     "dev": "node scripts/dev.ts",
+    "connections:check": "node scripts/check-connections.ts",
     "db:migrate": "node scripts/migrate.ts",
     "bulletin": "node scripts/make-bulletin.ts",
     "voice:create": "node scripts/create-voice.ts"

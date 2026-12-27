@@ -85,7 +85,12 @@ export class LocalAuth implements Auth {
     this.#refresh.delete(token);
     return id ? this.#session(id) : null;
   }
-  user = async (access: string) => this.#access.get(access) ?? null;
+  async user(access: string) {
+    const id = this.#access.get(access);
+    if (!id) return null;
+    const [user] = await this.#db.system((query) => query<{ email: string }>("select email from auth.users where id = $1", [id]));
+    return { id, email: user!.email };
+  }
   signOut = async (access: string) => void this.#access.delete(access);
   ways = async () => ({ google: false, email: true });
   googleUrl = () => "";

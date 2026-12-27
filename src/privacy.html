@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3e6cb">
+<meta name="description" content="What Kushalama keeps, who else handles it, and how to delete it.">
+<link rel="icon" href="/app-icon.svg">
+<title>Privacy: kushalama</title>
+<style>
+  @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
+  @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
+  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:1.125rem/1.6 "Anek Telugu", system-ui, sans-serif; overflow-wrap:break-word; }
+  h1, h2 { font-family:"Baloo", system-ui, sans-serif; line-height:1.1; margin:0; text-wrap:balance; }
+  h1 { font-size:clamp(2.6rem, 8vw, 4rem); letter-spacing:-.02em; }
+  h2 { font-size:1.75rem; margin:3rem 0 .6rem; scroll-margin-top:1.5rem; }
+  p { margin:.7rem 0; }
+  ul { margin:.7rem 0; padding-left:1.2rem; } li { margin:.55rem 0; } li::marker { color:var(--orange); }
+  a { color:inherit; text-underline-offset:.2em; }
+  :focus-visible { outline:3px solid currentColor; outline-offset:3px; border-radius:6px; }
+  .wrap { width:min(44rem, 100% - 2.5rem); margin-inline:auto; }
+  header { background:var(--cream); padding:1.2rem 0 clamp(2rem, 6vw, 3.5rem); }
+  header nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:clamp(2rem, 6vw, 3.5rem); }
+  header img { display:block; width:9.5rem; }
+  header nav a:last-child { font-weight:600; padding:.7rem 0; }
+  main { padding-bottom:5rem; }
+  .soft { color:var(--soft); }
+  .short { margin-top:2.5rem; padding:1.3rem 1.5rem; border-radius:18px; background:var(--cream); }
+  .short h2 { margin-top:0; }
+  footer { padding:2.2rem 0; background:var(--ink); color:var(--cream); }
+  footer .wrap { display:flex; flex-wrap:wrap; gap:1rem 2rem; align-items:center; justify-content:space-between; }
+  footer img { display:block; width:8rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav><a href="/"><img src="/wordmark.svg" alt="kushalama"></a><a href="/app">Sign in</a></nav>
+    <h1>Privacy</h1>
+    <p>What Kushalama keeps, who else handles it, and how to delete it.</p>
+    <p class="soft">Last changed on 27 December 2026.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="short">
+    <h2>The short version</h2>
+    <ul>
+      <li>Your family's news is used to make your family's bulletins and calls, and for nothing else we do.</li>
+      <li>We don't sell it, show adverts or track you around the web.</li>
+      <li>A few other companies do parts of the work, so they handle some of it too. They are all <a href="#others">listed here</a>.</li>
+      <li>The person who created the family can <a href="#delete">delete everything</a> at any time.</li>
+    </ul>
+  </section>
+
+  <h2>Who runs Kushalama</h2>
+  <p>Kushalama is made and run by one person, Srija. For anything about privacy, write to <a href="mailto:{{contact}}">{{contact}}</a>.</p>
+
+  <h2>What we keep</h2>
+  <ul>
+    <li><b>Your sign-in.</b> Google gives us your name, email address and profile picture. We use them only to sign you in and show which account you're using. We never see your Google password, and we can't open your Gmail, contacts or files.</li>
+    <li><b>Your family.</b> The family's name, and what each person asked to be called.</li>
+    <li><b>The people we call.</b> Their name, phone number, language, the best time to call, and whether they agreed.</li>
+    <li><b>What you share.</b> Messages, photos, the words from voice notes, and the time and sender of each. That includes messages the news filter skips. We don't keep the sound of voice notes you send us.</li>
+    <li><b>What we make.</b> Descriptions of photos, the chosen news, the bulletin's words and its recording.</li>
+    <li><b>Calls and replies.</b> When a call was made, whether it was answered, the recorded reply, its words and an English translation.</li>
+    <li><b>How much the service is used.</b> An estimate of each person's daily cost and a count of calls, so we can keep to limits.</li>
+  </ul>
+
+  <h2>If you connect another app</h2>
+  <ul>
+    <li><b>An exported WhatsApp chat.</b> We read the file and keep only recent messages that we don't already have. Photos and videos in the file are ignored. The chat holds other people's messages too, so tell the group before you share it.</li>
+    <li><b>Texting us on WhatsApp.</b> We keep your WhatsApp number or ID, when you last wrote, and the news you send. If you aren't connected to a family, we answer but don't save your message.</li>
+    <li><b>A Telegram group.</b> Once someone connects a group, we read and keep new messages from everyone in it, with their names. The bot says so in the group when it joins. Anyone there can send <b>/stop</b> to disconnect it and delete what it read.</li>
+    <li><b>Instagram.</b> We keep your Instagram ID and one or two sentences about each reel you send us. The video is deleted as soon as it has been described. We never ask for your password, and we can't see your other messages or posts.</li>
+  </ul>
+
+  <h2>How we use it</h2>
+  <p>To find the news, write and speak the bulletin, call the people who agreed, and bring their reply back to your family. A computer does this, not a person. Illness, death and anything marked as private is meant to be held until someone in your family decides. The filter can make mistakes, so check a bulletin before you call.</p>
+  <p>Everyone in your family can see what the family shares, and the replies. If their news came from a connected Telegram group or WhatsApp chat, the reply can be sent back there too. Other families can't see any of it.</p>
+  <p>We don't read your family's news ourselves, unless you ask us for help with it or the law requires it. We don't use it to train any computer model.</p>
+
+  <h2 id="others">Who else handles it</h2>
+  <p>Each company below gets only what its part needs, and has its own privacy policy. Some of them keep or use information outside your country.</p>
+  <ul>
+    <li><b>Supabase</b> stores the database, photos and recordings, in Japan, and looks after sign-in.</li>
+    <li><b>Render</b> runs the website.</li>
+    <li><b>Google</b> signs you in.</li>
+    <li><b>Sarvam</b> reads, translates and speaks. It gets your messages and the names in them, photos, voice notes, reel pictures and sound, and recorded replies. <a href="https://www.sarvam.ai/privacy-policy">Sarvam's policy</a> says it may use what it receives to improve its own models unless a customer opts out.</li>
+    <li><b>Vobiz</b> places the calls. It gets the phone number, plays the bulletin and records the reply. It may keep its own call records and a copy of the recording.</li>
+    <li><b>WhatsApp and Instagram (Meta), and Telegram</b> carry the messages between you and us, if you use them.</li>
+  </ul>
+  <p>We would only share anything else if the law made us.</p>
+
+  <h2>Calls to your family</h2>
+  <p>We only call people whom the family has said agreed. Please ask them first, and tell them that what they say after the beep is recorded and shared with the family. Every bulletin starts by saying that a computer is speaking. To stop the calls, the person who created the family can untick the box that says they agree, or remove them, under <b>People</b>.</p>
+
+  <h2>Children</h2>
+  <p>Accounts are for people who are 18 or older. Family news often mentions children, so please share only what their parents would be happy with.</p>
+
+  <h2>How long we keep it</h2>
+  <p>Until someone deletes it. Nothing is removed on its own yet, apart from connection codes, which stop working after 15 minutes.</p>
+
+  <h2 id="delete">How to delete it</h2>
+  <ul>
+    <li><b>Everything in a family.</b> The person who created it opens <b>Settings</b> and chooses <b>Delete everything</b>. All its messages, photos, recordings, replies and phone numbers are deleted straight away. It can't be undone.</li>
+    <li><b>Someone we call.</b> The person who created the family can remove them under <b>People</b>. Their phone number goes at once. Replies they already recorded stay with the family.</li>
+    <li><b>Yourself.</b> You can leave a family in <b>Settings</b>. What you shared stays with the family.</li>
+    <li><b>WhatsApp, Telegram and Instagram.</b> Disconnect them under <b>Connect</b>, or send <b>STOP</b> on WhatsApp or <b>/stop</b> in the Telegram group. Your number or ID is deleted. Telegram messages are deleted too, while news you sent by WhatsApp or Instagram stays with the family.</li>
+    <li><b>Your account, or anything else.</b> Write to <a href="mailto:{{contact}}?subject=Delete%20my%20data">{{contact}}</a> from the address you sign in with. You can also ask for a copy of what we have, or for a mistake to be fixed. We'll reply within 30 days. You don't need an account to ask, such as when your message was in a chat someone else shared.</li>
+  </ul>
+  <p>After a deletion, we keep only cost estimates and call counts that say nothing about your family. The companies listed above may keep their own copies for longer, under their own policies.</p>
+
+  <h2>Cookies</h2>
+  <p>We use cookies only to keep you signed in, for up to 60 days. Your browser also remembers which family you opened last. There are no advertising or tracking cookies.</p>
+
+  <h2>Keeping it safe</h2>
+  <p>The website uses an encrypted connection, and the database keeps each family apart. No service is perfectly safe. If something goes wrong that affects you, we'll tell you.</p>
+
+  <h2>When this page changes</h2>
+  <p>We'll change the date at the top. If it's a big change to how your information is used, we'll tell you before it happens.</p>
+</main>
+
+<footer><div class="wrap"><a href="/"><img src="/wordmark-on-dark.svg" alt="kushalama"></a><a href="/app">Sign in</a></div></footer>
+</body>
+</html>

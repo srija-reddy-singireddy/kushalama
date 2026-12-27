@@ -15,8 +15,10 @@ import { Telegram, type TelegramMessage } from "../src/telegram.ts";
 import { SupabaseAuth } from "../src/auth.ts";
 import { callRules, familyVoices, productionProblem, type Voice } from "../src/settings.ts";
 import { LANGUAGES } from "../src/languages.ts";
-import { serve, visitorOf } from "../src/web.ts";
+import { readPages, serve, visitorOf } from "../src/web.ts";
 import { Instagram } from "../src/instagram.ts";
+import { WhatsApp } from "../src/whatsapp.ts";
+import { secondsOf } from "../src/whatsapp-box.ts";
 import type { ReelFacts } from "../src/reels.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
 
@@ -79,11 +81,25 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
     accountId: "us", username: "kushalama", accessToken: "t", appSecret: "app-secret", verifyToken: "v",
     fetch: (async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return Response.json({}); }) as typeof fetch,
   }) };
+  /** What our WhatsApp number sent, and the files people sent it. */
+  const texts: any[] = [];
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  const whatsapp = new WhatsApp({
+    numberId: "us", number: "15550001111", accessToken: "t", appSecret: "app-secret", verifyToken: "v", questionTemplate: "daily_question",
+    fetch: (async (url: string, init: RequestInit) => {
+      assert.equal((init.headers as Record<string, string>).authorization, "Bearer t");
+      if (url.endsWith("/us/media")) return Response.json({ id: "reply-audio" });
+      if (url.endsWith("/us/messages")) { texts.push(JSON.parse(String(init.body))); return Response.json({}); }
+      const id = url.split("/").at(-1)!;
+      return url.startsWith("https://files.example/") ? new Response(files.get(id)) : Response.json({ url: `https://files.example/${id}`, file_size: String(files.get(id)!.length) });
+    }) as typeof fetch,
+  });
+  const auth = new LocalAuth(db, (email, code) => codes.set(email, code));
   const app = createApp({
-    telegram, instagram,
+    telegram, instagram, whatsapp,
     sarvam: new Sarvam({ apiKey: "test", fetch: sarvamFetch }),
     store: new Store(db, new LocalFiles(folder)),
-    auth: new LocalAuth(db, (email, code) => codes.set(email, code)),
+    auth,
     callRules, now: () => clock.now,
     phone: new Vobiz({
       authId: "id", authToken: "token", from: "+911100000000",
@@ -101,7 +117,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
       }) as typeof fetch,
     }),
     voiceFor,
-    secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>" }, assets: new Map(),
+    secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>", privacy: "<p>privacy</p>" }, assets: new Map(),
   });
   const raw = (method: string, path: string, body?: FormData, headers: Record<string, string> = {}, visitor?: string) =>
     app.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method, headers, ...(body ? { body } : {}) }), visitor);
@@ -127,7 +143,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
     await send("POST", "/api/families", form({ name, code: families.find((f: any) => f.id === family.id).joinCode }));
     return send;
   }
-  return { raw, person, owner, relative, dials, db, codes, folder, translations, clock, bot, sent, reel, callDue: app.callDue, onTelegram: app.onTelegram };
+  return { raw, person, owner, relative, auth, dials, db, codes, folder, translations, clock, bot, sent, reel, texts, files, askDue: app.askDue, callDue: app.callDue, onTelegram: app.onTelegram };
 }
 
 const json = (res: Response) => res.json() as Promise<any>;
@@ -235,7 +251,7 @@ test("a relative joins with the family code, and a wrong code opens nothing", as
 });
 
 test("sign-in codes work once, guesses run out, and other websites can't post", async () => {
-  const { raw, person, codes } = await setup();
+  const { raw, codes } = await setup();
   const check = (code: string) => raw("POST", "/auth/check", form({ email: "a@example.test", code }), { origin: BASE });
   await raw("POST", "/auth/code", form({ email: "a@example.test" }), { origin: BASE });
   const code = codes.get("a@example.test")!;
@@ -245,9 +261,34 @@ test("sign-in codes work once, guesses run out, and other websites can't post", 
   assert.equal((await check("000000")).status, 429);
   assert.equal((await raw("POST", "/auth/code", form({ email: "b@example.test" }), { origin: "https://evil.test" })).status, 403);
 
-  const send = await person("c@example.test");
-  await send("POST", "/auth/out");
-  assert.equal((await send("GET", "/api/me")).status, 200);
+});
+
+test("once Google is on, it is the only way to sign in", async () => {
+  const both = async () => Response.json({ external: { google: true, email: true } });
+  assert.deepEqual(await new SupabaseAuth("https://x.test", "key", both as typeof fetch).ways(), { google: true, email: false });
+
+  const { raw, codes, auth } = await setup();
+  auth.ways = async () => ({ google: true, email: false });
+  assert.equal((await raw("POST", "/auth/code", form({ email: "a@example.test" }), { origin: BASE })).status, 403);
+  assert.equal((await raw("POST", "/auth/check", form({ email: "a@example.test", code: "123456" }), { origin: BASE })).status, 403);
+  assert.equal(codes.size, 0);
+});
+
+test("people can see which account they are using, and sign out of it", async () => {
+  const { raw, codes } = await setup();
+  await raw("POST", "/auth/code", form({ email: "c@example.test" }), { origin: BASE });
+  const signedIn = await raw("POST", "/auth/check", form({ email: "c@example.test", code: codes.get("c@example.test")! }), { origin: BASE });
+  const cookie = signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const access = cookie.split("; ").find((c) => c.startsWith("access="))!;
+  const me = async (cookies: string) => json(await raw("GET", "/api/me", undefined, { cookie: cookies }));
+  assert.deepEqual([(await me(cookie)).signedIn, (await me(cookie)).account], [true, "c@example.test"]);
+  assert.deepEqual([(await me("")).signedIn, (await me("")).account], [false, ""]);
+
+  const out = await raw("POST", "/auth/out", undefined, { cookie, origin: BASE });
+  const cleared = out.headers.getSetCookie();
+  for (const name of ["access", "refresh"]) assert.ok(cleared.some((c) => c.startsWith(`${name}=;`) && /Max-Age=0/.test(c)), name);
+  assert.equal((await me(access)).signedIn, false, "the old sign-in no longer works");
+  assert.match(new SupabaseAuth("https://x.test", "key").googleUrl("https://y.test", "c"), /prompt=select_account/);
 });
 
 test("an expired sign-in is renewed once, even when requests arrive together", async () => {
@@ -397,6 +438,8 @@ test("the website, the family page and the sample open without signing in", asyn
   const { raw } = await setup();
   assert.equal(await (await raw("GET", "/")).text(), "<p>site</p>");
   assert.equal(await (await raw("GET", "/sample")).text(), "<p>app</p>");
+  assert.equal(await (await raw("GET", "/privacy")).text(), "<p>privacy</p>");
+  assert.ok(!readPages("a@b.test").privacy.includes("{{"), "the contact address is filled in everywhere");
   assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
 });
 
@@ -572,6 +615,9 @@ test("a Telegram group feeds the family, hears the reply, and /stop deletes all 
   await send("POST", `${at}/messages`, form({ text: "From the website" }));
   const before = (await chat()).messages;
   assert.deepEqual(before.map((m: any) => [m.from, m.shown, m.mine]), [["Anil Kumar", "I got a job!", false], ["Anil Kumar", "My certificate", false], ["Kavya", "From the website", true]]);
+  assert.deepEqual(before.map((m: any) => m.source), ["telegram", "telegram", "web"]);
+  const [linked] = (await chat()).groups;
+  assert.deepEqual([linked.title, linked.by, linked.messages, linked.lastAt], ["Our family", "Kavya", 2, before[1].at]);
 
   await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
   const { id } = await json(await send("POST", `${at}/bulletins`));
@@ -684,6 +730,153 @@ test("a linked member's reel is described for the listener they choose, and stra
   assert.equal((await send("DELETE", `${at}/instagram`)).status, 200);
   await dm(share);
   assert.match(sent.at(-1).message.text, /send me the code/);
+});
+
+/** A person with a phone who can write to our WhatsApp number. Waits for our answer. */
+function whatsappFrom({ raw, texts }: Pick<Awaited<ReturnType<typeof setup>>, "raw" | "texts">, id = "IN.111", from: string | undefined = "919000000001") {
+  let next = 1;
+  return async (message: object, { secret = "app-secret", answers = 1 } = {}) => {
+    const body = JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "us" },
+      messages: [{ id: `${id}-${next++}`, from, from_user_id: id, timestamp: String(Math.floor(Date.now() / 1000) - 60), type: Object.keys(message).find((k) => k !== "id"), ...message }] } }] }] });
+    const before = texts.length;
+    const res = await raw("POST", "/whatsapp", body as unknown as FormData, { "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` });
+    for (let i = 0; i < 150 && res.ok && texts.length < before + answers; i++) await new Promise((done) => setTimeout(done, 20));
+    return { status: res.status, said: texts.slice(before).map((t) => t.text?.body ?? t.interactive?.body.text ?? t.status ?? t.type) as string[] };
+  };
+}
+const say = (body: string) => ({ text: { body } });
+const joinWords = async (send: (method: string, path: string) => Promise<Response>, at: string) =>
+  new URL((await json(await send("POST", `${at}/whatsapp`))).url).searchParams.get("text")!;
+
+test("news texted on WhatsApp goes into a call from the chat, and the spoken reply comes back there", async () => {
+  const app = await setup();
+  const { raw, owner, db, texts, files, dials } = app;
+  const { send, at } = await owner("kavya@example.test");
+  const text = whatsappFrom(app);
+  const chat = async () => json(await send("GET", `${at}/chat`));
+  const count = async (table: string) => (await db.system((query) => query(`select 1 from public.${table}`))).length;
+
+  assert.equal(await (await raw("GET", "/whatsapp?hub.mode=subscribe&hub.verify_token=v&hub.challenge=42")).text(), "42");
+  assert.equal((await raw("GET", "/whatsapp?hub.mode=subscribe&hub.verify_token=x&hub.challenge=42")).status, 404);
+  assert.equal((await text(say("I won!"), { secret: "wrong", answers: 0 })).status, 404);
+  assert.match((await text(say("I won!"))).said[0]!, /tap Connect WhatsApp/);
+  assert.match((await text(say("ABCDEF0123"))).said[0]!, /wrong or too old/);
+  assert.deepEqual([await count("messages"), await count("whatsapp_links")], [0, 0], "strangers leave no trace");
+
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  const words = await joinWords(send, at);
+  assert.match(words, /^Join kushalama [0-9A-F]{10}$/);
+  assert.match((await text(say(words))).said[0]!, /connected to Home[^]*call to Ammamma/);
+  assert.match((await whatsappFrom(app, "IN.222")(say(words))).said[0]!, /too old/, "a code works once");
+  assert.deepEqual((await chat()).whatsapp, { askAt: null });
+
+  const first = await text({ id: "same", ...say("I won!") }, { answers: 2 });
+  assert.deepEqual([first.said[0], /Got it.*Ammamma/.test(first.said[1]!)], ["read", true]);
+  await text({ id: "same", ...say("I won!") }, { answers: 0 });
+  files.set("photo", new Uint8Array([1]));
+  files.set("voice", new Uint8Array([2]));
+  assert.deepEqual((await text({ image: { id: "photo", mime_type: "image/jpeg", caption: "My certificate" } })).said, ["read"], "only the first of several is answered");
+  assert.deepEqual((await text({ audio: { id: "voice", mime_type: "audio/ogg; codecs=opus", voice: true } })).said, ["read"]);
+  await text(say("9876543210"));
+  const { messages } = await chat();
+  assert.deepEqual(messages.map((m: any) => [m.from, m.shown, m.source, m.voice, m.photo]), [
+    ["Kavya", "I won!", "whatsapp", false, null], ["Kavya", "My certificate", "whatsapp", false, "image/jpeg"], ["Kavya", "I got a job.", "whatsapp", true, null], ["Kavya", "9876543210", "whatsapp", false, null]]);
+  assert.match((await text({ type: "unsupported", unsupported: {} })).said[0]!, /upload it at https:\/\/example\.test\/app/);
+
+  const made = await text({ interactive: { button_reply: { id: "call" } } }, { answers: 2 });
+  assert.match(made.said.join(), /Making it now.*Calling Ammamma now/);
+  assert.equal(dials[0]!.to, "+919876543210");
+  assert.match((await text({ interactive: { button_reply: { id: "call" } } }, { answers: 2 })).said[1]!, /no new messages/);
+
+  const before = texts.length;
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  const [words1, audio1] = texts.slice(before);
+  assert.match(words1.text.body, /Ammamma replied, for Kavya:\n"Very happy"/);
+  assert.deepEqual([audio1.to, audio1.audio], ["919000000001", { id: "reply-audio" }]);
+
+  assert.match((await text(say("Stop."))).said[0]!, /won't write to you again/);
+  assert.equal((await chat()).whatsapp, null);
+  assert.match((await text(say("Hello"))).said[0]!, /tap Connect WhatsApp/);
+});
+
+test("an exported chat can be sent on WhatsApp, only by the reporter and only from an Indian number", async () => {
+  const app = await setup();
+  const { files } = app;
+  const family = await app.owner("kavya@example.test");
+  const text = whatsappFrom(app);
+  await text(say(await joinWords(family.send, family.at)));
+  const when = new Date(Date.now() - 2 * 86_400_000).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" });
+  files.set("chat", new TextEncoder().encode(`${when}, 8:15 pm - Anil: I got a job!\n${when}, 8:16 pm - Meena: Super!\n`));
+  const file = { document: { id: "chat", filename: "WhatsApp Chat with Home.txt", mime_type: "text/plain" } };
+  assert.match((await text(file)).said[0]!, /found 2 new messages/);
+  assert.match((await text(file)).said[0]!, /nothing new/);
+  const { messages } = await json(await family.send("GET", `${family.at}/chat`));
+  assert.deepEqual(messages.map((m: any) => [m.from, m.source]), [["Anil", "export"], ["Meena", "export"]]);
+
+  assert.match((await text({ document: { id: "chat", filename: "bill.pdf" } })).said[0]!, /ends in \.txt or \.zip/);
+  files.set("bad", new TextEncoder().encode("PK\u0003\u0004 not really a zip"));
+  assert.match((await text({ document: { id: "bad", filename: "chat.zip" } })).said[0]!, /couldn't open that file/);
+  files.set("big", new Uint8Array(21 * 1024 * 1024));
+  assert.match((await text({ document: { id: "big", filename: "chat.zip" } })).said[0]!, /too big/);
+
+  const other = await app.relative("ravi@example.test", "Ravi", family);
+  const abroad = whatsappFrom(app, "US.333", "15551234567");
+  await abroad(say(await joinWords(other, family.at)));
+  assert.match((await abroad(file)).said[0]!, /isn't on an Indian number/);
+  const ravi = whatsappFrom(app, "IN.444", "919000000004");
+  await ravi(say(await joinWords(other, family.at)));
+  assert.match((await ravi(file)).said[0]!, /Only the family reporter/);
+});
+
+test("the daily question goes out once, at the chosen time, and never to someone who shared news or went quiet", async () => {
+  const app = await setup();
+  const { db, texts, clock, askDue } = app;
+  const { send, at } = await app.owner("kavya@example.test");
+  const text = whatsappFrom(app);
+  assert.equal((await send("POST", `${at}/whatsapp/ask`, form({ time: "19:00" }))).status, 409, "not connected yet");
+  await text(say(await joinWords(send, at)));
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  const day = clock.now.toISOString().slice(0, 10);
+  const asked = async (time: string, days = 0) => {
+    clock.now = new Date(Date.parse(`${day}T${time}:00+05:30`) + days * 86_400_000);
+    const before = texts.length;
+    await askDue();
+    return texts.slice(before);
+  };
+  assert.equal((await asked("19:00")).length, 0, "nobody is asked unless they want it");
+  assert.equal((await send("POST", `${at}/whatsapp/ask`, form({ time: "22:00" }))).status, 400);
+  assert.match((await text(say("ASK"))).said[0]!, /every evening at 7/);
+  assert.equal((await json(await send("GET", `${at}/chat`))).whatsapp.askAt, "19:00");
+
+  await db.system((query) => query("update public.whatsapp_links set last_at = $1", [new Date(`${day}T12:00:00+05:30`)]));
+  assert.equal((await asked("18:59")).length, 0);
+  assert.match((await asked("19:01"))[0].text.body, /Any news for Ammamma today\?.*STOP/);
+  assert.equal((await asked("19:02")).length, 0, "once a day");
+  const [template] = await asked("19:01", 1);
+  assert.deepEqual([template.type, template.template.name, template.template.components[0].parameters[0].text], ["template", "daily_question", "Ammamma"], "after a day, only the approved message is allowed");
+  await db.system((query) => query("insert into public.messages (family_id, member_id, source, external_id, sender, text, shown, at) select family_id, member_id, 'whatsapp', 'x', 'Kavya', 'a', 'a', $1 from public.whatsapp_links", [new Date(Date.parse(`${day}T10:00:00+05:30`) + 2 * 86_400_000)]));
+  assert.equal((await asked("19:01", 2)).length, 0, "they already shared something that day");
+  assert.equal((await asked("19:01", 8)).length, 0, "they haven't written for a week");
+  assert.equal((await send("POST", `${at}/whatsapp/ask`, form({ time: "" }))).status, 200);
+  assert.equal((await asked("19:01", 3)).length, 0);
+});
+
+test("one person's WhatsApp link, number and question time are hidden from the rest of the family", async () => {
+  const app = await setup();
+  const family = await app.owner("kavya@example.test");
+  const other = await app.relative("ravi@example.test", "Ravi", family);
+  await whatsappFrom(app)(say(await joinWords(family.send, family.at)));
+  assert.equal((await json(await other("GET", `${family.at}/chat`))).whatsapp, null);
+  const [me] = await app.db.system((query) => query<{ id: string }>("select user_id as id from public.members where role = 'owner'"));
+  assert.equal((await app.db.as(me!.id, (query) => query("select member_id from public.whatsapp_links"))).length, 1);
+  await assert.rejects(app.db.as(me!.id, (query) => query("select phone from public.whatsapp_links")), /permission denied/);
+});
+
+test("the length of a WhatsApp voice note is read from its last page", () => {
+  const page = (samples: number) => { const b = Buffer.alloc(27); b.write("OggS"); b.writeBigInt64LE(BigInt(samples), 6); return b; };
+  assert.equal(secondsOf(new Uint8Array(Buffer.concat([page(48_000), page(45 * 48_000)]))), 45);
+  assert.equal(secondsOf(new Uint8Array([1, 2, 3])), 0);
 });
 
 test("only the ways to sign in that Supabase has switched on are offered", async () => {
@@ -834,11 +1027,13 @@ test("a reply to someone who has left counts towards the site's limit", async ()
 });
 
 test("the live site won't start with an unsafe address or secret", () => {
-  const good = { NODE_ENV: "production", PUBLIC_URL: "https://x.test", APP_SECRET: "s".repeat(32) };
+  const good = { NODE_ENV: "production", PUBLIC_URL: "https://x.test", APP_SECRET: "s".repeat(32), CONTACT_EMAIL: "a@b.test" };
   assert.equal(productionProblem(good), null);
   assert.equal(productionProblem({ PUBLIC_URL: "http://localhost:3000" }), null, "only the live site is this strict");
   for (const PUBLIC_URL of [undefined, "http://x.test", "x.test"]) assert.match(productionProblem({ ...good, PUBLIC_URL })!, /PUBLIC_URL/);
   for (const APP_SECRET of [undefined, "short", `${"s".repeat(31)} `]) assert.match(productionProblem({ ...good, APP_SECRET })!, /APP_SECRET/);
+
+  for (const CONTACT_EMAIL of [undefined, "me", "a@b.test\"><b>"]) assert.match(productionProblem({ ...good, CONTACT_EMAIL })!, /CONTACT_EMAIL/);
 
   // The real start, in an empty folder so no .env is read.
   const start = (settings: Record<string, string>) => spawnSync(process.execPath, [fileURLToPath(new URL("../src/server.ts", import.meta.url))], {
@@ -850,4 +1045,29 @@ test("the live site won't start with an unsafe address or secret", () => {
   assert.equal(weak.status, 1);
   assert.match(weak.stderr, /Not starting\. APP_SECRET must/);
   assert.ok(!weak.stderr.includes("too short"), "the secret itself is never shown");
+});
+
+test("the connection check finds wrong details, and turns on Instagram's messages only when they are right", async () => {
+  const asked: string[] = [];
+  const account = (options: object, ok = true) => new Instagram({
+    accountId: "17", username: "kushalama", accessToken: "t", appSecret: "s", verifyToken: "v", ...options,
+    fetch: (async (url: string, init: RequestInit) => {
+      asked.push(`${init.method} ${new URL(url).pathname}`);
+      return ok ? Response.json({ id: "9", user_id: "17", username: "kushalama" }) : new Response("{}", { status: 400 });
+    }) as typeof fetch,
+  }).setUp();
+  assert.match((await account({}, false))!, /ACCESS_TOKEN/);
+  assert.match((await account({ accountId: "9" }))!, /ACCOUNT_ID should be 17/);
+  assert.match((await account({ username: "@kushalama" }))!, /USERNAME should be kushalama/);
+  assert.ok(asked.every((a) => a === "GET /v27.0/me"));
+  assert.equal(await account({}), null);
+  assert.equal(asked.at(-1), "POST /v27.0/17/subscribed_apps");
+
+  const number = (digits: string, ok = true) => new WhatsApp({
+    numberId: "5", number: digits, accessToken: "t", appSecret: "s", verifyToken: "v",
+    fetch: (async () => (ok ? Response.json({ display_phone_number: "+1 555-000-1111" }) : Response.json({ error: { code: 190 } }, { status: 401 }))) as typeof fetch,
+  }).check();
+  assert.equal(await number("15550001111"), null);
+  assert.match((await number("919000000001"))!, /isn't the number/);
+  assert.match((await number("15550001111", false))!, /code 190/);
 });

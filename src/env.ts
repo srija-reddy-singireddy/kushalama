@@ -5,6 +5,7 @@ import { type CallService, Vobiz } from "./phone.ts";
 import { Telegram } from "./telegram.ts";
 import { Sarvam } from "./sarvam.ts";
 import { callRules, familyVoices } from "./settings.ts";
+import { WhatsApp } from "./whatsapp.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -43,6 +44,14 @@ export function instagramFromEnv() {
     INSTAGRAM_APP_SECRET: appSecret, INSTAGRAM_VERIFY_TOKEN: verifyToken } = process.env;
   if (!accountId || !username || !accessToken || !appSecret || !verifyToken) return {};
   return { instagram: { api: new Instagram({ accountId, username, accessToken, appSecret, verifyToken }), watch: watchReel(process.env.FFMPEG_PATH || "ffmpeg") } };
+}
+
+/** Off until every setting but the last is filled in. */
+export function whatsappFromEnv(): { whatsapp?: WhatsApp } {
+  const { WHATSAPP_NUMBER_ID: numberId, WHATSAPP_NUMBER: number, WHATSAPP_ACCESS_TOKEN: accessToken,
+    WHATSAPP_APP_SECRET: appSecret, WHATSAPP_VERIFY_TOKEN: verifyToken, WHATSAPP_QUESTION_TEMPLATE: questionTemplate } = process.env;
+  if (!numberId || !number || !accessToken || !appSecret || !verifyToken) return {};
+  return { whatsapp: new WhatsApp({ numberId, number: number.replace(/\D/g, ""), accessToken, appSecret, verifyToken, ...(questionTemplate ? { questionTemplate } : {}) }) };
 }
 
 /** Rupees in the settings, paise in the code. */

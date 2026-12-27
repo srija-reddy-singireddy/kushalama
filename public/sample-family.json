@@ -8,7 +8,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T03:30:00.000Z"
+    "at": "2026-12-20T03:30:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "53370a97-4c36-40b4-9506-bf5938297605",
@@ -17,7 +19,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T03:37:00.000Z"
+    "at": "2026-12-20T03:37:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "bbe4a52e-1554-4124-abd0-0978fad3d2cd",
@@ -26,7 +30,9 @@
     "photo": "sample-certificate.png",
     "voice": false,
     "mine": true,
-    "at": "2026-12-20T03:44:00.000Z"
+    "at": "2026-12-20T03:44:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "bce388a0-43da-4b25-9543-df2358eb8014",
@@ -35,7 +41,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T03:51:00.000Z"
+    "at": "2026-12-20T03:51:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "117240f0-6961-4b23-b5f4-3b4a8540638c",
@@ -44,7 +52,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T03:58:00.000Z"
+    "at": "2026-12-20T03:58:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "b956ddf6-8c58-4b35-aefb-32b8066baf86",
@@ -53,7 +63,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T04:05:00.000Z"
+    "at": "2026-12-20T04:05:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "9eb138f6-95be-47c8-8fe5-551c62d5cf50",
@@ -62,7 +74,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T04:12:00.000Z"
+    "at": "2026-12-20T04:12:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    },
    {
     "id": "f16c6fe5-b7b5-420c-83ae-faef0dc286da",
@@ -71,7 +85,9 @@
     "photo": null,
     "voice": false,
     "mine": false,
-    "at": "2026-12-20T04:19:00.000Z"
+    "at": "2026-12-20T04:19:00.000Z",
+    "source": "export",
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
    }
   ],
   "waiting": 0,
@@ -159,11 +175,13 @@
    "me": true,
    "days": 3,
    "exportedAt": "2026-12-20T04:30:00.000Z",
-   "due": false
+   "due": false,
+   "messages": 8
   },
   "callable": [],
   "groups": [],
-  "instagram": false
+  "instagram": false,
+  "whatsapp": null
  },
  "people": {
   "members": [

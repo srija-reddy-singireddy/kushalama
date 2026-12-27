@@ -7,6 +7,12 @@ export interface Session {
   lasts: number;
 }
 
+/** Someone signed in. The email is only used to show them which account they are using. */
+export interface Person {
+  id: string;
+  email: string;
+}
+
 export interface Ways {
   google: boolean;
   email: boolean;
@@ -18,8 +24,8 @@ export interface Auth {
   /** Null if the code is wrong or too old. */
   checkCode(email: string, code: string): Promise<Session | null>;
   refresh(token: string): Promise<Session | null>;
-  /** The id of the signed-in person, or null. */
-  user(access: string): Promise<string | null>;
+  /** Who is signed in, or null. */
+  user(access: string): Promise<Person | null>;
   signOut(access: string): Promise<void>;
   /** Which ways to sign in are switched on. */
   ways(): Promise<Ways>;
@@ -88,24 +94,26 @@ export class SupabaseAuth implements Auth {
     return this.#session("/token?grant_type=refresh_token", { refresh_token: token });
   }
 
-  async user(access: string): Promise<string | null> {
+  async user(access: string): Promise<Person | null> {
     const res = await this.#send("/user", undefined, access);
     if (res.status === 401 || res.status === 403) return null;
     if (!res.ok) throw new AuthError(res.status);
-    return ((await res.json()) as { id: string }).id;
+    const { id, email } = (await res.json()) as { id: string; email?: string };
+    return { id, email: email ?? "" };
   }
 
   async signOut(access: string): Promise<void> {
     await this.#send("/logout?scope=local", {}, access);
   }
 
-  /** Asks Supabase, so each way only shows once it is really set up there. */
+  /** Asks Supabase, so each way only shows once it is really set up there. Emailed codes are only for when Google is off. */
   async ways(): Promise<Ways> {
     if (this.#ways && this.#ways.until > Date.now()) return this.#ways.on;
     const res = await this.#send("/settings");
-    if (!res.ok) return { google: false, email: true };
+    if (!res.ok) return this.#ways?.on ?? { google: false, email: true };
     const { external } = (await res.json()) as { external?: Partial<Ways> };
-    const on = { google: external?.google === true, email: external?.email !== false };
+    const google = external?.google === true;
+    const on = { google, email: !google && external?.email !== false };
     this.#ways = { on, until: Date.now() + 5 * 60_000 };
     return on;
   }
@@ -113,6 +121,8 @@ export class SupabaseAuth implements Auth {
   googleUrl(returnTo: string, challenge: string): string {
     const query = new URLSearchParams({
       provider: "google", redirect_to: returnTo, code_challenge: challenge, code_challenge_method: "s256",
+      // Always ask which Google account, so signing out is a way to switch.
+      prompt: "select_account",
     });
     return `${this.#url}/authorize?${query}`;
   }

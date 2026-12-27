@@ -24,7 +24,7 @@ const app = createApp({
   secret: "only for this computer",
   publicUrl,
   limits: dailyLimits(),
-  pages: readPages(),
+  pages: readPages(process.env.CONTACT_EMAIL),
   assets: readAssets(),
 });
 
