@@ -51,4 +51,4 @@ setInterval(() => {
   app.callDue().catch(logError);
   app.askDue().catch(logError);
 }, 60_000);
-console.log(`Listening on ${port}. Calling is ${phone ? `limited to ${rules.onlyTo.length} test phone(s)` : "off"}.`);
+console.log(`Listening on ${port}. Calling is ${phone ? `on through ${phone.constructor.name}, limited to ${rules.onlyTo.length} test phone(s)` : "off"}.`);

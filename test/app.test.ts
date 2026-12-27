@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { type CallRules, replyFor } from "../src/calling.ts";
 import { createApp } from "../src/app.ts";
-import { Vobiz } from "../src/phone.ts";
+import { Twilio, Vobiz } from "../src/phone.ts";
 import { Sarvam } from "../src/sarvam.ts";
 import { Store } from "../src/store.ts";
 import { Telegram, type TelegramMessage } from "../src/telegram.ts";
 import { SupabaseAuth } from "../src/auth.ts";
-import { callRules, familyVoices, productionProblem, type Voice } from "../src/settings.ts";
+import { callRules, callServiceName, familyVoices, productionProblem, type Voice } from "../src/settings.ts";
 import { LANGUAGES } from "../src/languages.ts";
 import { readPages, serve, visitorOf } from "../src/web.ts";
 import { Instagram } from "../src/instagram.ts";
@@ -1070,4 +1070,43 @@ test("the connection check finds wrong details, and turns on Instagram's message
   assert.equal(await number("15550001111"), null);
   assert.match((await number("919000000001"))!, /isn't the number/);
   assert.match((await number("15550001111", false))!, /code 190/);
+});
+
+test("Twilio rings, plays, records and downloads a reply without its login leaking", async () => {
+  const accountSid = `AC${"0".repeat(32)}`;
+  const at = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}`;
+  const asked: Array<[string, RequestInit]> = [];
+  const answers: Record<string, () => Response> = {
+    [`${at}/Calls.json`]: () => Response.json({ sid: "CA1" }, { status: 201 }),
+    [`${at}/Recordings/RE1.mp3`]: () => new Response(null, { status: 307, headers: { location: "https://files.example/r.mp3" } }),
+    "https://files.example/r.mp3": () => new Response(new Uint8Array([4, 5])),
+    [`${at}.json`]: () => Response.json({ type: "Trial" }),
+  };
+  const phone = new Twilio({ accountSid, authToken: "token", from: "+15550001111",
+    fetch: (async (url: string, init: RequestInit) => { asked.push([url, init]); return answers[url]!(); }) as typeof fetch });
+  const links = { answer: "https://x.test/answer", audio: "https://x.test/a?x=1&y=2", recorded: "https://x.test/recorded", empty: "https://x.test/empty", ended: "https://x.test/ended" };
+  const login = `Basic ${Buffer.from(`${accountSid}:token`).toString("base64")}`;
+
+  await phone.call("+919876543210", links);
+  const [, sent] = asked[0]!;
+  assert.deepEqual(Object.fromEntries(sent.body as URLSearchParams), { To: "+919876543210", From: "+15550001111", Url: links.answer, StatusCallback: links.ended });
+  assert.equal((sent.headers as Record<string, string>).authorization, login);
+  await assert.rejects(phone.call("98765", links), /Phone numbers/);
+
+  const xml = phone.answer(links);
+  assert.match(xml, /<Play>https:\/\/x\.test\/a\?x=1&#38;y=2<\/Play>/);
+  assert.match(xml, /<Record action="https:\/\/x\.test\/empty"[^>]* recordingStatusCallback="https:\/\/x\.test\/recorded"[^>]* maxLength="29"/);
+
+  assert.equal(phone.recordingUrl(form({})), "");
+  const url = phone.recordingUrl(form({ RecordingUrl: `${at}/Recordings/RE1` }));
+  assert.deepEqual([...await phone.downloadRecording(url)], [4, 5]);
+  assert.deepEqual(asked.slice(-2).map(([, init]) => init.headers), [{ authorization: login }, {}], "the login must not leave Twilio");
+  for (const bad of ["https://evil.example/r.mp3", "https://eviltwilio.com/r.mp3", "http://api.twilio.com/r.mp3"]) await assert.rejects(phone.downloadRecording(bad), /not from the phone service/);
+
+  assert.deepEqual(await phone.check(), { trial: true });
+  answers[`${at}/Calls.json`] = () => Response.json({ code: 21219, message: "+919876543210 is not verified" }, { status: 400 });
+  await assert.rejects(phone.call("+919876543210", links), (error: any) => error.code === 21219 && !error.message.includes("9876543210"));
+
+  assert.deepEqual([callServiceName({}), callServiceName({ CALL_SERVICE: " Twilio " })], ["vobiz", "twilio"]);
+  assert.throws(() => callServiceName({ CALL_SERVICE: "twillio" }), /vobiz or twilio/);
 });

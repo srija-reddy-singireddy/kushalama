@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { Instagram } from "./instagram.ts";
 import { watchReel } from "./reels.ts";
-import { type CallService, Vobiz } from "./phone.ts";
+import { type CallService, Twilio, Vobiz } from "./phone.ts";
 import { Telegram } from "./telegram.ts";
 import { Sarvam } from "./sarvam.ts";
-import { callRules, familyVoices } from "./settings.ts";
+import { callRules, callServiceName, familyVoices } from "./settings.ts";
 import { WhatsApp } from "./whatsapp.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -26,12 +26,17 @@ export function databaseCa(): string | undefined {
   return ca?.includes("BEGIN CERTIFICATE") ? ca.replaceAll("\\n", "\n") : ca ? readFileSync(ca, "utf8") : undefined;
 }
 
-/** Calling is off until every setting is filled in. */
+export function twilioFromEnv(): Twilio | undefined {
+  const { TWILIO_ACCOUNT_SID: accountSid, TWILIO_AUTH_TOKEN: authToken, TWILIO_NUMBER: from } = process.env;
+  return accountSid && authToken && from ? new Twilio({ accountSid, authToken, from }) : undefined;
+}
+
+/** Calling is off until every setting for the chosen service is filled in. */
 export function phoneFromEnv(publicUrl: string): CallService | undefined {
   const { VOBIZ_AUTH_ID: authId, VOBIZ_AUTH_TOKEN: authToken, VOBIZ_NUMBER: from } = process.env;
-  if (!authId || !authToken || !from) return undefined;
-  if (!publicUrl.startsWith("https://")) throw new Error("Calls need PUBLIC_URL to start with https://");
-  return new Vobiz({ authId, authToken, from });
+  const phone = callServiceName(process.env) === "twilio" ? twilioFromEnv() : authId && authToken && from ? new Vobiz({ authId, authToken, from }) : undefined;
+  if (phone && !publicUrl.startsWith("https://")) throw new Error("Calls need PUBLIC_URL to start with https://");
+  return phone;
 }
 
 /** Off until there is a token from @BotFather. */

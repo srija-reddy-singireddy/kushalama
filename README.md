@@ -119,7 +119,7 @@ This needs no other accounts. Your data stays in `private/`, sign-in codes are p
 4. **Run the `Dockerfile`** on a host, as one copy, with the same settings. It sets up the database when it starts.
 5. **Open `/health`.** It should say `ok`.
 
-Use a host that never sleeps if you want automatic calls. Calls, Telegram, Instagram and WhatsApp messages each stay off until their lines in `.env.example` are filled in. `npm run connections:check` says whether the details for the last three work.
+Use a host that never sleeps if you want automatic calls. Calls, Telegram, Instagram and WhatsApp messages each stay off until their lines in `.env.example` are filled in. `npm run connections:check` says whether the details for Twilio and the last three work. `CALL_SERVICE` picks who places the calls, Vobiz or Twilio.
 
 ## What it's built with
 

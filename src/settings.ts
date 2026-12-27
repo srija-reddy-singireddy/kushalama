@@ -30,6 +30,13 @@ export function familyVoices(env: Env): (familyId?: string) => Voice {
   return (familyId) => (owner && familyId?.toLowerCase() === owner ? theirs : stock);
 }
 
+/** Which company places the calls. */
+export function callServiceName(env: Env): "vobiz" | "twilio" {
+  const name = (env.CALL_SERVICE || "vobiz").trim().toLowerCase();
+  if (name !== "vobiz" && name !== "twilio") throw new Error("CALL_SERVICE must be vobiz or twilio");
+  return name;
+}
+
 /** Only the numbers in CALL_ONLY_TO can be called for now. If it is empty, nobody can. */
 export function callRules(env: Env): CallRules {
   const whole = (name: string, usual: number) => {

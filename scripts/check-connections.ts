@@ -1,8 +1,10 @@
-// Says whether the Telegram, Instagram and WhatsApp details in .env work. It messages nobody, never shows a key
+// Says whether the Twilio, Telegram, Instagram and WhatsApp details in .env work. It calls and messages nobody, never shows a key
 // and uses no Sarvam credit. For Instagram, it also asks Meta to send us that account's messages.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { instagramFromEnv, telegramFromEnv, whatsappFromEnv } from "../src/env.ts";
+import { instagramFromEnv, telegramFromEnv, twilioFromEnv, whatsappFromEnv } from "../src/env.ts";
+import { TwilioError } from "../src/phone.ts";
+import { callServiceName } from "../src/settings.ts";
 
 const missing = (...names: string[]) => {
   const empty = names.filter((name) => !process.env[name]);
@@ -33,6 +35,20 @@ async function whatsapp(): Promise<string> {
   return (await number.check()) ?? "the number and token work. The secret is only proven when a real message arrives.";
 }
 
+async function twilio(): Promise<string> {
+  try {
+    const phone = twilioFromEnv();
+    if (!phone) return missing("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_NUMBER");
+    const { trial } = await phone.check();
+    const using = callServiceName(process.env) === "twilio" ? "" : " It isn't used until CALL_SERVICE is twilio.";
+    return `the login works${trial ? ", as a trial, so it can't record replies" : ""}.${using}`;
+  } catch (error) {
+    if (error instanceof TwilioError) return `Twilio didn't accept TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN (${error.status}).`;
+    return error instanceof TypeError || (error as Error).name === "TimeoutError" ? "couldn't reach Twilio. Check the internet and try again." : (error as Error).message;
+  }
+}
+
+console.log(`Twilio: ${await twilio()}`);
 console.log(`Telegram: ${await telegram()}`);
 console.log(`Instagram: ${await instagram()}`);
 console.log(`WhatsApp: ${await whatsapp()}`);
