@@ -23,7 +23,7 @@ export function reelBox(instagram: Instagram, watch: WatchReel, store: Store, sa
       const family = await store.linkInstagram(code, id);
       return instagram.say(id, family
         ? `You're connected to ${family}. Share a reel with me, and I'll describe it in their next bulletin.`
-        : "That code is wrong or too old. Get a new one in kushalama, under Connect.");
+        : "That code is wrong or too old. Get a new one in kushalama, under Groups and platforms.");
     }
 
     const choice = /^for:([0-9a-f-]{36}):(all|[0-9a-f-]{36})$/.exec(message.quick_reply?.payload ?? "");

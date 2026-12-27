@@ -76,10 +76,10 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
 
   async function openFile(person: WhatsAppSender, { document }: WhatsAppMessage): Promise<string> {
     const name = document!.filename ?? "";
-    const upload = `You can also upload it at ${site}/app, under Connect.`;
+    const upload = `You can also upload it at ${site}/app, under Groups and platforms.`;
     if (!/\.(txt|zip)$/i.test(name)) return "I can read an exported WhatsApp chat, which ends in .txt or .zip. For anything else, send a text, a photo or a voice note.";
     // The file only says what time it was on the phone, and the website can ask the phone which time zone that is.
-    if (!/^IN\./.test(person.id) && !person.phone?.startsWith("91")) return `Your phone isn't on an Indian number, so I can't tell which time zone that chat is in. Upload it at ${site}/app instead, under Connect.`;
+    if (!/^IN\./.test(person.id) && !person.phone?.startsWith("91")) return `Your phone isn't on an Indian number, so I can't tell which time zone that chat is in. Upload it at ${site}/app instead, under Groups and platforms.`;
     let text: string;
     try {
       text = await chatText(await whatsapp.download(document!, name, "", 20 * MB), 20 * MB);
@@ -100,7 +100,7 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
       const linked = await store.linkWhatsApp(code[2]!, sender, now());
       return whatsapp.say(sender, linked
         ? `You're connected to ${linked.family}. Send me news as a text, photo or voice note, and I'll put it in the next call to ${linked.listeners}.\n\nYour family can see what you send on kushalama. Anything sensitive waits for a person to decide.\n\nSend ASK and I'll ask you for news every evening at 7. Send STOP to disconnect.`
-        : "That code is wrong or too old. Get a new one in kushalama, under Connect.");
+        : "That code is wrong or too old. Get a new one in kushalama, under Groups and platforms.");
     }
     if (!person) return whatsapp.say(sender, HOW);
 
@@ -111,7 +111,7 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     }
     if (command === "ask") {
       await store.setQuestionTime(person.memberId, "19:00");
-      return whatsapp.say(sender, "I'll ask you for news every evening at 7. You can change the time or turn it off in kushalama, under Connect.");
+      return whatsapp.say(sender, "I'll ask you for news every evening at 7. You can change the time or turn it off in kushalama, under Groups and platforms.");
     }
     if (message.interactive?.button_reply?.id === CALL.id) {
       await whatsapp.say(sender, "Making it now. This takes about a minute.");
@@ -121,7 +121,7 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     if (!["text", "image", "audio"].includes(message.type)) {
       // Thumbs up and the like need no answer.
       if (["reaction", "system", "interactive", "button"].includes(message.type)) return;
-      return whatsapp.say(sender, `I can't open that here. Send a text, a photo or a voice note. If it was an exported chat, upload it at ${site}/app, under Connect.`);
+      return whatsapp.say(sender, `I can't open that here. Send a text, a photo or a voice note. If it was an exported chat, upload it at ${site}/app, under Groups and platforms.`);
     }
 
     const problem = await save(person, message, at);
