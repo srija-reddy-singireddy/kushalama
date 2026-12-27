@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { type CallRules, indiaClock } from "./calling.ts";
+import { type CallRules, indiaClock, isQuiet } from "./calling.ts";
 import type { Db, Query } from "./db.ts";
 import type { Files } from "./files.ts";
 import { DEFAULT_LANGUAGE } from "./languages.ts";
@@ -147,7 +147,7 @@ export interface Group {
 }
 
 /** Why a call can't be placed. */
-export type CallRefusal = "not agreed" | "abroad" | "testing" | "no recording" | "too soon" | "too many" | "site full";
+export type CallRefusal = "not agreed" | "abroad" | "testing" | "quiet" | "no recording" | "too soon" | "too many" | "site full";
 
 /** Someone who has agreed to be called. */
 export type Callable = Pick<Listener, "id" | "name" | "language">;
@@ -604,9 +604,9 @@ export class Store {
 
   /**
    * Notes a call before it is dialled, so two quick taps can't ring a phone twice. The rules are checked
-   * here, so they hold for every call. The caller checks the time of day.
+   * here, so they hold for every call.
    */
-  startCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string, { perDay, sitePerDay, onlyTo }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
+  startCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
     return this.#db.system(async (query) => {
       // One at a time for everyone, because two families can have the same phone.
       await query("select pg_advisory_xact_lock(724002)");
@@ -617,6 +617,7 @@ export class Store {
       if (!listener?.agreed) return "not agreed";
       if (!/^\+91\d{10}$/.test(listener.phone)) return "abroad";
       if (!onlyTo.includes(listener.phone)) return "testing";
+      if (isQuiet(now) && !anytime.includes(listener.phone)) return "quiet";
       if (!listener.recording) return "no recording";
       const [used] = await query<{ recent: boolean; family: number; phone: number }>(
         `select coalesce(bool_or(l.phone = $2 and c.at > $3::timestamptz - interval '${MIN_GAP}'), false) as recent,

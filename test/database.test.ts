@@ -33,7 +33,7 @@ async function fill(db: Db, name: string) {
   const bulletin = await store.saveBulletin(user, family, await store.waiting(user, family),
     { read: [{ messageIds: [message.id], summary: "News" }], later: [], held: [] },
     [{ language: "te-IN", script: "script", audio: new Uint8Array([1]) }]);
-  const started = await store.startCall(user, family, bulletin, listener, { perDay: 100, sitePerDay: 1000, onlyTo: [phone] }, new Date());
+  const started = await store.startCall(user, family, bulletin, listener, { perDay: 100, sitePerDay: 1000, onlyTo: [phone], anytime: [phone] }, new Date());
   assert.ok(typeof started === "object");
   await store.saveReply((await store.call(started.id))!, new Uint8Array([1]), { text: "reply", english: "reply", language: "te-IN", forNames: [name] });
   await store.linkGroup(await store.newLinkCode(family, member, "telegram"), phones, name);

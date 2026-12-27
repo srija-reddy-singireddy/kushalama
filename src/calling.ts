@@ -6,6 +6,8 @@ export interface CallRules {
   sitePerDay: number;
   /** Calls are still being tested, so these are the only numbers that may be rung. */
   onlyTo: string[];
+  /** Our own phones, which someone may ring at any hour to show how it works. Calls by themselves still keep to the day. */
+  anytime?: string[];
 }
 
 /** Hours and minutes in India, like "18:30". Only Indian numbers are called, so this is always the listener's own time. */

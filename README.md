@@ -82,7 +82,7 @@ Each listener has their own language, so one family's news can go out in several
 ## Privacy and care
 
 - Only people who agreed can be called. For now, they must also be on a short list of test numbers.
-- At most three calls per family a day, ten from the whole site, and none from 9 PM to 9 AM India time.
+- At most three calls per family a day, ten from the whole site, and none from 9 PM to 9 AM India time. For a demo, our own test phones can be let off the hours, but only when someone presses Call.
 - A cloned voice is only ever used for the one family it belongs to. Everyone else hears a stock voice.
 - Each family can only open its own messages, photos and recordings. The database enforces this, not only the website.
 - The person who created a family can delete everything.

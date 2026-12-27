@@ -572,6 +572,19 @@ test("calls keep to the hours, the daily limit and the test phone, however they 
   const [her] = (await json(await other.send("GET", `${other.at}/chat`))).callable;
   assert.equal((await other.send("POST", `${other.at}/bulletins/${theirs.id}/call`, form({ listener: her.id }))).status, 409);
   assert.equal(dials.length, 2);
+
+  // Our own phone can be rung at night for a demo, but only by hand, and only if it is also on the list.
+  setTime("21:30");
+  clock.now = new Date(clock.now.getTime() + 86_400_000);
+  rules.anytime = ["+919876543211"];
+  rules.onlyTo = ["+919876543210"];
+  assert.match(await call(thatha), /on our own list/);
+  rules.onlyTo = ["+919876543210", "+919876543211"];
+  assert.match(await call(ammamma), /too late or too early/);
+  await callDue();
+  assert.equal(dials.length, 2, "nothing goes out by itself at night");
+  assert.equal(await call(thatha), "rang");
+  assert.equal(dials[2]!.to, "+919876543211");
 });
 
 test("a reply goes to whoever it names, or else to those whose news was read", () => {
@@ -958,6 +971,8 @@ test("only listed numbers can be called, and there is no setting that opens it t
     { perDay: 0, sitePerDay: 4, onlyTo: ["+919876543210", "+919876543211"] });
   for (const wrong of ["everyone who agreed", "*", "9876543210", "+91 98765 43210"]) assert.throws(() => callRules({ CALL_ONLY_TO: wrong }), /CALL_ONLY_TO/, wrong);
   assert.throws(() => callRules({ SITE_DAILY_CALLS: "lots" }), /SITE_DAILY_CALLS/);
+  assert.deepEqual(callRules({ CALL_ANYTIME_TO: "+919876543210" }).anytime, ["+919876543210"]);
+  assert.throws(() => callRules({ CALL_ANYTIME_TO: "yes" }), /CALL_ANYTIME_TO/);
 });
 
 test("sign-in codes are limited for each address, and for the whole site", async () => {

@@ -85,6 +85,7 @@ const REFUSALS: Record<CallRefusal, string> = {
   "not agreed": "They haven't agreed to be called.",
   abroad: "Only Indian numbers can be called for now.",
   testing: "For now, only phones on our own list can be called.",
+  quiet: "It's too late or too early to call. Calls go out from 9 AM to 9 PM, India time.",
   "no recording": "This bulletin isn't in their language. Make a new one, and it will be.",
   "too soon": "They were called in the last two minutes. Wait a little first.",
   "too many": "That's all the calls for today. You can call again tomorrow.",
@@ -428,7 +429,6 @@ export function createApp(options: AppOptions): App {
 
   async function placeCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string) {
     if (!phone) throw new UserError("Calling isn't switched on here yet.", 503);
-    if (isQuiet(now())) throw new UserError("It's too late or too early to call. Calls go out from 9 AM to 9 PM, India time.", 409);
     const call = await store.startCall(userId, familyId, bulletinId, listenerId, callRules, now());
     if (typeof call === "string") throw new UserError(REFUSALS[call], 409);
     try {

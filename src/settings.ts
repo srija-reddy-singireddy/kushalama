@@ -44,11 +44,13 @@ export function callRules(env: Env): CallRules {
     if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number`);
     return value;
   };
-  const onlyTo = (env.CALL_ONLY_TO ?? "").split(/[\s,]+/).filter(Boolean);
-  if (!onlyTo.every((number) => /^\+91\d{10}$/.test(number))) {
-    throw new Error("CALL_ONLY_TO must be a list of numbers like +91XXXXXXXXXX, with commas between them and no spaces inside them");
-  }
-  return { perDay: whole("FAMILY_DAILY_CALLS", 3), sitePerDay: whole("SITE_DAILY_CALLS", 10), onlyTo };
+  const numbers = (name: string) => {
+    const list = (env[name] ?? "").split(/[\s,]+/).filter(Boolean);
+    if (list.every((number) => /^\+91\d{10}$/.test(number))) return list;
+    throw new Error(`${name} must be a list of numbers like +91XXXXXXXXXX, with commas between them and no spaces inside them`);
+  };
+  const anytime = numbers("CALL_ANYTIME_TO");
+  return { perDay: whole("FAMILY_DAILY_CALLS", 3), sitePerDay: whole("SITE_DAILY_CALLS", 10), onlyTo: numbers("CALL_ONLY_TO"), ...(anytime.length ? { anytime } : {}) };
 }
 
 /** Why the live site must not start with these settings, or null if they are fine. */
