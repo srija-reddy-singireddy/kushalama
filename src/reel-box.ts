@@ -3,7 +3,7 @@ import { describeReel, type WatchReel } from "./reels.ts";
 import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
 import type { Store } from "./store.ts";
 
-const HOW = "Hello! To connect your account, open kushalama, go to Connect, and tap Connect Instagram. Then send me the code you see there.";
+const HOW = "Hello! To connect your account, open kushalama, go to Groups and platforms, and tap Connect Instagram. Then send me the code you see there.";
 
 /** What our Instagram account does with each direct message. Nothing is stored for someone who isn't linked. */
 export function reelBox(instagram: Instagram, watch: WatchReel, store: Store, sarvamFor: (userId: string) => Sarvam, codeTried: (sender: string) => void) {

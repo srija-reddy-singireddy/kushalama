@@ -8,7 +8,7 @@ const HELLO = (family: string) => `Namaste! This group is now connected to ${fam
 I read new messages here and pick out the family news for a bulletin that a computer voice reads aloud. Everyone in ${family} can see what I read.
 
 Anyone here can send /stop to disconnect me and delete what I've read.`;
-const HOW = "To connect this group, open kushalama, go to Connect, and tap Connect a Telegram group.";
+const HOW = "To connect this group, open kushalama, go to Groups and platforms, and tap Connect a Telegram group.";
 const MAX_PHOTO = 9 * 1024 * 1024;
 
 /** What the bot does with each thing that happens in a group. Groups nobody has connected are never stored. */
@@ -63,7 +63,7 @@ export function groupBot(telegram: Telegram, store: Store, sarvamFor: (userId: s
     const command = /^\/(\w+)(?:@(\w+))?(?:\s+(\S+))?/.exec(text);
     const ours = command && (!command[2] || command[2].toLowerCase() === telegram.username.toLowerCase());
     if (!/group/.test(chat.type)) {
-      if (ours) await telegram.say(chat.id, "I work in family groups. Open kushalama, go to Connect, and tap Connect a Telegram group.");
+      if (ours) await telegram.say(chat.id, "I work in family groups. Open kushalama, go to Groups and platforms, and tap Connect a Telegram group.");
       return;
     }
     const group = await store.group(chat.id);

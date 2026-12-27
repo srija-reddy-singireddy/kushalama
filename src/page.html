@@ -388,17 +388,23 @@ function renderMessages() {
     : el("p", { className: "soft", textContent: "Nothing yet. Share something above, or connect a family group." }));
 }
 
+/** Which apps are connected, whatever has arrived through them. */
+const links = () => JSON.stringify([state?.groups.map((g) => g.id), state?.instagram, state?.whatsapp]);
+
 async function refresh() {
   const id = family.id;
   const fresh = await (await api(here("chat"))).json();
   const now = JSON.stringify([fresh, id]);
   if (now === last || playing || family?.id !== id) return;
+  const before = links();
   state = fresh;
   $("due").hidden = !(state.reporter.me && state.reporter.due);
   last = now;
   renderNews();
   renderMessages();
   if (tab === "home") renderHome();
+  // Connecting finishes in the other app, so this page has to notice by itself.
+  if (tab === "connect" && folk && links() !== before) renderConnect();
 }
 
 // Shrink photos so they upload quickly on mobile data.

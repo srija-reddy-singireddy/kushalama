@@ -5,7 +5,7 @@ import type { Store, WhatsAppSender } from "./store.ts";
 import { hearVoice, understandPhoto } from "./understand.ts";
 import { TooBigError, type WhatsApp, type WhatsAppMessage, type WhatsAppPerson } from "./whatsapp.ts";
 
-const HOW = "Hello! I'm kushalama. I turn family news into a phone call for a parent or grandparent.\n\nTo connect, open kushalama, go to Connect, and tap Connect WhatsApp.";
+const HOW = "Hello! I'm kushalama. I turn family news into a phone call for a parent or grandparent.\n\nTo connect, open kushalama, go to Groups and platforms, and tap Connect WhatsApp.";
 const CODE = /^\s*(join kushalama\s+)?([0-9a-f]{10})\s*$/i;
 const CALL = { id: "call", title: "Make the call now" };
 const MB = 1024 * 1024;
