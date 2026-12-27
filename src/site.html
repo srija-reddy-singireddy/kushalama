@@ -5,52 +5,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3e6cb">
-<meta name="description" content="Kushalama turns your family's news into a short phone call in a grandparent's own language.">
+<meta name="description" content="Kushalama turns your family's news into a short phone call in a parent's or grandparent's own language. They can talk back, and you hear them.">
 <link rel="icon" href="/app-icon.svg">
 <link rel="preload" href="/baloo-tammudu-2-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<title>kushalama: the family chat, for the one who can't read it</title>
+<title>kushalama: family news for the ones who can't read your messages</title>
+<script>document.documentElement.classList.add("js")</script>
 <style>
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; unicode-range:U+0951-0952,U+0964-0965,U+0C00-0C7F,U+200C-200D,U+25CC; }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
-  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; }
+  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; --hold:#ffd27a; --ease:cubic-bezier(.2,.8,.2,1); }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
-  body { margin:0; background:var(--cream); color:var(--ink); font:1.125rem/1.55 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
-  h1, h2, h3 { font-family:"Baloo", "Anek Telugu", system-ui, sans-serif; line-height:1.05; margin:0; text-wrap:balance; }
-  h1 { font-size:clamp(2.7rem, 8.4vw, 4.6rem); font-weight:700; letter-spacing:-.02em; }
-  h2 { font-size:clamp(2.1rem, 5.6vw, 3.2rem); font-weight:700; letter-spacing:-.015em; }
-  h3 { font-size:1.5rem; font-weight:700; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:1.125rem/1.55 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; overflow-x:clip; }
+  h1, h2, h3 { font-family:"Baloo", "Anek Telugu", system-ui, sans-serif; line-height:1.02; margin:0; text-wrap:balance; }
+  h1 { font-size:clamp(2.75rem, 7.2vw, 5.4rem); font-weight:700; letter-spacing:-.03em; }
+  h2 { font-size:clamp(2.3rem, 6vw, 4.2rem); font-weight:700; letter-spacing:-.025em; }
+  h3 { font-size:1.6rem; font-weight:700; line-height:1.1; }
   p { margin:0; max-width:34rem; }
   a { color:inherit; }
+  button { font:inherit; color:inherit; cursor:pointer; }
   :focus-visible { outline:3px solid currentColor; outline-offset:3px; border-radius:6px; }
-  .wrap { width:min(68rem, 100% - 2.5rem); margin-inline:auto; }
-  section { padding:clamp(3.5rem, 9vw, 6.5rem) 0; }
-  .go { display:inline-grid; place-items:center; min-height:54px; padding:.7rem 1.6rem .5rem; border-radius:99px; background:var(--orange); color:var(--ink); font-weight:700; text-decoration:none; border:2px solid var(--orange); }
+  .wrap { width:min(72rem, 100% - 2.5rem); margin-inline:auto; }
+  section { padding:clamp(5rem, 11vw, 9rem) 0; scroll-margin-top:3rem; }
+  h2 + .lead { margin-top:1.2rem; }
+  .lead { font-size:1.28rem; line-height:1.45; }
+  .go { display:inline-grid; place-items:center; min-height:56px; padding:.7rem 1.7rem .5rem; border-radius:99px; background:var(--orange); color:var(--ink); font-weight:700; text-decoration:none; border:2px solid var(--orange); transition:transform .3s var(--ease), background .2s, border-color .2s, color .2s; }
   .go.line { background:none; border-color:currentColor; color:inherit; }
-  .go:hover { background:var(--ink); border-color:var(--ink); color:var(--cream); }
-  .tag { display:inline-block; padding:.22rem .65rem .05rem; border:1.5px solid currentColor; border-radius:99px; font-size:.92rem; font-weight:600; white-space:nowrap; }
-
-  .top { display:flex; align-items:center; justify-content:space-between; padding:1.2rem 0; }
-  .top img { display:block; width:9.5rem; }
-  .top a:last-child { font-weight:600; padding:.7rem 0; }
-
-  .hero { padding-top:clamp(1.5rem, 5vw, 4rem); }
-  .hero .wrap { display:grid; gap:3rem; justify-items:center; }
-  .pitch { display:grid; gap:1.4rem; }
-  .pitch .lead { font-size:1.28rem; line-height:1.45; }
+  .go:hover { background:var(--ink); border-color:var(--ink); color:var(--cream); transform:translateY(-3px); }
+  .go:active { transform:none; }
   .acts { display:flex; flex-wrap:wrap; gap:.8rem; }
-  .now { color:var(--soft); }
+  .tag { display:inline-block; padding:.18rem .6rem .02rem; border:1.5px solid currentColor; border-radius:99px; font-size:.88rem; font-weight:600; white-space:nowrap; }
 
-  .handset { width:min(18.5rem, 100%); background:var(--ink); border-radius:2.6rem 2.6rem 3.4rem 3.4rem; padding:1.1rem 1.1rem 1.7rem; color:var(--cream); }
+  /* Things rise into place as they are reached. Without scripts they are simply there. */
+  .js .rise { opacity:0; transform:translateY(2.4rem); transition:opacity .8s var(--ease), transform .9s var(--ease); transition-delay:calc(var(--i, 0) * 90ms); }
+  .js .rise.in { opacity:1; transform:none; }
+
+  .bar { position:sticky; top:0; z-index:9; background:color-mix(in srgb, var(--cream) 88%, transparent); backdrop-filter:blur(10px); }
+  .bar .wrap { display:flex; align-items:center; gap:1.6rem; min-height:4.4rem; }
+  .bar img { display:block; width:8.8rem; }
+  .bar nav { display:none; gap:1.6rem; margin-left:auto; }
+  .bar nav a { text-decoration:none; font-weight:600; padding:.6rem 0; } .bar nav a:hover { text-decoration:underline; text-underline-offset:.3em; }
+  .bar .in-link { margin-left:auto; min-height:44px; padding:.35rem 1.2rem .2rem; background:var(--ink); border-color:var(--ink); color:var(--cream); }
+  .bar .in-link:hover { background:var(--orange); border-color:var(--orange); color:var(--ink); }
+
+  .hero { padding:clamp(2rem, 5vw, 4.5rem) 0 clamp(4rem, 9vw, 7rem); overflow:clip; }
+  .hero .wrap { display:grid; gap:3.5rem; justify-items:center; }
+  .pitch { display:grid; gap:1.6rem; }
+  h1 span { display:block; }
+  h1 .second { color:var(--orange); }
+  .js h1 span, .js .pitch > :not(h1) { animation:up 1s var(--ease) both; }
+  .js h1 .second { animation-delay:.18s; } .js .pitch > p { animation-delay:.34s; } .js .pitch > .acts { animation-delay:.46s; }
+  @keyframes up { from { opacity:0; transform:translateY(2.2rem); } }
+
+  .scene { position:relative; width:min(19rem, 100%); }
+  .scene::before, .scene::after { content:""; position:absolute; inset:14% -14% 6%; border:2px solid var(--orange); border-radius:50%; opacity:0; animation:ring 3.4s ease-out infinite; }
+  .scene::after { animation-delay:1.7s; }
+  @keyframes ring { 0% { transform:scale(.7); opacity:.7; } 100% { transform:scale(1.35); opacity:0; } }
+  .drift { position:absolute; z-index:2; width:max-content; max-width:12rem; padding:.55rem .85rem .4rem; border-radius:1rem 1rem 1rem .25rem; background:#fff; box-shadow:0 10px 30px #5b3a1424; font-size:.98rem; line-height:1.3; animation:float 5s ease-in-out infinite alternate; }
+  .drift.a { top:-1.6rem; left:-6rem; } .drift.b { top:40.5%; right:-5rem; border-radius:1rem 1rem .25rem; animation-delay:-2s; } .drift.c { bottom:-1.4rem; left:-5rem; animation-delay:-3.4s; }
+  @keyframes float { from { translate:0 -.5rem; } to { translate:0 .6rem; } }
+  .handset { position:relative; z-index:1; background:var(--ink); border-radius:2.6rem 2.6rem 3.4rem 3.4rem; padding:1.1rem 1.1rem 1.7rem; color:var(--cream); box-shadow:0 30px 60px #5b3a1433; rotate:3deg; }
   .ear { width:3.6rem; height:.4rem; border-radius:9px; background:#5b5145; margin:.2rem auto 1rem; }
   .screen { height:14.2rem; background:var(--paper); color:var(--ink); border-radius:1rem; padding:.9rem 1rem; display:flex; flex-direction:column; }
   .screen small { color:var(--soft); font-size:.92rem; }
   .screen .te { font-size:1.22rem; font-weight:600; line-height:1.4; margin-top:.5rem; }
   .screen .en { margin-top:.35rem; line-height:1.35; }
-  .bar { margin-top:auto; height:6px; border-radius:9px; background:#e3d5b6; overflow:hidden; }
-  .bar i { display:block; height:100%; width:0; background:var(--orange); }
-  .play { display:grid; place-items:center; width:5.2rem; height:5.2rem; margin:1.2rem auto; border:0; border-radius:50%; background:var(--orange); color:var(--ink); cursor:pointer; }
+  .meter { margin-top:auto; height:6px; border-radius:9px; background:#e3d5b6; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--orange); }
+  .play { display:grid; place-items:center; width:5.2rem; height:5.2rem; margin:1.2rem auto; border:0; border-radius:50%; background:var(--orange); color:var(--ink); transition:transform .3s var(--ease); }
+  .play:hover { transform:scale(1.07); }
   .play:focus-visible { outline-color:var(--cream); border-radius:50%; }
   .play svg { width:2.3rem; height:2.3rem; fill:currentColor; }
   .play .stop, .play[aria-pressed=true] .start { display:none; }
@@ -58,158 +82,231 @@
   .keys { display:grid; grid-template-columns:repeat(3, 1fr); gap:.5rem .7rem; }
   .keys b { display:grid; place-items:center; height:2.3rem; padding-top:.25rem; border-radius:.8rem; background:#38312a; font:600 1.15rem "Baloo", sans-serif; }
 
-  .steps ol { list-style:none; counter-reset:step; margin:2.6rem 0 0; padding:0; display:grid; gap:2.4rem; }
-  .steps li { counter-increment:step; display:grid; gap:.5rem; align-content:start; }
-  .steps li::before { content:counter(step); font:700 3.6rem/1 "Baloo", sans-serif; }
-  .steps .tag { justify-self:start; }
+  .who { background:var(--paper); }
+  .who ul { list-style:none; margin:3.2rem 0 0; padding:0; display:grid; gap:1.2rem; }
+  .who li { display:grid; gap:.5rem; align-content:start; padding:1.6rem; border-radius:1.6rem; background:var(--cream); transition:opacity .8s var(--ease), transform .9s var(--ease), background .3s; }
+  .pic { display:grid; place-items:center; height:9rem; margin-bottom:.6rem; border-radius:1rem; background:var(--paper); overflow:hidden; font:700 4.6rem/1 "Baloo", "Anek Telugu", sans-serif; }
+  .pic.blur span { animation:blur 4s ease-in-out infinite alternate; } @keyframes blur { from { filter:blur(0); } to { filter:blur(9px); opacity:.6; } }
+  .pic.grow span { animation:grow 4s ease-in-out infinite alternate; } @keyframes grow { from { font-size:1rem; } to { font-size:5.4rem; } }
+  .pic.pad { grid-template-columns:repeat(3, 2.3rem); place-content:center; gap:.4rem; font-size:1.2rem; }
+  .pic.pad i { display:grid; place-items:center; width:2.3rem; height:2rem; padding-top:.2rem; border-radius:.6rem; background:var(--ink); color:var(--cream); font-style:normal; animation:tap 3.6s infinite; animation-delay:calc(var(--n) * .4s); }
+  @keyframes tap { 0%, 12%, 100% { background:var(--ink); color:var(--cream); } 6% { background:var(--orange); color:var(--ink); } }
+  .pic.swap { font-size:2.4rem; } .pic.swap span { grid-area:1 / 1; animation:swap 5s ease-in-out infinite; } .pic.swap span + span { animation-delay:-2.5s; }
+  @keyframes swap { 0%, 40% { opacity:1; transform:none; } 50%, 90% { opacity:0; transform:translateY(-1rem); } 91% { transform:translateY(1rem); } 100% { opacity:1; transform:none; } }
 
-  .status { background:var(--paper); }
-  .status h2 + p { margin-top:1rem; }
-  .status .groups { display:grid; gap:2.6rem; margin-top:2.4rem; }
-  .status h3 { display:flex; align-items:center; gap:.6rem; padding-bottom:.6rem; border-bottom:3px solid var(--ink); }
-  .status h3::before { content:""; width:.85rem; height:.85rem; margin-top:-.3rem; border:3px solid var(--ink); border-radius:50%; }
-  .status .works h3::before { background:var(--orange); border-color:var(--orange); }
-  .status .testing h3::before { background:linear-gradient(90deg, var(--orange) 50%, transparent 50%); border-color:var(--orange); }
-  .status ul { list-style:none; margin:0; padding:0; }
-  .status li { padding:.75rem 0; border-bottom:1px solid #e3d5b6; line-height:1.4; }
-  .status b { display:block; }
+  /* One piece of news, start to finish. The stage stays still while the page scrolls past it. */
+  .story { padding:0; background:var(--ink); color:var(--cream); }
+  .story .head { padding:clamp(5rem, 11vw, 9rem) 0 2rem; }
+  .stage { display:none; }
+  .caps { list-style:none; counter-reset:n; margin:0; padding:1rem 0 5rem; display:grid; gap:2.6rem; }
+  .caps li { counter-increment:n; display:grid; gap:.6rem; align-content:start; }
+  .caps li::before { content:counter(n); font:700 1.3rem/1 "Baloo", sans-serif; display:grid; place-items:center; width:2.6rem; height:2.6rem; padding-top:.25rem; margin-bottom:.5rem; border-radius:50%; background:var(--orange); color:var(--ink); }
+  .caps h3 { font-size:clamp(1.8rem, 4.4vw, 3rem); }
+  .caps p { color:#dccfb2; }
+  .caps .tag { justify-self:start; }
+  .live { height:620vh; }
+  .live .pin { position:sticky; top:0; height:100vh; height:100svh; display:grid; grid-template-rows:minmax(0, 1.25fr) minmax(0, 1fr); gap:1rem; padding:5.4rem 0 2.4rem; overflow:clip; }
+  .live .stage { display:block; position:relative; min-height:0; }
+  .live .caps { position:relative; display:block; padding:0; }
+  .live .caps li { position:absolute; inset:0; opacity:0; visibility:hidden; transform:translateY(2rem); transition:opacity .16s, transform .3s, visibility .16s; }
+  .live .caps li.on { opacity:1; visibility:visible; transform:none; transition:opacity .45s .16s, transform .7s var(--ease) .16s, visibility 0s .16s; }
+  .live .caps li.past { transform:translateY(-2rem); }
+  .track { display:none; }
+  .live .track { display:block; position:absolute; left:0; right:0; bottom:1.2rem; height:4px; border-radius:9px; background:#4a4136; overflow:hidden; }
+  .track i { display:block; height:100%; background:var(--orange); transform-origin:left; transform:scaleX(var(--p, 0)); }
 
-  .sort { background:var(--ink); color:var(--cream); }
-  .sort h2 + p { margin-top:1rem; }
-  .sort ul { list-style:none; margin:2.4rem 0 0; padding:0; }
-  .sort li { display:grid; gap:.15rem; padding:.9rem 0; border-top:1px solid #4a4136; }
-  .sort li span { font-weight:600; }
-  .sort .skip { color:#b5a78c; }
-  .sort .skip span { font-weight:400; }
-  .sort .read span { color:#ff8a5f; }
-  .sort .ask span { color:#ffd27a; }
+  .chat, .paper, .ringing, .back { position:absolute; inset:0; margin:auto; width:min(25rem, 100%); }
+  .chat { display:grid; gap:.45rem; align-content:center; }
+  .msg { justify-self:start; max-width:88%; padding:.5rem .85rem .35rem; border-radius:1rem 1rem 1rem .25rem; background:var(--paper); color:var(--ink); font-size:clamp(.85rem, 1.9svh, 1.02rem); line-height:1.3; transition:opacity .6s, transform .8s var(--ease), background .5s, max-height .7s var(--ease), padding .7s, margin .7s; max-height:6rem; overflow:hidden; }
+  .msg b { display:block; font-size:.82em; color:#a8330b; }
+  .msg:nth-child(even) { justify-self:end; border-radius:1rem 1rem .25rem; }
+  .msg em { display:block; max-height:0; overflow:hidden; font-style:normal; font-weight:700; font-size:.85em; transition:max-height .5s; }
+  .live[data-step="1"] .skip { opacity:.22; transform:scale(.95); text-decoration:line-through; }
+  .live[data-step="2"] .skip { opacity:0; max-height:0; padding-block:0; margin-bottom:-.45rem; }
+  .live[data-step="2"] .ask { background:var(--hold); transform:scale(1.05); } .live[data-step="2"] .ask em { max-height:2rem; }
+  .live:is([data-step="3"], [data-step="4"], [data-step="5"]) .chat { opacity:0; transform:scale(.7) translateY(-3rem); }
+  .chat, .paper, .ringing, .back { transition:opacity .3s, transform .8s var(--ease); }
+  .live[data-step="3"] .paper, .live[data-step="4"] .ringing, .live[data-step="5"] .back { transition-delay:.25s; }
+  .paper, .ringing, .back { display:grid; place-content:center; justify-items:center; opacity:0; transform:translateY(3rem) scale(.92); pointer-events:none; }
+  .live[data-step="3"] .paper, .live[data-step="4"] .ringing, .live[data-step="5"] .back { opacity:1; transform:none; }
+  .live[data-step="4"] .paper, .live[data-step="5"] .paper, .live[data-step="5"] .ringing { transform:translateY(-3rem) scale(.92); }
+  .paper div { padding:1.5rem 1.6rem 1.2rem; border-radius:1.4rem; background:var(--paper); color:var(--ink); }
+  .paper .te { font-size:clamp(1.15rem, 3.2svh, 1.6rem); font-weight:600; line-height:1.45; }
+  .paper .te span { opacity:0; transition:opacity .4s; transition-delay:calc(var(--w) * .16s + .3s); } .live[data-step="3"] .paper .te span { opacity:1; }
+  .paper .en { margin-top:.8rem; color:var(--soft); }
+  .mobile { position:relative; display:grid; place-items:center; width:clamp(8.5rem, 27svh, 13rem); aspect-ratio:.62; border-radius:1.8rem; background:var(--orange); color:var(--ink); text-align:center; font:700 1.5rem/1.15 "Baloo", sans-serif; }
+  .mobile small { display:block; font:500 1rem/1.3 "Anek Telugu", sans-serif; }
+  .mobile::before, .mobile::after { content:""; position:absolute; inset:0; border:3px solid var(--orange); border-radius:inherit; opacity:0; }
+  .live[data-step="4"] .mobile { animation:shake 1.5s infinite; }
+  .live[data-step="4"] .mobile::before, .live[data-step="4"] .mobile::after { animation:pulse 1.5s ease-out infinite; } .live[data-step="4"] .mobile::after { animation-delay:.4s; }
+  @keyframes shake { 0%, 50%, 100% { rotate:0deg; } 5%, 15%, 25%, 35%, 45% { rotate:-3deg; } 10%, 20%, 30%, 40% { rotate:3deg; } }
+  @keyframes pulse { from { transform:none; opacity:.8; } to { transform:scale(1.45); opacity:0; } }
+  .wave { display:flex; align-items:center; gap:.32rem; height:clamp(4rem, 13svh, 7rem); margin-bottom:1rem; }
+  .wave i { width:.42rem; height:100%; border-radius:9px; background:var(--orange); transform:scaleY(.15); } .live[data-step="5"] .wave i { animation:talk 1s ease-in-out infinite alternate; animation-delay:calc(var(--n) * -.17s); }
+  @keyframes talk { from { transform:scaleY(.12); } to { transform:scaleY(var(--h)); } }
+  .back .te { font-size:clamp(1.1rem, 3svh, 1.45rem); font-weight:600; text-align:center; line-height:1.4; } .back .en { margin-top:.5rem; text-align:center; color:#dccfb2; }
 
-  .tongues ul { list-style:none; display:flex; flex-wrap:wrap; gap:.3rem 1.8rem; margin:1.6rem 0 0; padding:0; font-size:clamp(1.6rem, 4.6vw, 2.5rem); line-height:1.5; }
-  .tongues h2 + p { margin-top:1rem; }
-  .tongues button { min-height:44px; padding:.2rem 0 0; border:0; border-bottom:6px solid transparent; background:none; color:inherit; font:inherit; font-weight:600; cursor:pointer; }
-  .tongues button:hover { border-color:#d8c49b; }
-  .tongues button[aria-pressed=true] { border-color:var(--orange); }
-  .said { min-height:6.5em; margin-top:1.4rem; font-size:1.2rem; }
+  .does ul.tiles { list-style:none; margin:3.2rem 0 0; padding:0; display:grid; gap:1.2rem; }
+  .tiles > li { position:relative; display:flex; flex-direction:column; gap:.7rem; padding:1.8rem; border-radius:1.8rem; background:var(--paper); overflow:hidden; }
+  .tiles .dark { background:var(--ink); color:var(--cream); } .tiles .hot { background:var(--orange); } .tiles .sun { background:var(--hold); }
+  .tiles .tag { align-self:flex-start; margin-top:auto; }
+  .ways { display:flex; flex-wrap:wrap; gap:.5rem; margin:.6rem 0 0; padding:0; list-style:none; }
+  .ways li { padding:.5rem 1rem .3rem; border-radius:99px; background:var(--cream); font-weight:600; } .ways .soon { background:none; box-shadow:inset 0 0 0 1.5px #b9a988; }
+  .ways + p { font-size:1rem; color:var(--soft); }
+  .clock { align-self:center; width:9rem; height:9rem; border:5px solid currentColor; border-radius:50%; position:relative; margin:.4rem 0; }
+  .clock i { position:absolute; left:50%; bottom:50%; width:5px; margin-left:-2.5px; border-radius:9px; background:currentColor; transform-origin:bottom; } .clock i:first-child { height:2.2rem; rotate:180deg; } .clock i:last-child { height:3.2rem; background:var(--orange); animation:tick 9s linear infinite; }
+  @keyframes tick { to { rotate:360deg; } }
+  .cert { display:block; width:min(15rem, 100%); align-self:center; border-radius:.6rem; box-shadow:0 12px 26px #5b3a1430; rotate:-3deg; transition:rotate .5s var(--ease); } li:hover > .cert { rotate:0deg; }
 
-  .private dl { display:grid; gap:1.8rem 3rem; margin:2.4rem 0 0; }
-  .private dt { font-weight:700; font-size:1.2rem; }
-  .private dd { margin:.2rem 0 0; max-width:32rem; }
+  .tongues { background:var(--paper); overflow:clip; }
+  .tongues ul { list-style:none; display:flex; flex-wrap:wrap; gap:.3rem 2rem; margin:2.4rem 0 0; padding:0; font-size:clamp(1.9rem, 5.6vw, 3.7rem); line-height:1.45; }
+  .tongues button { min-height:44px; padding:.2rem 0 0; border:0; border-bottom:6px solid transparent; background:none; font-weight:600; transition:color .2s, border-color .2s; }
+  .tongues button:hover { color:#a8330b; }
+  .tongues button[aria-pressed=true] { color:#a8330b; border-color:var(--orange); }
+  .said { min-height:8em; margin-top:1.6rem; font-size:1.2rem; max-width:46rem; }
 
-  .join { background:var(--orange); }
-  .join .wrap { display:grid; gap:1.4rem; justify-items:start; }
+  .private .cards { display:grid; gap:0 3.5rem; margin:3rem 0 0; }
+  .private .cards > div { padding:1.5rem 0; border-top:2px solid var(--ink); }
+  .private dt { font:700 1.45rem/1.15 "Baloo", sans-serif; }
+  .private dd { margin:.45rem 0 0; max-width:32rem; }
+  .private .more { margin-top:1.6rem; font-weight:600; }
+
+  .team { background:var(--paper); }
+  .team .wrap { display:grid; gap:2.6rem; }
+  .me { display:grid; gap:1.4rem; justify-items:start; padding:clamp(1.6rem, 5vw, 3rem); border-radius:2rem; background:var(--cream); }
+  .face { display:grid; place-items:center; width:8.5rem; height:8.5rem; padding-top:.8rem; border-radius:50%; background:var(--orange); font:700 5rem/1 "Baloo", sans-serif; }
+  .me p { margin-top:.6rem; }
+  .me .job { font-weight:600; margin-top:.2rem; }
+
+  .join { background:var(--orange); position:relative; overflow:clip; }
+  .join .wrap { display:grid; gap:1.5rem; justify-items:start; }
   .join .go { background:var(--ink); border-color:var(--ink); color:var(--cream); }
   .join .go.line { background:none; color:var(--ink); }
   .join .go:hover { background:var(--cream); border-color:var(--cream); color:var(--ink); }
-  footer { padding:2.2rem 0; background:var(--ink); color:var(--cream); }
-  footer .wrap { display:flex; flex-wrap:wrap; gap:1rem 2rem; align-items:center; justify-content:space-between; }
-  footer img { display:block; width:8rem; }
+  .now { font-size:1rem; }
 
+  @media (max-width:51.99rem) { .drift { max-width:9.5rem; font-size:.88rem; } .drift.a { left:-1.4rem; top:-2.2rem; } .drift.b { right:-1.4rem; top:43%; } .drift.c { left:-1.4rem; bottom:-1.6rem; } .scene { width:min(17rem, 82%); } }
+  @media (min-width:40rem) { .who ul { grid-template-columns:1fr 1fr; } .private .cards { grid-template-columns:1fr 1fr; } }
   @media (min-width:52rem) {
-    .hero .wrap { grid-template-columns:1.25fr 1fr; align-items:center; }
-    .steps ol { grid-template-columns:repeat(3, 1fr); gap:3rem; }
-    .status .groups { grid-template-columns:repeat(3, 1fr); gap:3rem; }
-    .sort li { grid-template-columns:7rem 1fr auto; gap:1.5rem; align-items:baseline; }
-    .private dl { grid-template-columns:1fr 1fr; }
+    .bar nav { display:flex; } .bar .in-link { margin-left:0; }
+    .hero .wrap { grid-template-columns:1.35fr 1fr; align-items:center; }
+    .who ul { grid-template-columns:repeat(4, 1fr); }
+    .live .pin { grid-template:minmax(0, 1fr) / 1fr 1.1fr; gap:4rem; padding:5rem 0; } .live .stage { order:2; }
+    .live .caps li { align-content:center; }
+    .chat, .paper, .ringing, .back { width:min(31rem, 100%); } .msg { font-size:clamp(.95rem, 2.2svh, 1.2rem); } .paper .te { font-size:1.9rem; }
+    .big .ways { gap:.7rem; font-size:1.3rem; }
+    .does ul.tiles { grid-template-columns:repeat(6, 1fr); } .tiles > li { grid-column:span 2; min-height:21rem; } .tiles > .big { grid-column:span 4; }
+    .team .wrap { grid-template-columns:1fr 1.3fr; align-items:center; } .me { grid-template-columns:auto 1fr; align-items:center; gap:2.2rem; }
   }
-  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+  @media (prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+    .js .rise { opacity:1; transform:none; }
+    .pic.swap span + span { display:none; }
+  }
 </style>
 </head>
 <body>
-<header class="wrap top">
-  <a href="/"><img src="/wordmark.svg" alt="kushalama"></a>
-  <a href="/app">Sign in</a>
+<header class="bar">
+  <div class="wrap">
+    <a href="/"><img src="/wordmark.svg" alt="kushalama"></a>
+    <nav aria-label="Main"><a href="#how">How it works</a><a href="#languages">Languages</a><a href="#privacy">Privacy</a><a href="/support">Support</a></nav>
+    <a class="go in-link" href="/app">Sign in</a>
+  </div>
 </header>
 
 <main>
 <section class="hero">
   <div class="wrap">
     <div class="pitch">
-      <h1>The family chat, for the one who can't read it.</h1>
-      <p class="lead">Kushalama turns your family's news into a short phone call in a grandparent's own language. They can talk back, and you hear them.</p>
+      <h1><span>They can't read your messages.</span> <span class="second">They can still be part of your day.</span></h1>
+      <p class="lead">Kushalama turns your family's news into a short phone call in a parent's or grandparent's own language. They can talk back, and you hear them.</p>
       <div class="acts"><a class="go" href="/app">Start your family</a><a class="go line" href="/sample">Try a sample family</a></div>
-      <p class="now">Bulletins work today in ten languages. Phone calls are being tested.</p>
     </div>
-    <div class="handset">
-      <div class="ear"></div>
-      <div class="screen">
-        <small id="label">Hear a sample, with subtitles</small>
-        <div class="te" id="te" lang="te">కుశలమా?</div>
-        <div class="en" id="en">Are you well? Press the orange button.</div>
-        <div class="bar"><i id="bar"></i></div>
-      </div>
-      <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play the sample bulletin">
-        <svg class="start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg>
-        <svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
-      </button>
-      <div class="keys" aria-hidden="true"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>*</b><b>0</b><b>#</b></div>
-    </div>
-  </div>
-</section>
-
-<section class="steps" style="padding-top:0">
-  <div class="wrap">
-    <h2>How it works</h2>
-    <ol>
-      <li><h3>Your family shares news</h3><p>A message, a photo, or your WhatsApp group's exported chat. Everyone joins with one link.</p><span class="tag">Working</span></li>
-      <li><h3>Kushalama finds what matters</h3><p>It skips the good mornings and forwards, and turns the real news into simple, spoken words.</p><span class="tag">Working</span></li>
-      <li><h3>The phone rings</h3><p>Any phone works, even one with buttons. They listen, talk after the beep, and the family hears the reply.</p><span class="tag">Being tested</span></li>
-    </ol>
-  </div>
-</section>
-
-<section class="status">
-  <div class="wrap">
-    <h2>What works today</h2>
-    <p>Kushalama is new. Here is exactly how far each part has got.</p>
-    <div class="groups">
-      <div class="works">
-        <h3>Working</h3>
-        <ul>
-          <li><b>News filter</b>Picks out real news, and holds anything sensitive for a person.</li>
-          <li><b>Ten languages</b>Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia, in casual, spoken words.</li>
-          <li><b>Photos</b>Describes a photo, and reads the words on a certificate or an invitation.</li>
-          <li><b>Sample family</b>Look around a made-up family without signing in.</li>
-          <li><b>WhatsApp chat upload</b>Export the group's chat and upload it. Tried with sample chats so far.</li>
-        </ul>
-      </div>
-      <div class="testing">
-        <h3>Being tested</h3>
-        <ul>
-          <li><b>Phone calls</b>Built, but not tried on a real phone yet.</li>
-          <li><b>Spoken replies</b>Built, but not tried on a real call yet.</li>
-          <li><b>Voice notes</b>Built, but not tried with a real family's voice notes yet.</li>
-          <li><b>Telegram groups</b>Built, but not tried in a real group yet.</li>
-          <li><b>Texting us on WhatsApp</b>Built, but not tried with a real number yet.</li>
-          <li><b>Instagram reels</b>Built, but not tried with a real account yet.</li>
-        </ul>
+    <div class="scene">
+      <div class="drift a" aria-hidden="true">Meena won first prize in drawing!</div>
+      <div class="drift b" aria-hidden="true">Tickets dorikayi 🎉</div>
+      <div class="drift c" aria-hidden="true">Naaku kotha job vachindi!</div>
+      <div class="handset">
+        <div class="ear"></div>
+        <div class="screen">
+          <small id="label">Hear a sample, with subtitles</small>
+          <div class="te" id="te" lang="te">కుశలమా?</div>
+          <div class="en" id="en">Are you well? Press the orange button.</div>
+          <div class="meter"><i id="bar"></i></div>
+        </div>
+        <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play the sample bulletin">
+          <svg class="start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg>
+          <svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+        <div class="keys" aria-hidden="true"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>*</b><b>0</b><b>#</b></div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="sort">
+<section class="who">
   <div class="wrap">
-    <h2>Eight messages, three ready to share</h2>
-    <p>This is what Kushalama did with our made-up sample chat. When it isn't sure, it asks a person.</p>
+    <h2 class="rise">Everyone sends messages now. Not everyone can read them.</h2>
+    <p class="lead rise">The people who raised us hear about the exam, the new job and the baby's first steps last, or never. Kushalama is for them.</p>
     <ul>
-      <li class="skip"><b>Suresh</b>Good morning all 🌞🌹<span>Skipped</span></li>
-      <li class="skip"><b>Suresh</b>Forwarded: Drinking warm water with jeera every morning cures 14 diseases!!<span>Skipped</span></li>
-      <li class="read"><b>Lakshmi</b>Meena won first prize in drawing!<span>Read out</span></li>
-      <li class="skip"><b>Kavya</b>Super Meena! 👏<span>Skipped</span></li>
-      <li class="read"><b>Anil</b>Naaku kotha job vachindi! Hyderabad lo, January lo join avtunna<span>Read out</span></li>
-      <li class="ask"><b>Padma</b>Naa BP konchem ekkuva undi, amma ki cheppakandi<span>Waits for a person</span></li>
-      <li class="read"><b>Ramesh</b><div lang="te">మేము ఈ ఆదివారం తిరుపతి వెళ్తున్నాం. టికెట్లు దొరికాయి.</div><span>Read out</span></li>
-      <li class="skip"><b>Kavya</b>wifi password enti<span>Skipped</span></li>
+      <li class="rise" style="--i:0"><div class="pic blur" aria-hidden="true"><span lang="te">అఆ</span></div><h3>They never learnt to read</h3><p>A phone call needs no letters at all.</p></li>
+      <li class="rise" style="--i:1"><div class="pic grow" aria-hidden="true"><span>Aa</span></div><h3>The screen is too small now</h3><p>Nothing to squint at, scroll or tap.</p></li>
+      <li class="rise" style="--i:2"><div class="pic pad" aria-hidden="true"><i style="--n:0">1</i><i style="--n:5">2</i><i style="--n:3">3</i><i style="--n:7">4</i><i style="--n:1">5</i><i style="--n:4">6</i></div><h3>Their phone has buttons</h3><p>Any phone that rings will do. No app and no internet.</p></li>
+      <li class="rise" style="--i:3"><div class="pic swap" aria-hidden="true"><span>Good news!</span><span lang="te">శుభవార్త!</span></div><h3>The chat is in English</h3><p>They hear it the way people talk at home.</p></li>
     </ul>
   </div>
 </section>
 
-<section class="tongues">
+<section class="story" id="how">
+  <div class="wrap head"><h2 class="rise">From a pile of messages to a phone that rings</h2></div>
+  <div id="story">
+    <div class="pin wrap">
+      <div class="stage" aria-hidden="true">
+        <div class="chat">
+          <div class="msg skip"><b>Suresh</b>Good morning all 🌞🌹</div>
+          <div class="msg keep"><b>Lakshmi</b>Meena won first prize in drawing!</div>
+          <div class="msg skip"><b>Kavya</b>Super Meena! 👏</div>
+          <div class="msg skip"><b>Suresh</b>Forwarded: Warm water with jeera cures 14 diseases!!</div>
+          <div class="msg ask"><b>Padma</b>Naa BP konchem ekkuva undi, amma ki cheppakandi<em>Waits for you to decide</em></div>
+          <div class="msg skip"><b>Kavya</b>wifi password enti</div>
+          <div class="msg keep"><b>Anil</b>Naaku kotha job vachindi! Hyderabad lo</div>
+        </div>
+        <div class="paper"><div><p class="te" lang="te"><span style="--w:0">డిస్ట్రిక్ట్</span> <span style="--w:1">డ్రాయింగ్</span> <span style="--w:2">కాంపిటీషన్‌లో</span> <span style="--w:3">మీనా</span> <span style="--w:4">ఫస్ట్</span> <span style="--w:5">ప్రైజ్</span> <span style="--w:6">గెలిచారు.</span></p><p class="en">Meena won first prize in the district drawing competition.</p></div></div>
+        <div class="ringing"><div class="mobile"><span>Ammamma<small>ringing…</small></span></div></div>
+        <div class="back"><div class="wave"><i style="--n:0;--h:0.4"></i><i style="--n:1;--h:0.7"></i><i style="--n:2;--h:0.5"></i><i style="--n:3;--h:1"></i><i style="--n:4;--h:0.6"></i><i style="--n:5;--h:0.85"></i><i style="--n:6;--h:0.45"></i><i style="--n:7;--h:0.9"></i><i style="--n:8;--h:0.65"></i><i style="--n:9;--h:1"></i><i style="--n:10;--h:0.5"></i><i style="--n:11;--h:0.75"></i><i style="--n:12;--h:0.95"></i><i style="--n:13;--h:0.55"></i><i style="--n:14;--h:0.8"></i><i style="--n:15;--h:0.4"></i></div><p class="te" lang="te">అబ్బా, చాలా సంతోషంగా ఉంది!</p><p class="en">“Wow, that is great news!”</p></div>
+      </div>
+      <ol class="caps">
+        <li><h3>Your family just keeps talking</h3><p>Type a message, add a photo or upload a WhatsApp chat you've exported. Nobody has to learn anything new.</p></li>
+        <li><h3>The noise drops away</h3><p>Good mornings, forwards and wifi passwords are skipped. If something good gets skipped, one tap brings it back.</p></li>
+        <li><h3>Hard news waits for a person</h3><p>Illness, a death or “don't tell her” is held until someone in the family decides. It can make mistakes, so listen before you call.</p></li>
+        <li><h3>News becomes something you'd say</h3><p>Short, casual words in their language, translated back and checked against what your family really wrote.</p></li>
+        <li><h3>Then the phone rings</h3><p>They pick up and listen. It says at the start that a computer is speaking, and nobody is called unless they've agreed.</p></li>
+        <li><h3>And they talk back</h3><p>They speak after the beep. You get their voice, the words and an English translation.</p><span class="tag">Being tested</span></li>
+      </ol>
+      <div class="track"><i></i></div>
+    </div>
+  </div>
+</section>
+
+<section class="does">
   <div class="wrap">
-    <h2>In the language they think in</h2>
-    <p>The same news, in ten languages. Tap one to hear it.</p>
-    <div id="tongues">
-    <ul>
+    <h2 class="rise">Built around their day, not yours</h2>
+    <ul class="tiles">
+      <li class="big rise"><h3>Share it however your family already does</h3><ul class="ways"><li>Type it</li><li>Add a photo</li><li>Upload an exported chat</li><li class="soon">Voice note</li><li class="soon">Text us on WhatsApp</li><li class="soon">Telegram group</li><li class="soon">Instagram reel</li></ul><p>The outlined ones are being tested.</p></li>
+      <li class="dark rise" style="--i:1"><div class="clock" aria-hidden="true"><i></i><i></i></div><h3>Calls at their time</h3><p>After morning tea, or before the evening serial. Never between 9 at night and 9 in the morning.</p></li>
+      <li class="rise"><img class="cert" src="/sample-certificate.png" alt="A made-up certificate for a drawing prize" loading="lazy"><h3>Photos they can hear</h3><p>It describes the picture, and reads the words on a certificate or invitation.</p></li>
+      <li class="hot rise" style="--i:1"><h3>One family, many languages</h3><p>Ammamma hears it in Telugu and Dadi in Hindi. It's the same news, on the same day.</p></li>
+      <li class="sun rise" style="--i:2"><h3>You always see what was said</h3><p>Every bulletin has its recording and its words, so nothing reaches them that you can't check.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="tongues" id="languages">
+  <div class="wrap">
+    <h2 class="rise">In the language they think in</h2>
+    <p class="lead rise">The same news, in ten languages. Tap one to hear it.</p>
+    <div id="tongues"><ul>
       <li><button type="button" data-code="te-IN" aria-pressed="false" aria-label="Hear it in Telugu" lang="te">తెలుగు</button></li>
       <li><button type="button" data-code="hi-IN" aria-pressed="false" aria-label="Hear it in Hindi" lang="hi">हिन्दी</button></li>
       <li><button type="button" data-code="ta-IN" aria-pressed="false" aria-label="Hear it in Tamil" lang="ta">தமிழ்</button></li>
@@ -220,38 +317,79 @@
       <li><button type="button" data-code="gu-IN" aria-pressed="false" aria-label="Hear it in Gujarati" lang="gu">ગુજરાતી</button></li>
       <li><button type="button" data-code="pa-IN" aria-pressed="false" aria-label="Hear it in Punjabi" lang="pa">ਪੰਜਾਬੀ</button></li>
       <li><button type="button" data-code="od-IN" aria-pressed="false" aria-label="Hear it in Odia" lang="or">ଓଡ଼ିଆ</button></li>
-    </ul>
-    </div>
+    </ul></div>
     <p id="said" class="said" aria-live="polite"></p>
   </div>
 </section>
 
-<section class="private">
+<section class="private" id="privacy">
   <div class="wrap">
-    <h2>Your family's news stays yours</h2>
-    <dl>
-      <div><dt>Hard news waits for a person</dt><dd>Anything it spots about illness, a death or "don't tell her" is held. Someone in the family decides.</dd></div>
-      <div><dt>Nobody is called without agreeing</dt><dd>You ask them first. Every bulletin starts by saying that a computer is speaking.</dd></div>
-      <div><dt>Other families can't see in</dt><dd>Each family can only open its own messages, photos and recordings.</dd></div>
-      <div><dt>Delete everything yourself</dt><dd>The person who created the family can remove every message, recording and phone number at any time.</dd></div>
-      <div><dt>Who reads your messages</dt><dd>A computer does, using Sarvam's language and voice services. What you share is sent to Sarvam for that.</dd></div>
-      <div><dt>We never ask for your WhatsApp login</dt><dd>One person uploads the exported chat. Kushalama only reads what your family gives it.</dd></div>
+    <h2 class="rise">Your family's news stays yours</h2>
+    <dl class="cards">
+      <div class="rise"><dt>You decide on hard news</dt><dd>Anything it spots about illness, a death or a secret is held. Only the person who shared it, or who created the family, can release it.</dd></div>
+      <div class="rise"><dt>Nobody is called without agreeing</dt><dd>You ask them first. Every bulletin starts by saying that a computer is speaking.</dd></div>
+      <div class="rise"><dt>Other families can't see in</dt><dd>Each family can only open its own messages, photos and recordings.</dd></div>
+      <div class="rise"><dt>Leave whenever you like</dt><dd>The person who created the family can delete every message, recording and phone number, straight away.</dd></div>
+      <div class="rise"><dt>We never ask for your logins</dt><dd>Not WhatsApp, Telegram or Instagram. Kushalama only reads what your family gives it.</dd></div>
+      <div class="rise"><dt>You know who handles it</dt><dd>A computer reads your messages, using Sarvam's language and voice services. We don't sell your news or show adverts.</dd></div>
     </dl>
+    <p class="more rise"><a href="/privacy">Read exactly what we keep, and how to delete it</a></p>
+  </div>
+</section>
+
+<section class="team" id="team">
+  <div class="wrap">
+    <div><h2 class="rise">Meet Team Kushalama</h2><p class="lead rise">It's a team of one.</p></div>
+    <div class="me rise"><div class="face" aria-hidden="true">S</div><div><h3>Srija</h3><p class="job">Designer, builder and first person to pick up</p><p>Srija's phone was the first one Kushalama ever rang.</p><p><a href="https://github.com/srija-reddy-singireddy" rel="noopener">Find Srija on GitHub</a></p></div></div>
   </div>
 </section>
 
 <section class="join">
   <div class="wrap">
-    <h2>Who should hear your news first?</h2>
-    <p>There's no password to remember.</p>
-    <div class="acts"><a class="go" href="/app">Start your family</a><a class="go line" href="/sample">Try a sample family</a></div>
+    <h2 class="rise">Who should hear your news first?</h2>
+    <p class="lead rise">Easy sign-on with your Google account. It won't take a minute.</p>
+    <div class="acts rise"><a class="go" href="/app">Start your family</a><a class="go line" href="/sample">Try a sample family</a></div>
+    <p class="now rise">We're opening calls slowly. For now, they only reach phones on our own list.</p>
   </div>
 </section>
 </main>
 
-<footer><div class="wrap"><img src="/wordmark-on-dark.svg" alt="kushalama"><span>The families shown here are made up, and the voice is computer-made.</span><a href="/privacy">Privacy</a></div></footer>
+{{footer}}
 
 <script type="module">
+// ---- Scrolling ----
+const seen = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }, { rootMargin:"0px 0px -10%" });
+for (const node of document.querySelectorAll(".rise")) seen.observe(node);
+
+const story = document.getElementById("story");
+const steps = [...story.querySelectorAll(".caps li")];
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+let waiting = false;
+function follow() {
+  waiting = false;
+  if (!story.classList.contains("live")) return;
+  const box = story.getBoundingClientRect();
+  const done = Math.min(1, Math.max(0, -box.top / (box.height - innerHeight)));
+  story.style.setProperty("--p", done);
+  const at = Math.min(steps.length - 1, Math.floor(done * steps.length));
+  if (story.dataset.step === String(at)) return;
+  story.dataset.step = at;
+  steps.forEach((s, i) => { s.classList.toggle("on", i === at); s.classList.toggle("past", i < at); });
+}
+// Someone who asked for less motion, or whose screen is too short for the stage, gets a plain list.
+function choose() {
+  const live = !calm.matches && innerHeight >= 520;
+  story.classList.toggle("live", live);
+  delete story.dataset.step;
+  follow();
+}
+choose();
+calm.onchange = choose;
+let tall = innerHeight >= 520;
+addEventListener("resize", () => { if (tall !== innerHeight >= 520) { tall = !tall; choose(); } else follow(); });
+addEventListener("scroll", () => { if (!waiting) { waiting = true; requestAnimationFrame(follow); } }, { passive:true });
+
+// ---- Sound ----
 // When each part of the sample starts, in seconds.
 const LINES = [
   [0, "నమస్కారం! నేను కంప్యూటర్‌ని మాట్లాడుతున్నా.", "Hello! This is a computer speaking."],

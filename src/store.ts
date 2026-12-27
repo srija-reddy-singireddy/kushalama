@@ -753,6 +753,13 @@ export class Store {
     return row!.code;
   }
 
+  /** Returns its number. */
+  async raiseTicket(kind: string, email: string, message: string): Promise<number> {
+    const [row] = await this.#db.system((query) => query<{ number: string }>(
+      "insert into public.support_tickets (kind, email, message) values ($1, $2, $3) returning number", [kind, email, message]));
+    return Number(row!.number);
+  }
+
   /** Deletes the family, everything in it and all its files. The caller checks it is the owner asking. */
   async deleteFamily(userId: string, familyId: string): Promise<void> {
     // The files go first. If that fails partway, the family is still there and can be deleted again.

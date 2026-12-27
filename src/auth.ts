@@ -30,7 +30,7 @@ export interface Auth {
   /** Which ways to sign in are switched on. */
   ways(): Promise<Ways>;
   googleUrl(returnTo: string, challenge: string): string;
-  finishGoogle(code: string, verifier: string): Promise<Session | null>;
+  finishGoogle(code: string, verifier: string, returnTo: string): Promise<Session | null>;
 }
 
 export class AuthError extends Error {
@@ -47,13 +47,22 @@ export function newVerifier(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
+/** The same Google client that Supabase has. */
+export interface GoogleClient {
+  id: string;
+  secret: string;
+}
+
 export class SupabaseAuth implements Auth {
   readonly #url: string;
   readonly #key: string;
   readonly #fetch: typeof fetch;
+  readonly #client: GoogleClient | undefined;
   #ways: { on: Ways; until: number } | undefined;
 
-  constructor(url: string, publishableKey: string, fetchImpl: typeof fetch = fetch) {
+  /** With `client`, Google sends people straight back here, so its page shows our address and not Supabase's. */
+  constructor(url: string, publishableKey: string, fetchImpl: typeof fetch = fetch, client?: GoogleClient) {
+    this.#client = client;
     this.#url = `${url}/auth/v1`;
     this.#key = publishableKey;
     this.#fetch = fetchImpl;
@@ -119,6 +128,12 @@ export class SupabaseAuth implements Auth {
   }
 
   googleUrl(returnTo: string, challenge: string): string {
+    if (this.#client) {
+      return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+        client_id: this.#client.id, redirect_uri: returnTo, response_type: "code", scope: "openid email profile",
+        code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account",
+      })}`;
+    }
     const query = new URLSearchParams({
       provider: "google", redirect_to: returnTo, code_challenge: challenge, code_challenge_method: "s256",
       // Always ask which Google account, so signing out is a way to switch.
@@ -127,7 +142,22 @@ export class SupabaseAuth implements Auth {
     return `${this.#url}/authorize?${query}`;
   }
 
-  finishGoogle(code: string, verifier: string) {
+  async finishGoogle(code: string, verifier: string, returnTo: string): Promise<Session | null> {
+    if (this.#client) {
+      const res = await this.#fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: this.#client.id, client_secret: this.#client.secret, redirect_uri: returnTo,
+          grant_type: "authorization_code", code, code_verifier: verifier,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.status === 400) return null;
+      if (!res.ok) throw new AuthError(res.status);
+      const { id_token } = (await res.json()) as { id_token: string };
+      // Supabase checks Google's signature, and finds or makes the same account as before.
+      return this.#session("/token?grant_type=id_token", { provider: "google", id_token });
+    }
     return this.#session("/token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
   }
 }

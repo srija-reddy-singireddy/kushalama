@@ -45,7 +45,7 @@ export interface AppOptions {
   limits: { person: number; site: number };
   now?: () => Date;
   /** The website's front page, and the page for families. */
-  pages: { site: string; app: string; privacy: string };
+  pages: { site: string; app: string; privacy: string; support: string };
   /** Files anyone may see, such as the logo, by path. */
   assets: Map<string, { body: Uint8Array<ArrayBuffer>; type: string }>;
 }
@@ -84,7 +84,7 @@ function tries(max: number, minutes: number) {
 const REFUSALS: Record<CallRefusal, string> = {
   "not agreed": "They haven't agreed to be called.",
   abroad: "Only Indian numbers can be called for now.",
-  testing: "Calls are still being tested, so only the test phone can be called.",
+  testing: "For now, only phones on our own list can be called.",
   "no recording": "This bulletin isn't in their language. Make a new one, and it will be.",
   "too soon": "They were called in the last two minutes. Wait a little first.",
   "too many": "That's all the calls for today. You can call again tomorrow.",
@@ -220,7 +220,7 @@ export function createApp(options: AppOptions): App {
     const code = url.searchParams.get("code");
     const verifier = readCookie(request, "verifier");
     cookies.push(cookie("verifier", "", 0));
-    const session = code && verifier ? await auth.finishGoogle(code, verifier) : null;
+    const session = code && verifier ? await auth.finishGoogle(code, verifier, `${publicUrl}/auth/callback`) : null;
     if (!session) return home("?signin=failed");
     await begin(session, cookies);
     return home();
@@ -579,6 +579,26 @@ export function createApp(options: AppOptions): App {
     return new Response("ok");
   }
 
+  // ---- Support ----
+
+  const ticketSent = { visitor: tries(5, 60), site: tries(100, 24 * 60) };
+
+  async function raiseTicket(form: FormData, visitor: string): Promise<string> {
+    const field = (name: string) => String(form.get(name) ?? "").trim();
+    const [kind, email, message] = [field("kind"), field("email"), field("message")];
+    if (!["help", "problem", "idea"].includes(kind)) throw new UserError("Choose what this is about.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new UserError("Check the email address. The answer goes there.");
+    if (!message) throw new UserError("Write a few words first.");
+    if (message.length > 4000) throw new UserError("That's too long. Keep it under 4,000 letters.");
+    // A hidden box that only programs fill in.
+    if (field("website")) throw new UserError("That couldn't be sent. Write to the address on the privacy page.");
+    ticketSent.visitor(visitor);
+    ticketSent.site("all");
+    const number = await store.raiseTicket(kind, email, message);
+    console.log(`New support ticket: KU-${number}`);
+    return `KU-${number}`;
+  }
+
   // ---- Routes ----
 
   const audio = (bytes: Uint8Array<ArrayBuffer> | null) => {
@@ -594,7 +614,7 @@ export function createApp(options: AppOptions): App {
   async function route(request: Request, cookies: string[], visitor: string): Promise<Response> {
     const { pathname } = new URL(request.url);
     const key = `${request.method} ${pathname}`;
-    const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app, "/privacy": pages.privacy } as Record<string, string>)[pathname];
+    const html = request.method === "GET" && ({ "/": pages.site, "/app": pages.app, "/sample": pages.app, "/privacy": pages.privacy, "/support": pages.support } as Record<string, string>)[pathname];
     if (html) return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (key === "GET /health") return new Response("ok");
     const asset = request.method === "GET" && assets.get(pathname);
@@ -611,6 +631,8 @@ export function createApp(options: AppOptions): App {
     if (request.method !== "GET" && request.headers.get("origin") !== origin) throw new UserError("Open the website and try again.", 403);
     const auths = /^POST \/auth\/(code|check|out)$/.exec(key);
     if (auths) return signIn(request, auths[1]!, cookies, visitor);
+
+    if (key === "POST /support") return Response.json({ number: await raiseTicket(await request.formData(), visitor) }, { status: 201 });
 
     if (!pathname.startsWith("/api/")) throw notFound();
     const person = await signedIn(request, cookies);

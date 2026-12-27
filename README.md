@@ -10,7 +10,7 @@ Made for the Sarvam Year-End Hackathon 2026, in the track "Call Family More".
 
 ## The problem
 
-Family news now lives in group chats. A grandparent who can't read them, or who has a phone with buttons, misses it. Someone has to remember to ring and pass it on, and the small things get lost between the good mornings and the forwards.
+Family news now arrives as messages. A grandparent who can't read them, or who has a phone with buttons, misses it. Someone has to remember to ring and pass it on, and the small things get lost between the good mornings and the forwards.
 
 They don't need another app. They need the phone to ring.
 
@@ -27,14 +27,14 @@ Every feature has a label that says how far it has got.
 | Photos                     | **Working**      | Describes a photo, and reads the words on certificates and invitations |
 | Sample family              | **Working**      | Open `/sample`. No sign-in needed                                      |
 | WhatsApp chat upload       | **Working**      | Tried with sample chats, not yet with a real family's                  |
-| Phone calls                | **Being tested** | Built, but no real phone has been called yet                           |
+| Phone calls                | **Working**      | A real phone has rung and played a bulletin. Test numbers only for now |
 | Spoken replies             | **Being tested** | Built, but not tried on a real call yet                                |
 | Voice notes                | **Being tested** | Built, but not tried with a real family's voice notes yet              |
 | Telegram groups            | **Being tested** | Built, but not tried in a real group yet                               |
 | Instagram reels            | **Being tested** | Built, but not tried with a real account yet                           |
 | Texting us on WhatsApp     | **Being tested** | Built, but not tried with a real number yet                            |
 
-**Calls, Telegram, Instagram and texting on WhatsApp have not been tested for real yet.**
+**Spoken replies, Telegram, Instagram and texting on WhatsApp have not been tested for real yet.**
 
 ## How it works
 
@@ -42,7 +42,7 @@ Every feature has a label that says how far it has got.
 2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped. Illness, death and "don't tell her" wait for someone in the family to decide.
 3. **It writes a short script** in the listener's language, the way people talk at home. The script is translated back and compared with the original news, so that a changed name or number is caught.
 4. **It reads the script aloud,** slowly. Every bulletin starts by saying that a computer is speaking.
-5. **The phone rings.** The listener hears the bulletin, then talks after the beep. _(Being tested)_
+5. **The phone rings.** The listener hears the bulletin, then talks after the beep.
 6. **The family hears the reply,** with the words written out and an English translation. _(Being tested)_
 
 ## Sarvam in each step
@@ -81,7 +81,7 @@ Each listener has their own language, so one family's news can go out in several
 
 ## Privacy and care
 
-- Only people who agreed can be called. While calls are being tested, they must also be on a short list of test numbers.
+- Only people who agreed can be called. For now, they must also be on a short list of test numbers.
 - At most three calls per family a day, ten from the whole site, and none from 9 PM to 9 AM India time.
 - A cloned voice is only ever used for the one family it belongs to. Everyone else hears a stock voice.
 - Each family can only open its own messages, photos and recordings. The database enforces this, not only the website.
@@ -132,6 +132,6 @@ All the families, names and messages in this repo are made up.
 
 ## What's next
 
-- Ring a real phone, and hear a real reply.
+- Hear a real reply on a real call.
 - Ask native speakers to listen to every language.
 - Try Telegram, Instagram and WhatsApp messages with real accounts.

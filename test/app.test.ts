@@ -117,7 +117,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
       }) as typeof fetch,
     }),
     voiceFor,
-    secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>", privacy: "<p>privacy</p>" }, assets: new Map(),
+    secret: "s", publicUrl: BASE, limits, pages: { site: "<p>site</p>", app: "<p>app</p>", privacy: "<p>privacy</p>", support: "<p>support</p>" }, assets: new Map(),
   });
   const raw = (method: string, path: string, body?: FormData, headers: Record<string, string> = {}, visitor?: string) =>
     app.fetch(new Request(path.startsWith("http") ? path : BASE + path, { method, headers, ...(body ? { body } : {}) }), visitor);
@@ -439,7 +439,7 @@ test("the website, the family page and the sample open without signing in", asyn
   assert.equal(await (await raw("GET", "/")).text(), "<p>site</p>");
   assert.equal(await (await raw("GET", "/sample")).text(), "<p>app</p>");
   assert.equal(await (await raw("GET", "/privacy")).text(), "<p>privacy</p>");
-  assert.ok(!readPages("a@b.test").privacy.includes("{{"), "the contact address is filled in everywhere");
+  assert.ok(Object.values(readPages("a@b.test")).every((html) => !/\{\{\w+\}\}/.test(html)), "the contact address and footer are filled in everywhere");
   assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
 });
 
@@ -549,7 +549,7 @@ test("calls keep to the hours, the daily limit and the test phone, however they 
   setTime("18:29");
   await callDue();
   assert.equal(dials.length, 0, "not their time yet");
-  assert.match(await call(thatha), /test phone/);
+  assert.match(await call(thatha), /on our own list/);
   assert.match(await call(peddamma), /Indian numbers/);
   setTime("18:31");
   await callDue();
@@ -1109,4 +1109,41 @@ test("Twilio rings, plays, records and downloads a reply without its login leaki
 
   assert.deepEqual([callServiceName({}), callServiceName({ CALL_SERVICE: " Twilio " })], ["vobiz", "twilio"]);
   assert.throws(() => callServiceName({ CALL_SERVICE: "twillio" }), /vobiz or twilio/);
+});
+
+test("with our own Google client, people come straight back here and keep their account", async () => {
+  const asked: Array<[string, any]> = [];
+  let status = 200;
+  const auth = new SupabaseAuth("https://x.test", "key", (async (url: string, init: RequestInit) => {
+    asked.push([url, init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : JSON.parse(String(init.body))]);
+    return url.startsWith("https://oauth2.googleapis.com/") ? Response.json({ id_token: "signed" }, { status }) : Response.json({ access_token: "a", refresh_token: "r", expires_in: 60 });
+  }) as typeof fetch, { id: "client", secret: "hidden" });
+  const back = "https://y.test/auth/callback";
+  const url = new URL(auth.googleUrl(back, "c"));
+  assert.equal(url.host, "accounts.google.com");
+  assert.deepEqual(["redirect_uri", "code_challenge", "code_challenge_method", "prompt"].map((k) => url.searchParams.get(k)), [back, "c", "S256", "select_account"]);
+  assert.ok(!url.href.includes("hidden"));
+
+  assert.deepEqual(await auth.finishGoogle("code", "v", back), { access: "a", refresh: "r", lasts: 60 });
+  assert.deepEqual([asked[0]![1].client_secret, asked[0]![1].code_verifier, asked[0]![1].redirect_uri], ["hidden", "v", back]);
+  assert.deepEqual(asked[1], ["https://x.test/auth/v1/token?grant_type=id_token", { provider: "google", id_token: "signed" }]);
+  status = 400;
+  assert.equal(await auth.finishGoogle("old", "v", back), null);
+  assert.equal(asked.length, 3, "Supabase isn't asked about a refused code");
+});
+
+test("anyone can raise a support ticket, but not from another site, and not endlessly", async () => {
+  const { raw, db } = await setup();
+  const ticket = { kind: "idea", email: "a@example.test", message: "Call on birthdays" };
+  const send = (changes = {}, origin = BASE) => raw("POST", "/support", form({ ...ticket, ...changes }), { origin });
+  for (const bad of [{ kind: "other" }, { email: "me" }, { message: " " }, { message: "x".repeat(4001) }, { website: "spam" }]) assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 60));
+  assert.equal((await send({}, "https://evil.test")).status, 403);
+  assert.deepEqual(await json(await send()), { number: "KU-1001" });
+  assert.equal((await json(await send())).number, "KU-1002");
+  for (let i = 0; i < 3; i++) await send();
+  assert.equal((await send()).status, 429);
+  const saved = await db.system((query) => query("select kind, email, message, status from public.support_tickets"));
+  assert.equal(saved.length, 5);
+  assert.deepEqual(saved[0], { ...ticket, status: "open" });
+  await assert.rejects(db.as("0f8fad5b-d9cb-469f-a165-70867728950e", (query) => query("select 1 from public.support_tickets")), /permission denied/);
 });

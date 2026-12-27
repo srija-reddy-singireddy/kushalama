@@ -9,10 +9,13 @@ const TYPES: Record<string, string> = {
   svg: "image/svg+xml", png: "image/png", mp3: "audio/mpeg", json: "application/json", woff2: "font/woff2", js: "text/javascript",
 };
 
-const page = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+/** The footer is the same on every public page. */
+const page = (name: string) => read(name).replace("{{footer}}", () => read("footer.html"));
 /** `contact` is where people write about their privacy. */
 export const readPages = (contact = "") => ({
   site: page("site.html"), app: page("page.html"),
+  support: page("support.html"),
   privacy: page("privacy.html").replaceAll("{{contact}}", contact || "(no address set yet)"),
 });
 

@@ -134,11 +134,27 @@
     .when { white-space:normal; }
   }
   @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
-  #door { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:1.6rem; padding:1.5rem 1rem; background:var(--cream); }
-  #door > a img { display:block; width:13rem; }
-  .card { width:min(23rem, 100vw - 2rem); background:#fffaf0; padding:1.5rem; border-radius:18px; }
-  .card h1 { margin:0 0 .4rem; font-size:1.35rem; line-height:1.25; }
-  .card p { margin:0 0 1rem; }
+  @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
+  #door { min-height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr); background:var(--cream); }
+  .hello { position:relative; display:grid; align-content:center; justify-items:start; gap:.4rem; padding:2.6rem 1.5rem; background:var(--ink); color:var(--cream); overflow:hidden; }
+  .hello > * { position:relative; z-index:1; }
+  .hello a img { display:block; width:9rem; margin-bottom:1.4rem; }
+  .hello strong { font-size:clamp(3rem, 8vw, 6.4rem); line-height:1.15; font-weight:700; color:var(--go); }
+  .hello p { margin:0; max-width:27rem; font-size:1.2rem; line-height:1.45; }
+  .hello i { position:absolute; z-index:0; right:-7rem; bottom:-7rem; width:19rem; height:19rem; border:2px solid var(--go); border-radius:50%; opacity:0; animation:ring 4.5s ease-out infinite; }
+  .hello i + i { animation-delay:1.5s; } .hello i + i + i { animation-delay:3s; }
+  @keyframes ring { 0% { transform:scale(.4); opacity:.8; } 100% { transform:scale(2.1); opacity:0; } }
+  .enter { display:grid; place-content:center; justify-items:center; padding:2rem 1rem 3rem; }
+  .card { width:min(25rem, 100vw - 2rem); background:#fffaf0; padding:2rem 1.8rem; border-radius:26px; box-shadow:0 24px 60px #5b3a141f; animation:arrive .7s cubic-bezier(.2,.8,.2,1); }
+  @keyframes arrive { from { opacity:0; transform:translateY(1.6rem); } }
+  .card h1 { margin:0 0 .5rem; font:700 2.2rem/1.05 "Baloo", "Anek Telugu", system-ui, sans-serif; letter-spacing:-.02em; }
+  .google { display:flex; align-items:center; justify-content:center; gap:.8rem; min-height:56px; margin:.4rem 0 1.2rem; padding:0 1.2rem; border:1.5px solid #857a68; border-radius:99px; background:#fff; color:var(--ink); font-weight:700; font-size:1.08rem; text-decoration:none; transition:transform .25s, box-shadow .25s; }
+  .google:hover { transform:translateY(-2px); box-shadow:0 10px 24px #5b3a1426; }
+  .google svg { flex:none; width:22px; height:22px; stroke:none; }
+  .google span { padding-top:.2rem; }
+  @media (min-width:56rem) { #door { grid-template:minmax(0,1fr) / 1.15fr 1fr; } .hello { padding:4rem clamp(3rem, 6vw, 6rem); align-content:space-between; } .hello div { display:grid; gap:.6rem; } }
+  @media (prefers-reduced-motion:reduce) { .hello i, .card { animation:none; } .google { transition:none; } }
+  .card p { margin:0 0 1rem; } .card a { color:inherit; } .card p:last-of-type { margin-bottom:0; }
   .card label { display:block; font-weight:600; margin-bottom:.9rem; }
   .card input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
   .card .wide { width:100%; margin:.3rem 0; }
@@ -152,15 +168,16 @@
 </head>
 <body>
 <main id="door" hidden>
-  <a href="/"><img src="/wordmark.svg" alt="kushalama"></a>
+  <div class="hello"><a href="/"><img src="/wordmark-on-dark.svg" alt="kushalama home"></a><div><strong lang="te">కుశలమా?</strong><p>It means “Are you well?” Someone at home would love to be asked.</p></div><span></span><i></i><i></i><i></i></div>
+  <div class="enter">
 
   <form class="card" id="askEmail" hidden>
-    <h1>Sign in</h1>
-    <p>There's no password to remember.</p>
+    <h1>Come on in</h1>
+    <p id="easy" hidden>Easy sign-on with your Google account. It won't take a minute.</p>
     <label class="byEmail">Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
     <button class="wide byEmail">Email me a code</button>
-    <a class="wide plain" id="google" href="/auth/google" hidden>Continue with Google</a>
-    <p>Read <a href="/privacy">what we keep, and how to delete it</a>.</p>
+    <a class="google" id="google" href="/auth/google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg><span>Continue with Google</span></a>
+    <p class="small">Read <a href="/privacy">what we keep, and how to delete it</a>. Stuck? <a href="/support">Get help</a>.</p>
     <p role="status"></p>
   </form>
 
@@ -185,6 +202,7 @@
     <p role="status"></p>
     <p class="small signedInAs">Signed in as <strong class="who"></strong> <button class="signOut" type="button">Sign out</button></p>
   </form>
+  </div>
 </main>
 
 <div id="room" hidden>
@@ -567,14 +585,14 @@ function renderHome() {
   parts.push(el("div", { className: "stats" },
     stat("Grandparents enrolled", folk.listeners.length, folk.listeners.length ? `${agreed} agreed to calls` : "Nobody added yet", "folk"),
     stat("Groups connected", groupCount, groupCount ? "Sharing family news" : "No groups yet", "connect"),
-    stat("Platforms connected", `${on.length} of 3`, on.join(", ") || "WhatsApp, Telegram, Instagram", "connect"),
+    stat("Platforms connected", on.length, on.join(", ") || "None yet", "connect"),
     stat("New messages", state.waiting, state.waiting ? "Ready for the next bulletin" : "Nothing waiting", "messages")));
 
   if (!SAMPLE && (!folk.listeners.length || !on.length || !bulletins.length)) {
     const step = (done, title, text, action, work) => el("li", {}, el("h3", { textContent: `${done ? "✓ " : ""}${title}`, className: done ? "done" : "" }), el("p", { textContent: text }), !done && action && button(action, work, "quiet"));
     parts.push(el("section", { className: "panel" }, el("h2", { textContent: "Set up your family" }), el("ol", { className: "steps" },
       step(folk.listeners.length > 0, "Add a grandparent", "Their name, phone number and language.", isOwner() && "Add a grandparent", () => { showTab("folk", "new"); }),
-      step(on.length > 0, "Connect where your news comes from", "Your family group, or a chat with us on WhatsApp.", "Connect", () => showTab("connect")),
+      step(on.length > 0, "Connect where your news comes from", "Upload an exported WhatsApp chat, or link an app your family uses.", "Connect", () => showTab("connect")),
       step(bulletins.length > 0, "Make the first bulletin", "The family's news, read out in their language.", canMake() && makeLabel(), makeBulletin))));
   }
 
@@ -591,15 +609,15 @@ function renderHome() {
 
   const name = (text, testing) => el("span", {}, el("strong", { textContent: text }), testing && " ", testing && el("span", { className: "tag", textContent: "Being tested" }));
   const go = (text) => button(text, () => showTab("connect"), "link");
-  const none = (ready) => el("span", { className: "no-text", textContent: SAMPLE || ready ? "Not connected" : "Not switched on yet" });
+  const none = () => el("span", { className: "no-text", textContent: "Not connected" });
   const linked = () => el("span", { className: "yes-text", textContent: "✓ Connected" });
-  const sources = el("section", { className: "panel" }, titled("Groups and platforms", go("Manage")), table(["Platform", "Group", "Added by", "Messages", "Last update", "Status"], [
+  const platforms = el("section", { className: "panel" }, titled("Groups and platforms", go("Manage")), table(["Platform", "Group", "Added by", "Messages", "Last update", "Status"], [
     uploaded ? [name("WhatsApp"), "Family group chat", reporter.name, String(reporter.messages), day(reporter.exportedAt), el("span", { className: "yes-text", textContent: "✓ Uploaded by hand" })]
-      : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat") : none(true)],
-    [name("WhatsApp", true), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : me.whatsapp ? go("Connect") : none(false)],
+      : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat") : none()],
+    ...(me.whatsapp ? [[name("WhatsApp", true), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect")]] : []),
     ...(groups.length ? groups.map((g) => [name("Telegram", true), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
-      : [[name("Telegram", true), "–", "–", "–", "–", me.telegram ? go("Connect") : none(false)]]),
-    [name("Instagram", true), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : me.instagram ? go("Connect") : none(false)],
+      : me.telegram ? [[name("Telegram", true), "–", "–", "–", "–", go("Connect")]] : []),
+    ...(me.instagram ? [[name("Instagram", true), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : go("Connect")]] : []),
   ]));
 
   const b = bulletins[0];
@@ -611,7 +629,7 @@ function renderHome() {
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
-  parts.push(el("div", { className: "two" }, el("div", {}, elders, sources), el("div", {}, latest, said)));
+  parts.push(el("div", { className: "two" }, el("div", {}, elders, platforms), el("div", {}, latest, said)));
   $("home").replaceChildren(...parts);
 }
 async function loadHome() {
@@ -646,7 +664,6 @@ function whatsappChat() {
   const panel = el("section", { className: "panel fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
     el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }),
     el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
-  if (!me.whatsapp) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
   if (!state.whatsapp) {
     panel.append(button("Connect WhatsApp", (pressed) => busy(pressed, "Getting a link…", async () => {
       const { url } = await (await post(here("whatsapp"))).json();
@@ -740,7 +757,6 @@ function telegram() {
   const panel = el("section", { className: "panel" }, el("h2", { textContent: "Telegram" }),
     el("p", { textContent: "Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read." }));
   panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
-  if (!me.telegram) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
   if (state.groups.length) {
     panel.append(list(state.groups.map((g) => {
       const node = row(el("strong", { textContent: g.title || "A group" }), g.by ? `, connected by ${g.by}` : "");
@@ -754,7 +770,7 @@ function telegram() {
       return node;
     })));
   }
-  panel.append(button("Connect a Telegram group", (pressed) => busy(pressed, "Getting a link…", async () => {
+  if (me.telegram) panel.append(button("Connect a Telegram group", (pressed) => busy(pressed, "Getting a link…", async () => {
     const { url } = await (await post(here("telegram"))).json();
     pressed.replaceWith(el("a", { className: "wide plain", href: url, target: "_blank", rel: "noopener", textContent: "Open Telegram and choose the group" }),
       el("p", { className: "soft", textContent: "This link works once, for 15 minutes." }));
@@ -766,7 +782,6 @@ function instagram() {
   const panel = el("section", { className: "panel" }, el("h2", { textContent: "Instagram" }),
     el("p", { textContent: "Share a reel with our account in a direct message, and it's described in the next bulletin. The video isn't kept. We never ask for your Instagram password." }));
   panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
-  if (!me.instagram) return panel.append(el("p", { className: "soft", textContent: "It isn't switched on here yet." })), panel;
   panel.append(el("p", { className: "soft", textContent: "For now it only works for accounts we've added as testers." }));
   if (state.instagram) {
     panel.append(el("p", { textContent: "✓ Your account is connected." }), twice("Unlink", "Tap again to unlink", (pressed) => busy(pressed, "Unlinking…", async () => {
@@ -786,8 +801,11 @@ function instagram() {
   return panel;
 }
 
+/** Only what can be used here. */
+const sources = () => [me.whatsapp && whatsappChat, whatsapp, (me.telegram || state.groups.length > 0) && telegram, me.instagram && instagram].filter(Boolean);
+
 function renderConnect() {
-  $("connect").replaceChildren(heading("Groups and platforms", "Where the family's news comes from."), el("div", { className: "three" }, whatsappChat(), whatsapp(), telegram(), instagram()));
+  $("connect").replaceChildren(heading("Groups and platforms", "Where the family's news comes from."), el("div", { className: "three" }, ...sources().map((show) => show())));
 }
 async function loadConnect() {
   const id = family.id;
@@ -858,8 +876,7 @@ function renderFolk(editing) {
     return panel;
   });
   const parts = [el("h2", { textContent: "Grandparents" }),
-    el("p", {}, el("span", { className: "tag", textContent: "Phone calls: being tested" })),
-    el("p", { textContent: `${canCall ? "Calls are still being tested, so only our test phones can be called for now, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
+    el("p", { textContent: `${canCall ? "For now, calls only reach phones on our own list, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
   if (editing === "new") parts.push(listenerForm());
   else if (isOwner()) parts.push(button("Add a grandparent", () => renderFolk("new"), "wide"));
   else if (!listeners.length) parts.push(el("p", { textContent: "The person who created the family can add them." }));
@@ -909,7 +926,7 @@ function renderSettings() {
     ...others.map((f) => button(`Open ${f.name}`, () => open(f).catch((e) => say(e.message)), "link")),
     !SAMPLE && button("Create or join another family", () => { $("askFamily").reset(); askFamily(true); }, "link"),
     !SAMPLE && button("Sign out", signOut, "link"),
-    el("a", { href: "/privacy", textContent: "Privacy" }));
+    el("div", { className: "pair" }, el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
   const gone = async (text) => { localStorage.removeItem("family"); await start(); return text; };
   let end;
   if (isOwner()) {
@@ -1006,7 +1023,7 @@ async function start(prefer = localStorage.getItem("family")) {
   me = await (await api("/api/me")).json();
   canCall = me.canCall;
   families = me.families;
-  $("google").hidden = !me.google;
+  $("google").hidden = $("easy").hidden = !me.google;
   for (const part of document.querySelectorAll(".byEmail")) part.hidden = !me.email;
   for (const account of document.querySelectorAll(".account")) account.hidden = SAMPLE;
   for (const who of document.querySelectorAll(".who")) who.textContent = who.title = me.account ?? "";
@@ -1055,12 +1072,8 @@ function signOut(pressed) {
   busy(pressed, "Signing out…", async () => {
     await post("/auth/out");
     localStorage.removeItem("family");
-    for (const id of forms) $(id).reset();
-    playing?.pause();
-    state = folk = null;
-    for (const id of ["home", "folk", "connect", "news", "shared", "settings", "which"]) $(id).replaceChildren();
-    // Asks again which ways to sign in to offer.
-    await start();
+    // Replaces this page, so going back doesn't show the family again.
+    location.replace("/");
   });
 }
 for (const out of document.querySelectorAll(".signOut")) out.onclick = () => signOut(out);

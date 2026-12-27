@@ -1,7 +1,7 @@
 import { createApp } from "./app.ts";
 import { SupabaseAuth } from "./auth.ts";
 import { connect } from "./db.ts";
-import { callRulesFromEnv, databaseCa, dailyLimits, instagramFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, voicesFromEnv, whatsappFromEnv } from "./env.ts";
+import { callRulesFromEnv, databaseCa, dailyLimits, googleFromEnv, instagramFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, voicesFromEnv, whatsappFromEnv } from "./env.ts";
 import { SupabaseFiles } from "./files.ts";
 import { logError } from "./log.ts";
 import { productionProblem } from "./settings.ts";
@@ -34,7 +34,7 @@ const app = createApp({
   ...whatsappFromEnv(),
   sarvam: sarvamFromEnv(),
   store: new Store(db, new SupabaseFiles(supabase, required("SUPABASE_SECRET_KEY"))),
-  auth: new SupabaseAuth(supabase, required("SUPABASE_PUBLISHABLE_KEY")),
+  auth: new SupabaseAuth(supabase, required("SUPABASE_PUBLISHABLE_KEY"), fetch, googleFromEnv()),
   ...(phone ? { phone } : {}),
   callRules: rules,
   voiceFor: voicesFromEnv(),

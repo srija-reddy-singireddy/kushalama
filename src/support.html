@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3e6cb">
+<meta name="description" content="Get help, report a problem or suggest a feature.">
+<link rel="icon" href="/app-icon.svg">
+<title>Support: kushalama</title>
+<style>
+  @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
+  @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
+  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:1.125rem/1.6 "Anek Telugu", system-ui, sans-serif; overflow-wrap:break-word; }
+  h1, h2 { font-family:"Baloo", system-ui, sans-serif; line-height:1.1; margin:0; text-wrap:balance; }
+  h1 { font-size:clamp(2.6rem, 8vw, 4rem); letter-spacing:-.02em; }
+  h2 { font-size:1.75rem; margin:3rem 0 .6rem; scroll-margin-top:1.5rem; }
+  p { margin:.7rem 0; }
+  ul { margin:.7rem 0; padding-left:1.2rem; } li { margin:.55rem 0; } li::marker { color:var(--orange); }
+  a { color:inherit; text-underline-offset:.2em; }
+  :focus-visible { outline:3px solid currentColor; outline-offset:3px; border-radius:6px; }
+  .wrap { width:min(44rem, 100% - 2.5rem); margin-inline:auto; }
+  header { background:var(--cream); padding:1.2rem 0 clamp(2rem, 6vw, 3.5rem); }
+  header nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:clamp(2rem, 6vw, 3.5rem); }
+  header img { display:block; width:9.5rem; }
+  header nav a:last-child { font-weight:600; padding:.7rem 0; }
+  main { padding-bottom:5rem; }
+  .soft { color:var(--soft); }
+  .short { margin-top:2.5rem; padding:1.3rem 1.5rem; border-radius:18px; background:var(--cream); }
+  .short h2 { margin-top:0; }
+  form { display:grid; gap:1.3rem; margin-top:2.5rem; padding:clamp(1.3rem, 5vw, 2.2rem); border-radius:1.6rem; background:var(--cream); }
+  form label, legend { font-weight:700; padding:0; }
+  fieldset { border:0; margin:0; padding:0; min-width:0; }
+  .kinds { display:grid; gap:.6rem; margin-top:.6rem; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); }
+  .kinds label { display:flex; align-items:center; gap:.6rem; min-height:54px; padding:.5rem 1rem; border:2px solid transparent; border-radius:1rem; background:var(--paper); font-weight:600; cursor:pointer; }
+  .kinds label:has(:checked) { border-color:var(--orange); } .kinds label:has(:focus-visible) { outline:3px solid var(--ink); outline-offset:2px; }
+  .kinds input { width:1.2rem; height:1.2rem; accent-color:#a8330b; }
+  form input:not([type=radio]), textarea { display:block; width:100%; margin-top:.4rem; padding:.8rem .9rem .65rem; border:1px solid #857a68; border-radius:.9rem; background:#fff; color:inherit; font:inherit; }
+  textarea { min-height:10rem; resize:vertical; }
+  .hp { position:absolute; left:-999rem; }
+  form button { justify-self:start; min-height:56px; padding:.7rem 1.8rem .5rem; border:0; border-radius:99px; background:var(--orange); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+  form button:hover { background:var(--ink); color:var(--cream); } form button:disabled { opacity:.55; }
+  [role=status]:empty { display:none; } [role=status] { margin:0; font-weight:600; }
+  .done { margin-top:2.5rem; padding:clamp(1.3rem, 5vw, 2.2rem); border-radius:1.6rem; background:var(--cream); } .done h2 { margin:0; font-size:2.2rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav><a href="/"><img src="/wordmark.svg" alt="kushalama"></a><a href="/app">Sign in</a></nav>
+    <h1>How can we help?</h1>
+    <p>Ask a question, tell us what broke, or suggest something new. You'll get a ticket number now and an answer by email.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <form id="ticket">
+    <fieldset><legend>What is it about?</legend>
+      <div class="kinds">
+        <label><input type="radio" name="kind" value="help" checked>I need help</label>
+        <label><input type="radio" name="kind" value="problem">Something broke</label>
+        <label><input type="radio" name="kind" value="idea">I have an idea</label>
+      </div>
+    </fieldset>
+    <label>Your email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    <label id="ask"><span></span><textarea name="message" maxlength="4000" required></textarea></label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="soft">Please leave out phone numbers and private family news. <a href="/privacy">What we keep</a></p>
+    <button>Send</button>
+    <p role="status"></p>
+  </form>
+  <section class="done" id="done" tabindex="-1" hidden><h2>Got it. Your ticket is <span id="number"></span>.</h2><p>The answer will come to <b id="to"></b>. Keep the number in case you write again.</p><p><a href="/support">Send another</a></p></section>
+</main>
+
+{{footer}}
+
+<script type="module">
+const form = document.getElementById("ticket"), status = form.querySelector("[role=status]");
+const ASK = {
+  help:"What do you need help with?",
+  problem:"What did you do, and what happened instead?",
+  idea:"What should Kushalama do?",
+};
+const label = () => { form.querySelector("#ask span").textContent = ASK[form.elements.kind.value]; };
+const fromLink = () => { const kind = location.hash.slice(1); if (Object.hasOwn(ASK, kind)) form.elements.kind.value = kind; label(); };
+form.onchange = label;
+addEventListener("hashchange", fromLink);
+fromLink();
+// Someone who is signed in doesn't have to type their address.
+fetch("/api/me").then((r) => r.json()).then(({ account }) => { if (account && !form.elements.email.value) form.elements.email.value = account; }).catch(() => {});
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const button = form.querySelector("button");
+  button.disabled = true;
+  status.textContent = "Sending…";
+  try {
+    const res = await fetch("/support", { method:"POST", body:new FormData(form) });
+    const answer = await res.json();
+    if (!res.ok) throw new Error(answer.error);
+    document.getElementById("number").textContent = answer.number;
+    document.getElementById("to").textContent = form.elements.email.value;
+    form.hidden = true;
+    const done = document.getElementById("done");
+    done.hidden = false;
+    done.focus();
+  } catch (error) {
+    status.textContent = error instanceof TypeError ? "You seem to be offline. Check your connection and try again." : error.message;
+    button.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

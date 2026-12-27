@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import type { GoogleClient } from "./auth.ts";
 import { Instagram } from "./instagram.ts";
 import { watchReel } from "./reels.ts";
 import { type CallService, Twilio, Vobiz } from "./phone.ts";
@@ -37,6 +38,12 @@ export function phoneFromEnv(publicUrl: string): CallService | undefined {
   const phone = callServiceName(process.env) === "twilio" ? twilioFromEnv() : authId && authToken && from ? new Vobiz({ authId, authToken, from }) : undefined;
   if (phone && !publicUrl.startsWith("https://")) throw new Error("Calls need PUBLIC_URL to start with https://");
   return phone;
+}
+
+/** Without these, signing in with Google still works, but Google's page shows Supabase's address. */
+export function googleFromEnv(): GoogleClient | undefined {
+  const { GOOGLE_CLIENT_ID: id, GOOGLE_OAUTH_CLIENT_SECRET: secret } = process.env;
+  return id && secret ? { id, secret } : undefined;
 }
 
 /** Off until there is a token from @BotFather. */
