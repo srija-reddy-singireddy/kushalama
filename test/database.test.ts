@@ -5,7 +5,10 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { connect, type Db, migrate } from "../src/db.ts";
 import { logError } from "../src/log.ts";
 import { Store } from "../src/store.ts";
+import { Vault } from "../src/vault.ts";
 import { localDatabase } from "./local.ts";
+
+const VAULT = new Vault("a made-up key that is only for tests");
 
 const noFiles = { save: async () => {}, read: async () => new Uint8Array(), remove: async () => {}, empty: async () => {} };
 const TABLES = ["families", "members", "listeners", "consents", "messages", "news", "bulletins", "recordings", "calls", "replies", "telegram_groups", "instagram_links", "telegram_links", "credit_entries", "payments"];
@@ -14,7 +17,7 @@ let phones = 0;
 
 /** A family with one row in every table. */
 async function fill(db: Db, name: string) {
-  const store = new Store(db, noFiles);
+  const store = new Store(db, noFiles, VAULT);
   const user = randomUUID();
   await db.system((query) => query("insert into auth.users (id) values ($1)", [user]));
   await store.welcome(user);
@@ -88,8 +91,8 @@ async function checkWalls(db: Db) {
   await denied(asB("update public.users set free_start_at = null"), "start free again");
   const [aNews] = await db.system((query) => query<{ id: string }>("select id from public.news where family_id = $1", [a.family]));
   await db.system((query) => query("update public.news set status = 'held' where id = $1", [aNews!.id]));
-  assert.equal(await new Store(db, noFiles).decide(b.user, aNews!.id, true), false, "decide another family's news");
-  assert.equal(await new Store(db, noFiles).newJoinCode(b.user, a.family), null, "change another family's code");
+  assert.equal(await new Store(db, noFiles, VAULT).decide(b.user, aNews!.id, true), false, "decide another family's news");
+  assert.equal(await new Store(db, noFiles, VAULT).newJoinCode(b.user, a.family), null, "change another family's code");
   await denied(asB("update public.news set status = 'approved'"), "skip the deciding");
   await denied(asB("select app.spend($1, 1, 1, 1)", [a.user]), "spend for someone else");
 
@@ -100,7 +103,7 @@ async function checkWalls(db: Db) {
   }), "read without signing in");
 
   // Asha is untouched, and deleting a family takes everything with it.
-  assert.equal((await new Store(db, noFiles).chat(a.user, a.family)).messages.length, 1);
+  assert.equal((await new Store(db, noFiles, VAULT).chat(a.user, a.family)).messages.length, 1);
   assert.equal((await db.as(a.user, (query) => query("delete from public.families where id = $1 returning 1", [a.family]))).length, 1);
   for (const table of TABLES.slice(1)) {
     const rows = await db.system((query) => query(`select 1 from public.${table} where family_id = $1`, [a.family]));
@@ -143,7 +146,7 @@ test("nobody signed in can see or change the site's call count", async () => {
 
 test("two people spending at once can't slip past the limit", async () => {
   const { db } = await localDatabase();
-  const store = new Store(db, noFiles);
+  const store = new Store(db, noFiles, VAULT);
   const { user } = await fill(db, "Asha"); // 5 paise used
   const limits = { person: 25, site: 1000 };
   const answers = await Promise.all(Array.from({ length: 6 }, () => store.spend(user, 10, limits)));
@@ -165,7 +168,7 @@ test("a remote database without its certificate is refused", () => {
 
 test("the last answer about calls always wins, however quickly it follows the one before", async () => {
   const { db } = await localDatabase();
-  const store = new Store(db, noFiles);
+  const store = new Store(db, noFiles, VAULT);
   const { user, family, listener } = await fill(db, "Asha");
   const details = { name: "Listener", phone: "+919900000000", language: "te-IN", callTime: "18:00", autoCall: false, callDays: [1, 7], checkIn: false };
   const agreed = async () => (await store.people(user, family)).listeners[0]!.agreed;

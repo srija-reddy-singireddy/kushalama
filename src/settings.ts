@@ -58,6 +58,8 @@ export function productionProblem(env: Env): string | null {
   if (env.NODE_ENV !== "production") return null;
   if (!env.PUBLIC_URL?.startsWith("https://")) return "PUBLIC_URL must be the site's own address, starting with https://";
   if ((env.APP_SECRET ?? "").trim().length < 32) return "APP_SECRET must be at least 32 characters long. Make a random one.";
+  if ((env.DATA_KEY ?? "").trim().length < 32) return "DATA_KEY must be at least 32 characters long. Make a random one, and keep a copy somewhere safe: without it, nobody can read what is stored.";
+  if ((env.DATA_KEY ?? "").trim() === env.APP_SECRET!.trim()) return "DATA_KEY and APP_SECRET must not be the same.";
   if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(env.CONTACT_EMAIL ?? "")) return "CONTACT_EMAIL must be an email address. The privacy page shows it.";
   return null;
 }

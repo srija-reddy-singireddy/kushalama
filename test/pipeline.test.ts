@@ -124,6 +124,17 @@ test("a Telugu message the model only copies is translated instead", async () =>
   assert.equal(news[0]?.summary, "News from A: We are going to Tirupati.");
 });
 
+test("follow-ups are joined into one update, but never another person's, and one doubt holds it all", async () => {
+  const from = (...names: string[]) => names.map((name, i) => ({ id: `x${i}`, from: name, text: `text ${i}` }));
+  const joined = { ...detail("1", 2), meaning: "Asha is buying a car and paid 24 lakhs.", with: ["2", "3", "4", "9"] };
+  const calm = fakeSarvam(sorted("news"), sorted("news"), sorted("other"), sorted("news"), chat({ quiet: [], items: [joined, { ...detail("2", 3), with: ["1"] }, detail("4")] }));
+  const { news } = await filterNews(calm.sarvam, from("Asha", "Asha", "Asha", "Ravi"));
+  assert.deepEqual(news, [{ messageIds: ["x0", "x1", "x2"], summary: joined.meaning }, { messageIds: ["x3"], summary: "Item 4" }]);
+  const doubt = fakeSarvam(sorted("news"), sorted("sensitive", 0.9), chat({ quiet: [], items: [{ ...detail("1"), with: ["2"] }, detail("2")] }));
+  const result = await filterNews(doubt.sarvam, from("Asha", "Asha"));
+  assert.deepEqual([result.news, idsOf(result.held)], [[], ["x0", "x1"]]);
+});
+
 test("a chat with only greetings never reaches the chat model", async () => {
   const { sarvam, requests } = fakeSarvam(sorted("other"));
   assert.deepEqual(await filterNews(sarvam, texts("Good morning")), { news: [], held: [] });

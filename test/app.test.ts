@@ -22,7 +22,11 @@ import { Instagram } from "../src/instagram.ts";
 import { WhatsApp } from "../src/whatsapp.ts";
 import { secondsOf } from "../src/whatsapp-box.ts";
 import type { ReelFacts } from "../src/reels.ts";
+import { checkKey, sealOldFiles, sealOldRows } from "../src/seal-old.ts";
+import { SealedFiles, Vault } from "../src/vault.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
+
+const VAULT = new Vault("a made-up key that is only for tests");
 
 const BASE = "https://example.test";
 
@@ -109,7 +113,7 @@ async function setup({ charging = true, documentStatus = "completed", news = [{ 
   const app = createApp({
     payments, telegram, instagram, whatsapp,
     sarvam: new Sarvam({ apiKey: "test", fetch: sarvamFetch }),
-    store: new Store(db, new LocalFiles(folder), charging),
+    store: new Store(db, new LocalFiles(folder), VAULT, charging),
     auth,
     callRules, now: () => clock.now,
     phone: new Vobiz({
@@ -368,7 +372,7 @@ test("held news waits for the right person, then goes into the next bulletin onc
   assert.equal((await padma("POST", `${family.at}/news/${item.id}/private`)).status, 403, "it has been read out");
 });
 
-test("news that doesn't fit is read next time, and what isn't news is listed as skipped", async () => {
+test("news that doesn't fit is read next time, and what isn't news is marked as skipped", async () => {
   const news = Array.from({ length: 6 }, (_, i) => ({ id: String(i + 1), meaning: `Item ${i + 1}.`, importance: 2, hold: false }));
   const { owner, db } = await setup({ news });
   const { send, at, id } = await owner("kavya@example.test");
@@ -379,16 +383,95 @@ test("news that doesn't fit is read next time, and what isn't news is listed as 
     "insert into public.messages (family_id, sender, text, shown, bulletin_id) select $1, 'Suresh', 'Good morning', 'Good morning', id from public.bulletins", [id]));
   let chat = await json(await send("GET", `${at}/chat`));
   assert.deepEqual([chat.waiting, chat.approved], [0, 1]);
-  assert.deepEqual(chat.bulletins[0].skipped.map((m: any) => m.shown), ["Good morning"]);
+  const skipped = chat.messages.filter((m: any) => m.skipped);
+  assert.deepEqual(skipped.map((m: any) => m.shown), ["Good morning"]);
+  assert.equal("skipped" in chat.bulletins[0], false, "a bulletin doesn't carry the whole chat");
   const want = async (from: { send: typeof send; at: string }, message: string) => (await from.send("POST", `${from.at}/messages/${message}/want`)).status;
-  assert.equal(await want(await owner("ravi@example.test", "Ravi"), chat.bulletins[0].skipped[0].id), 409, "another family can't touch it");
+  assert.equal(await want(await owner("ravi@example.test", "Ravi"), skipped[0].id), 409, "another family can't touch it");
   assert.equal(await want({ send, at }, chat.messages[0].id), 409, "it was read out, not skipped");
   await send("POST", `${at}/bulletins`);
   chat = await json(await send("GET", `${at}/chat`));
   assert.equal(chat.approved, 0);
   assert.deepEqual(chat.bulletins.map((b: any) => b.news.length), [1, 5]);
-  assert.equal(await want({ send, at }, chat.bulletins[1].skipped[0].id), 200);
+  assert.equal(await want({ send, at }, skipped[0].id), 200);
   assert.equal((await json(await send("GET", `${at}/chat`))).waiting, 1);
+});
+
+test("long lists come a page at a time, with nothing missed or shown twice, and only to the family", async () => {
+  const { owner, db } = await setup();
+  const { send, at, id } = await owner("kavya@example.test");
+  // Many in the same moment, as an uploaded chat has.
+  await db.system((query) => query("insert into public.messages (family_id, sender, text, shown, at) select $1, 'Ravi', 'n' || i, 'n' || i, now() - make_interval(mins => i / 10) from generate_series(1, 70) i", [id]));
+  await db.system((query) => query("insert into public.bulletins (family_id, at) select $1, now() - make_interval(mins => i) from generate_series(1, 23) i", [id]));
+  const first = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([first.messages.length, first.bulletins.length, first.more], [30, 10, { messages: true, bulletins: true, checkIns: false }]);
+  for (const [kind, seen, size] of [["messages", first.messages.toReversed(), 70], ["bulletins", first.bulletins, 23]] as const) {
+    for (let more = true; more;) {
+      const page = await json(await send("GET", `${at}/${kind}?before=${seen.at(-1).id}`));
+      seen.push(...page.items);
+      more = page.more;
+    }
+    assert.deepEqual([seen.length, new Set(seen.map((x: any) => x.id)).size], [size, size]);
+    assert.deepEqual(seen.map((x: any) => x.at), seen.map((x: any) => x.at).toSorted().reverse());
+  }
+  assert.equal((await send("GET", `${at}/messages?before=x`)).status, 404);
+  const other = await owner("ravi@example.test", "Ravi");
+  assert.equal((await other.send("GET", `${at}/messages`)).status, 404);
+  assert.deepEqual(await json(await other.send("GET", `${other.at}/messages?before=${first.messages[0].id}`)), { items: [], more: false });
+});
+
+test("nothing people write, say or type can be read in the database or the files without the key", async () => {
+  const { owner, db, folder, raw } = await setup();
+  const { send, at, id } = await owner("kavya@example.test", "Kavya");
+  await send("POST", `${at}/messages`, form({ text: "I won an award" }));
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:00", agreed: "yes" }));
+  await send("POST", `${at}/bulletins`);
+  const before = await json(await send("GET", `${at}/chat`));
+  const tables = ["families", "members", "listeners", "messages", "news", "recordings"];
+  const dump = async () => JSON.stringify(await Promise.all(tables.map((t) => db.system((query) => query(`select * from public.${t}`)))));
+  const readable = /Kavya|Home|award|Ammamma|9876543210|కావ్య/;
+  assert.doesNotMatch(await dump(), readable);
+  assert.match(JSON.stringify(before), readable, "the family still reads all of it");
+  const sealed = readdirSync(folder).map((name) => [name, readFileSync(join(folder, name))] as const);
+  assert.ok(sealed.length > 0 && sealed.every(([, bytes]) => VAULT.isSealedFile(bytes)));
+
+  // What was saved before there was a key is locked too, and still reads the same.
+  const files = new LocalFiles(folder);
+  await db.system(async (query) => {
+    await query("update public.families set name = 'Home'"); await query("update public.members set name = 'Kavya'");
+    await query("update public.listeners set name = 'Ammamma', phone = '+919876543210'"); await query("update public.messages set sender = 'Kavya', text = 'I won an award', shown = 'I won an award'");
+  });
+  for (const r of before.bulletins[0].recordings) await files.save(`${id}/bulletin/${r.id}`, new Uint8Array([1, 2, 3]));
+  await db.system((query) => query("insert into app.key_check (sealed) values ('x')"));
+  assert.match(await dump(), readable);
+  assert.equal(await sealOldRows(db, VAULT), 4);
+  assert.equal(await sealOldRows(db, VAULT), 0, "a second time has nothing to do");
+  assert.equal(await sealOldFiles(db, files, VAULT), 1);
+  assert.equal(await sealOldFiles(db, files, VAULT), 0);
+  assert.doesNotMatch(await dump(), readable);
+  assert.deepEqual(await json(await send("GET", `${at}/chat`)), before);
+  const sound = await send("GET", `${at}/recordings/${before.bulletins[0].recordings[0].id}/audio`);
+  assert.deepEqual(new Uint8Array(await sound.arrayBuffer()), new Uint8Array([1, 2, 3]));
+  assert.match((await raw("GET", "/health")).headers.get("strict-transport-security")!, /max-age=\d+/);
+});
+
+test("the key opens only what it locked, unchanged, and a wrong one stops the site from starting", async () => {
+  const family = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const sealed = VAULT.seal(family, "అమ్మమ్మ");
+  assert.notEqual(VAULT.seal(family, "అమ్మమ్మ"), sealed, "the same words never look the same twice");
+  assert.equal(VAULT.open(`${sealed} and ${VAULT.seal(family, "Thatha")}`), "అమ్మమ్మ and Thatha");
+  assert.deepEqual([VAULT.seal(family, ""), VAULT.open("typed before there was a key")], ["", "typed before there was a key"]);
+  const wrong = new Vault("another made-up key, also only for tests");
+  assert.throws(() => wrong.open(sealed));
+  assert.throws(() => VAULT.open(sealed.slice(0, -2) + (sealed.endsWith("AA") ? "BB" : "AA")));
+  const files = new SealedFiles(new LocalFiles(mkdtempSync(join(tmpdir(), "key-"))), VAULT);
+  await files.save("one/photo/a", new Uint8Array([7]), "image/png");
+  assert.deepEqual(await files.read("one/photo/a"), new Uint8Array([7]));
+  assert.throws(() => new Vault("short"));
+  const { db } = await localDatabase();
+  await checkKey(db, VAULT);
+  await checkKey(db, VAULT);
+  await assert.rejects(checkKey(db, wrong), /isn't the key/);
 });
 
 test("only the owner manages listeners, and a listener is checked before saving", async () => {
@@ -867,8 +950,8 @@ test("a linked member's reel is described for the listener they choose, and stra
     assert.equal((await send("POST", `${at}/bulletins/${id}/call`, form({ listener: listener.id }))).status, 200);
   }
   const played = await db.system((query) => query<{ name: string; own: boolean }>(
-    "select l.name, v.listener_id is not null as own from public.calls c join public.listeners l on l.id = c.listener_id join public.recordings v on v.id = c.recording_id order by l.name"));
-  assert.deepEqual(played, [{ name: "Ammamma", own: false }, { name: "Thatha", own: true }]);
+    "select l.name, v.listener_id is not null as own from public.calls c join public.listeners l on l.id = c.listener_id join public.recordings v on v.id = c.recording_id"));
+  assert.deepEqual(VAULT.openAll(played).toSorted((a, b) => a.name.localeCompare(b.name)), [{ name: "Ammamma", own: false }, { name: "Thatha", own: true }]);
   assert.equal(dials.length, 2);
 
   assert.equal((await send("DELETE", `${at}/instagram`)).status, 200);
@@ -1090,7 +1173,7 @@ test("the whole site has a daily call limit, which deleting a family doesn't res
 
   // A call that never rang gives its place back.
   const [{ id }] = await db.system((query) => query<{ id: string }>("select id from public.calls")) as [{ id: string }];
-  await new Store(db, new LocalFiles(mkdtempSync(join(tmpdir(), "app-")))).callStatus(id, "failed");
+  await new Store(db, new LocalFiles(mkdtempSync(join(tmpdir(), "app-"))), VAULT).callStatus(id, "failed");
   assert.equal(await c.call(), "rang");
   clock.now = new Date(clock.now.getTime() + 86_400_000);
   assert.equal(await b.call(), "rang", "it starts again the next day");
@@ -1173,11 +1256,12 @@ test("a reply to someone who has left counts towards the site's limit", async ()
 });
 
 test("the live site won't start with an unsafe address or secret", () => {
-  const good = { NODE_ENV: "production", PUBLIC_URL: "https://x.test", APP_SECRET: "s".repeat(32), CONTACT_EMAIL: "a@b.test" };
+  const good = { NODE_ENV: "production", PUBLIC_URL: "https://x.test", APP_SECRET: "s".repeat(32), DATA_KEY: "d".repeat(32), CONTACT_EMAIL: "a@b.test" };
   assert.equal(productionProblem(good), null);
   assert.equal(productionProblem({ PUBLIC_URL: "http://localhost:3000" }), null, "only the live site is this strict");
   for (const PUBLIC_URL of [undefined, "http://x.test", "x.test"]) assert.match(productionProblem({ ...good, PUBLIC_URL })!, /PUBLIC_URL/);
   for (const APP_SECRET of [undefined, "short", `${"s".repeat(31)} `]) assert.match(productionProblem({ ...good, APP_SECRET })!, /APP_SECRET/);
+  for (const DATA_KEY of [undefined, "short", good.APP_SECRET]) assert.match(productionProblem({ ...good, DATA_KEY })!, /DATA_KEY/);
 
   for (const CONTACT_EMAIL of [undefined, "me", "a@b.test\"><b>"]) assert.match(productionProblem({ ...good, CONTACT_EMAIL })!, /CONTACT_EMAIL/);
 

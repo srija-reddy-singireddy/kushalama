@@ -34,6 +34,7 @@ Every feature has a label that says how far it has got.
 | Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
 | Calls on chosen days       | Built            | Each person has their own days and time. Not tried on a real call yet   |
 | Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
+| Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
 | Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |
 | Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
 | Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
@@ -43,7 +44,7 @@ Every feature has a label that says how far it has got.
 ## How it works
 
 1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(Texting is not switched on yet)_
-2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped. Illness, death and "don't tell her" wait for someone in the family to decide.
+2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped, and follow-ups are joined into one update. Illness, death and "don't tell her" wait for someone in the family to decide.
 3. **It writes a short script** in the listener's language, the way people talk at home. The script is translated back and compared with the original news, so that a changed name or number is caught.
 4. **It reads the script aloud,** slowly. Every bulletin starts by saying that a computer is speaking.
 5. **The phone rings.** The listener hears the bulletin, then talks after the beep.
@@ -75,7 +76,7 @@ These are scores on made-up chats, with one or two runs each. They are not proof
 | Telugu, 22 messages                   | 21               | 0                         |
 | The other nine languages, 45 messages | 45               | 0                         |
 
-An earlier version got 41 or 42 of the 45. If real news is skipped, there is a "Read this out" button. Run the checks yourself with `npm run filter:check` and `npm run languages:check`, which use some Sarvam credit.
+An earlier version got 41 or 42 of the 45. If real news is skipped, there is a "Read this out" button under Messages. The wording has changed since these scores, to join follow-ups, and hasn't been scored again yet. Run the checks yourself with `npm run filter:check` and `npm run languages:check`, which use some Sarvam credit.
 
 ## Languages
 
@@ -89,6 +90,8 @@ Each listener has their own language, so one family's news can go out in several
 - At most three calls per family a day, ten from the whole site, and none from 9 PM to 9 AM India time. For a demo, our own test phones can be let off the hours, but only when someone presses Call.
 - A cloned voice is only ever used for the one family it belongs to. Everyone else hears a stock voice.
 - Each family can only open its own messages, photos and recordings. The database enforces this, not only the website.
+- Everything travels encrypted, and is encrypted again before it is stored (AES-256-GCM, with a key for each family made from `DATA_KEY`). The database never sees the key. Sign-in emails, app IDs, support tickets, dates and counts aren't locked this way.
+- For now, whoever runs the server holds that key. The plan is a key vault that the team can't open. `src/vault.ts` is the one place to change.
 - The person who created a family can delete everything.
 - What a family shares is sent to Sarvam to be read. The website says so before anyone joins.
 - Each person, and the whole site, has a daily spending limit.
@@ -124,7 +127,7 @@ This needs no other accounts. Your data stays in `private/`, sign-in codes are p
 2. **Choose how people sign in,** in Supabase under Authentication. Once Google is on, it is the only way in. Emailed codes are for when it is off.
    - Google: add a Google client, and allow `PUBLIC_URL/auth/callback` as a redirect URL.
    - Email code: connect an email service, and put `{{ .Token }}` in the "Confirm signup" and "Magic Link" emails.
-3. **Set `APP_SECRET`** to at least 32 random characters, and `PUBLIC_URL` to the site's https address. Set `CONTACT_EMAIL` to an address the privacy page can show. The live site won't start without them. If the host sits between visitors and the site, set `VISITOR_IP_HEADER` too.
+3. **Set `APP_SECRET`** to at least 32 random characters, and `PUBLIC_URL` to the site's https address. Set `DATA_KEY` to another random one, and keep a copy somewhere safe, because nothing stored can be read without it. Set `CONTACT_EMAIL` to an address the privacy page can show. The live site won't start without them. If the host sits between visitors and the site, set `VISITOR_IP_HEADER` too.
 4. **Run the `Dockerfile`** on a host, as one copy, with the same settings. It sets up the database when it starts.
 5. **Open `/health`.** It should say `ok`.
 

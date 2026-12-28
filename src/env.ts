@@ -7,6 +7,7 @@ import { Razorpay } from "./razorpay.ts";
 import { Telegram } from "./telegram.ts";
 import { Sarvam } from "./sarvam.ts";
 import { callRules, callServiceName, familyVoices } from "./settings.ts";
+import { Vault } from "./vault.ts";
 import { WhatsApp } from "./whatsapp.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -21,6 +22,9 @@ export function required(name: string): string {
   if (!value) throw new Error(`${name} is not set`);
   return value;
 }
+
+/** What locks everything families store. */
+export const vaultFromEnv = () => new Vault(required("DATA_KEY"));
 
 export function databaseCa(): string | undefined {
   const ca = process.env.DATABASE_CA;

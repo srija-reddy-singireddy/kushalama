@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { createApp } from "../src/app.ts";
 import { dailyLimits, sarvamFromEnv, telegramFromEnv, voicesFromEnv } from "../src/env.ts";
 import { Store } from "../src/store.ts";
+import { Vault } from "../src/vault.ts";
 import { readAssets, readPages, serve } from "../src/web.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "../test/local.ts";
 
@@ -17,7 +18,7 @@ const bot = telegramFromEnv();
 const app = createApp({
   ...bot,
   sarvam: sarvamFromEnv(),
-  store: new Store(db, new LocalFiles("private/dev/files")),
+  store: new Store(db, new LocalFiles("private/dev/files"), new Vault("not a secret, only for this computer")),
   auth: new LocalAuth(db, (_, code) => console.log(`Sign-in code: ${code}`)),
   voiceFor: voicesFromEnv(),
   callRules: { perDay: 0, sitePerDay: 0, onlyTo: [] },

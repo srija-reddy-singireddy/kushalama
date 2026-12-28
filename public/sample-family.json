@@ -10,7 +10,8 @@
     "mine": false,
     "at": "2026-12-20T03:30:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": true
    },
    {
     "id": "53370a97-4c36-40b4-9506-bf5938297605",
@@ -21,7 +22,8 @@
     "mine": false,
     "at": "2026-12-20T03:37:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": true
    },
    {
     "id": "bbe4a52e-1554-4124-abd0-0978fad3d2cd",
@@ -32,7 +34,8 @@
     "mine": true,
     "at": "2026-12-20T03:44:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": false
    },
    {
     "id": "bce388a0-43da-4b25-9543-df2358eb8014",
@@ -43,7 +46,8 @@
     "mine": false,
     "at": "2026-12-20T03:51:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": true
    },
    {
     "id": "117240f0-6961-4b23-b5f4-3b4a8540638c",
@@ -54,7 +58,8 @@
     "mine": false,
     "at": "2026-12-20T03:58:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": false
    },
    {
     "id": "b956ddf6-8c58-4b35-aefb-32b8066baf86",
@@ -65,7 +70,8 @@
     "mine": false,
     "at": "2026-12-20T04:05:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": false
    },
    {
     "id": "9eb138f6-95be-47c8-8fe5-551c62d5cf50",
@@ -76,7 +82,8 @@
     "mine": false,
     "at": "2026-12-20T04:12:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": false
    },
    {
     "id": "f16c6fe5-b7b5-420c-83ae-faef0dc286da",
@@ -87,7 +94,8 @@
     "mine": false,
     "at": "2026-12-20T04:19:00.000Z",
     "source": "export",
-    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94"
+    "bulletinId": "39556804-fd0b-4399-83e9-3e0444e90b94",
+    "skipped": true
    }
   ],
   "waiting": 0,
@@ -110,47 +118,29 @@
       "id": "b24a9c65-4d88-4dcf-8a1c-8d052cc3ee6f",
       "summary": "Meena won first prize in a district drawing competition.",
       "status": "read",
-      "canDecide": false
+      "canDecide": false,
+      "messages": 1
      },
      {
       "id": "5b9a2823-85fc-4f39-b470-056068d00fb5",
       "summary": "The family of Ramesh is going to Tirupati this Sunday because they found tickets.",
       "status": "read",
-      "canDecide": false
+      "canDecide": false,
+      "messages": 1
      },
      {
       "id": "cc780f39-480e-436b-8b83-24fd22a95cee",
       "summary": "Anil got a new job in Hyderabad and will join in January.",
       "status": "read",
-      "canDecide": false
+      "canDecide": false,
+      "messages": 1
      },
      {
       "id": "8db27a0d-5e66-4e84-ae6f-53529492169d",
       "summary": "Varun has slightly high blood pressure and asked not to tell his mother.",
       "status": "held",
-      "canDecide": true
-     }
-    ],
-    "skipped": [
-     {
-      "id": "916b4490-1ddb-417c-a867-d03839a95177",
-      "from": "Suresh",
-      "shown": "Good morning all 🌞🌹"
-     },
-     {
-      "id": "53370a97-4c36-40b4-9506-bf5938297605",
-      "from": "Suresh",
-      "shown": "Forwarded: Drinking warm water with jeera every morning cures 14 diseases!!"
-     },
-     {
-      "id": "bce388a0-43da-4b25-9543-df2358eb8014",
-      "from": "Kavya",
-      "shown": "Super Meena! 👏"
-     },
-     {
-      "id": "f16c6fe5-b7b5-420c-83ae-faef0dc286da",
-      "from": "Kavya",
-      "shown": "wifi password enti"
+      "canDecide": true,
+      "messages": 1
      }
     ],
     "replies": [

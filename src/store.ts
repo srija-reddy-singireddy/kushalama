@@ -1,11 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { chargeable, PRICES, type Unpaid, unpaid, type Wallet } from "./billing.ts";
 import { type CallRules, indiaClock, isQuiet } from "./calling.ts";
-import type { Db, Query } from "./db.ts";
+import { Db, type Query } from "./db.ts";
 import type { Files } from "./files.ts";
 import { DEFAULT_LANGUAGE } from "./languages.ts";
 import type { Incoming } from "./incoming.ts";
 import type { Message, NewsItem } from "./types.ts";
+import { SealedFiles, type Vault } from "./vault.ts";
 import type { WhatsAppPerson } from "./whatsapp.ts";
 
 /** A linked member writing to us in a private chat. */
@@ -49,7 +50,12 @@ export interface StoredMessage extends Message {
   bulletinId: string | null;
   /** Where it came from. */
   source: Source | "web";
+  /** A bulletin has been made since, and it wasn't news. */
+  skipped: boolean;
 }
+
+/** Part of a long list, newest first. */
+export interface Page<T> { items: T[]; more: boolean }
 
 export interface Reply {
   id: string;
@@ -68,14 +74,14 @@ export interface FoundNews {
   /** Read out, waiting for someone to decide, approved for the next bulletin, or kept private. */
   status: "read" | "held" | "approved" | "private";
   canDecide: boolean;
+  /** How many messages it was put together from. */
+  messages: number;
 }
 
 export interface Bulletin {
   id: string;
   at: string;
   news: FoundNews[];
-  /** Messages that weren't news, such as greetings and forwards. */
-  skipped: Array<{ id: string; from: string; shown: string }>;
   /** One for each language. Empty when there was nothing to read out. */
   recordings: Array<{ id: string; language: string; script: string; listenerId: string | null; listener: string | null }>;
   /** Languages someone here speaks that it was never recorded in, because they were added or changed later. */
@@ -210,16 +216,19 @@ const MAX_WAITING = 200;
 /**
  * Everything saved for families. Methods that take a `userId` act as that person, so the database
  * refuses anything outside their own families. The rest are for work the server does by itself.
+ * Names, numbers and words are locked before they are saved, and everything read is opened here.
  */
 export class Store {
   readonly #db: Db;
   readonly #files: Files;
   /** While this is off, nothing is charged for and nothing stops for lack of credits. */
   readonly charging: boolean;
+  readonly #vault: Vault;
 
-  constructor(db: Db, files: Files, charging = false) {
-    this.#db = db;
-    this.#files = files;
+  constructor(db: Db, files: Files, vault: Vault, charging = false) {
+    this.#db = new Db((work) => db.system((query) => work(async (sql, values) => vault.openAll(await query(sql, values)))));
+    this.#files = new SealedFiles(files, vault);
+    this.#vault = vault;
     this.charging = charging;
   }
 
@@ -235,49 +244,46 @@ export class Store {
   }
 
   async createFamily(userId: string, name: string, memberName: string): Promise<string> {
-    const [row] = await this.#db.as(userId, (query) =>
-      query<{ id: string }>("select app.create_family($1, $2) as id", [name, memberName]));
-    return row!.id;
+    const id = randomUUID();
+    await this.#db.as(userId, (query) => query("select app.create_family($1, $2, $3)", [id, this.#vault.seal(id, name), this.#vault.seal(id, memberName)]));
+    return id;
   }
 
   /** Null if no family has that code. */
   async joinFamily(userId: string, code: string, memberName: string): Promise<string | null> {
+    const [family] = await this.#db.system((query) => query<{ id: string }>("select id from public.families where join_code = upper(trim($1))", [code]));
+    if (!family) return null;
     const [row] = await this.#db.as(userId, (query) =>
-      query<{ id: string | null }>("select app.join_family($1, $2) as id", [code, memberName]));
+      query<{ id: string | null }>("select app.join_family($1, $2) as id", [code, this.#vault.seal(family.id, memberName)]));
     return row!.id;
   }
 
-  /** `waiting` is what the next bulletin would cover: new messages, and held news that has been approved. */
-  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; checkIns: CheckIn[]; wallet: Wallet; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
+  /** Older than the item with this id, or the newest. */
+  messages(userId: string, familyId: string, before: string | null): Promise<Page<StoredMessage>> {
+    return this.#db.as(userId, (query) => messagesIn(query, userId, familyId, before));
+  }
+  bulletins(userId: string, familyId: string, before: string | null): Promise<Page<Bulletin>> {
+    return this.#db.as(userId, (query) => bulletinsIn(query, familyId, before));
+  }
+  checkIns(userId: string, familyId: string, before: string | null): Promise<Page<CheckIn>> {
+    return this.#db.as(userId, (query) => checkInsIn(query, familyId, before));
+  }
+
+  async hasBulletin(userId: string, familyId: string, id: string): Promise<boolean> {
+    return (await this.#db.as(userId, (query) => query("select 1 from public.bulletins where family_id = $1 and id = $2", [familyId, id]))).length > 0;
+  }
+
+  /**
+   * The newest page of everything. `more` says which lists go further back.
+   * `waiting` is what the next bulletin would cover: new messages, and held news that has been approved.
+   */
+  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; more: Record<"messages" | "bulletins" | "checkIns", boolean>; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; checkIns: CheckIn[]; wallet: Wallet; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
     return this.#db.as(userId, async (query) => {
-      const messages = await query<StoredMessage>(
-        `select g.id, g.sender as "from", g.text, g.shown, g.voice, g.photo_type as photo, g.at, g.bulletin_id as "bulletinId", g.source,
-                coalesce(m.user_id = $2 and g.source = 'web', false) as mine
-         from public.messages g left join public.members m on m.id = g.member_id
-         where g.family_id = $1 order by g.at desc limit 100`, [familyId, userId]);
+      const messages = await messagesIn(query, userId, familyId, null);
       const [count] = await query<{ waiting: number; approved: number }>(
         `select (select count(*)::int from public.messages where family_id = $1 and bulletin_id is null) as waiting,
                 (select count(*)::int from public.news where family_id = $1 and status = 'approved') as approved`, [familyId]);
-      const bulletins = await query<Bulletin>(
-        `select b.id, b.at,
-           (select coalesce(json_agg(json_build_object('id', v.id, 'language', v.language, 'script', v.script, 'listenerId', v.listener_id, 'listener', l.name)
-                     order by not exists (select 1 from public.listeners s where s.family_id = b.family_id and s.language = v.language), v.language <> $2, v.language, l.name), '[]')
-              from public.recordings v left join public.listeners l on l.id = v.listener_id where v.bulletin_id = b.id) as recordings,
-           (select coalesce(json_agg(distinct l.language), '[]') from public.listeners l
-              where l.family_id = b.family_id and exists (select 1 from public.recordings v where v.bulletin_id = b.id)
-                and not exists (select 1 from public.recordings v where v.bulletin_id = b.id and ${THEIRS})) as missing,
-           (select coalesce(json_agg(json_build_object('id', n.id, 'summary', n.summary, 'status', n.status,
-                     'canDecide', n.status <> 'read' and app.can_decide(n)) order by n.position), '[]')
-              from public.news n where n.bulletin_id = b.id) as news,
-           (select coalesce(json_agg(json_build_object('id', g.id, 'from', g.sender, 'shown', g.shown) order by g.at), '[]')
-              from public.messages g where g.bulletin_id = b.id and not exists (
-                select 1 from public.news n where n.family_id = b.family_id and n.message_ids @> array[g.id])) as skipped,
-           (select coalesce(json_agg(json_build_object('listenerId', l.id, 'name', coalesce(l.name, 'Someone'), 'at', c.at, 'status', c.status) order by c.at), '[]')
-              from public.calls c left join public.listeners l on l.id = c.listener_id where c.bulletin_id = b.id and c.status <> 'failed') as calls,
-           (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
-                     'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names) order by r.at), '[]')
-              from public.replies r join public.calls c on c.id = r.call_id left join public.listeners l on l.id = c.listener_id where c.bulletin_id = b.id) as replies
-         from public.bulletins b where b.family_id = $1 order by b.at desc limit 10`, [familyId, DEFAULT_LANGUAGE]);
+      const bulletins = await bulletinsIn(query, familyId, null);
       const [reporter] = await query<Reporter>(
         `select m.id, m.name, m.user_id = $2 as me, f.remind_days as days, f.exported_at as "exportedAt",
                 (select count(*)::int from public.messages x where x.family_id = f.id and x.source = 'export') as messages,
@@ -295,14 +301,12 @@ export class Store {
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.telegram_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
       const callable = await query<Callable>(
         `select l.id, l.name, l.language from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
-      const checkIns = await query<CheckIn>(
-        `select c.id, l.id as "listenerId", coalesce(l.name, 'Someone') as name, c.at, c.status,
-           (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
-                     'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names)), '[]') from public.replies r where r.call_id = c.id) as replies
-         from public.calls c left join public.listeners l on l.id = c.listener_id
-         where c.family_id = $1 and c.bulletin_id is null and c.status <> 'failed' order by c.at desc limit 10`, [familyId]);
+      const checkIns = await checkInsIn(query, familyId, null);
       const wallet = await walletOf(query, familyId);
-      return { messages: messages.reverse(), ...count!, reporter: reporter!, callable, checkIns, wallet, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null, bulletins };
+      return {
+        messages: messages.items.reverse(), bulletins: bulletins.items, checkIns: checkIns.items, more: { messages: messages.more, bulletins: bulletins.more, checkIns: checkIns.more },
+        ...count!, reporter: reporter!, callable, wallet, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null,
+      };
     });
   }
 
@@ -313,7 +317,7 @@ export class Store {
     await this.#orRemove([photo], this.#db.as(userId, (query) => query(
       `insert into public.messages (id, family_id, member_id, sender, text, shown, photo_type, voice)
        values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [message.id, familyId, message.memberId, message.from, message.text, message.shown, message.photo?.type ?? null, message.voice])));
+      [message.id, familyId, message.memberId, ...[message.from, message.text, message.shown].map((t) => this.#vault.seal(familyId, t)), message.photo?.type ?? null, message.voice])));
   }
 
   // ---- Messages from other apps ----
@@ -340,7 +344,10 @@ export class Store {
         `select m.id from public.families f join public.members m on m.family_id = f.id and m.user_id = $2
          where f.id = $1 and case when f.reporter_id is null then m.role = 'owner' else m.id = f.reporter_id end`, [familyId, userId]);
       if (!reporter) return null;
-      const added = await receive(query, familyId, reporter.id, "export", messages);
+      const added = await receive(query, familyId, reporter.id, "export", messages.map((m) => ({
+        // What it was made from can be guessed at, so without the key it must not be possible to check a guess.
+        ...m, externalId: this.#vault.lookup(m.externalId), from: this.#vault.seal(familyId, m.from), text: this.#vault.seal(familyId, m.text),
+      })));
       await query("update public.families set exported_at = now(), read_until = greatest(read_until, $2) where id = $1", [familyId, readUntil]);
       return added;
     });
@@ -362,7 +369,7 @@ export class Store {
       const owner = await useCode(query, code, "telegram");
       if (!owner) return null;
       await query("insert into public.telegram_groups (chat_id, title, family_id, member_id) values ($1, $2, $3, $4)",
-        [chatId, title.slice(0, 200), owner.familyId, owner.memberId]);
+        [chatId, this.#vault.seal(owner.familyId, title.slice(0, 200)), owner.familyId, owner.memberId]);
       const [family] = await query<{ name: string }>("select name from public.families where id = $1", [owner.familyId]);
       return family!.name;
     });
@@ -396,7 +403,7 @@ export class Store {
     await this.#orRemove([photo], this.#db.system((query) => query(
       `insert into public.messages (id, family_id, member_id, group_id, source, external_id, sender, text, shown, photo_type, voice, at)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [id, familyId, memberId, groupId, source, message.externalId, message.from, message.text, message.shown,
+      [id, familyId, memberId, groupId, source, message.externalId, ...[message.from, message.text, message.shown].map((t) => this.#vault.seal(familyId, t)),
         message.photo?.type ?? null, message.voice, message.at])));
   }
 
@@ -464,7 +471,7 @@ export class Store {
     return this.#db.system(async (query) => {
       const [row] = await query<{ id: string }>(
         `insert into public.messages (family_id, member_id, source, external_id, sender, text, shown, summary)
-         values ($1, $2, 'instagram', $3, $4, $5, $5, $5) returning id`, [person.familyId, person.memberId, externalId, person.name, summary]);
+         values ($1, $2, 'instagram', $3, $4, $5, $5, $5) returning id`, [person.familyId, person.memberId, externalId, this.#vault.seal(person.familyId, person.name), this.#vault.seal(person.familyId, summary)]);
       const listeners = await query<{ id: string; name: string }>(
         "select id, name from public.listeners where family_id = $1 order by created_at limit 12", [person.familyId]);
       return { id: row!.id, listeners };
@@ -483,11 +490,14 @@ export class Store {
 
   /** Who is writing, noting that they wrote just now. Null if they aren't linked. */
   async whatsappSender({ id, phone }: WhatsAppPerson, now: Date): Promise<WhatsAppSender | null> {
+    const sender = this.#vault.lookup(id);
+    const [link] = await this.#db.system((query) => query<{ familyId: string }>(`select family_id as "familyId" from public.whatsapp_links where sender_id = $1`, [sender]));
+    if (!link) return null;
     const [row] = await this.#db.system((query) => query<WhatsAppSender>(
       `update public.whatsapp_links w set last_at = $3, phone = $2 from public.members m
        where w.sender_id = $1 and m.id = w.member_id
-       returning w.sender_id as id, w.phone, w.family_id as "familyId", w.member_id as "memberId", m.user_id as "userId", m.name, ${LISTENERS} as listeners,
-                 coalesce((select l.language from public.listeners l where l.family_id = w.family_id order by l.created_at limit 1), $4) as language`, [id, phone, now, DEFAULT_LANGUAGE]));
+       returning w.person as id, w.phone, w.family_id as "familyId", w.member_id as "memberId", m.user_id as "userId", m.name, ${LISTENERS} as listeners,
+                 coalesce((select l.language from public.listeners l where l.family_id = w.family_id order by l.created_at limit 1), $4) as language`, [sender, phone && this.#vault.seal(link.familyId, phone), now, DEFAULT_LANGUAGE]));
     return row ?? null;
   }
 
@@ -496,10 +506,10 @@ export class Store {
     return this.#db.system(async (query) => {
       const owner = await useCode(query, code, "whatsapp");
       if (!owner) return null;
-      await query("delete from public.whatsapp_links where member_id = $1 or sender_id = $2", [owner.memberId, id]);
+      await query("delete from public.whatsapp_links where member_id = $1 or sender_id = $2", [owner.memberId, this.#vault.lookup(id)]);
       const [row] = await query<{ family: string; listeners: string }>(
-        `insert into public.whatsapp_links as w (sender_id, phone, family_id, member_id, last_at) values ($1, $2, $3, $4, $5)
-         returning (select name from public.families where id = w.family_id) as family, ${LISTENERS} as listeners`, [id, phone, owner.familyId, owner.memberId, now]);
+        `insert into public.whatsapp_links as w (sender_id, phone, family_id, member_id, last_at, person) values ($1, $2, $3, $4, $5, $6)
+         returning (select name from public.families where id = w.family_id) as family, ${LISTENERS} as listeners`, [this.#vault.lookup(id), phone && this.#vault.seal(owner.familyId, phone), owner.familyId, owner.memberId, now, this.#vault.seal(owner.familyId, id)]);
       return row!;
     });
   }
@@ -532,13 +542,13 @@ export class Store {
          and exists (select 1 from public.listeners l where l.family_id = w.family_id)
          and not exists (select 1 from public.messages g where g.member_id = w.member_id and g.source = 'whatsapp'
            and (g.at at time zone 'Asia/Kolkata')::date = ($1::timestamptz at time zone 'Asia/Kolkata')::date)
-       returning w.sender_id as id, w.phone, ${LISTENERS} as listeners, ${OPEN("$1")} as open`, [now, indiaClock(now), anytime]));
+       returning w.person as id, w.phone, ${LISTENERS} as listeners, ${OPEN("$1")} as open`, [now, indiaClock(now), anytime]));
   }
 
   /** The linked members whose news a call read out, if WhatsApp still lets us write to them. */
   whatsappHeard(call: Call, now: Date): Promise<WhatsAppPerson[]> {
     return this.#db.system((query) => query<WhatsAppPerson>(
-      `select w.sender_id as id, w.phone from public.whatsapp_links w where w.family_id = $2 and ${OPEN("$3")}
+      `select w.person as id, w.phone from public.whatsapp_links w where w.family_id = $2 and ${OPEN("$3")}
          and exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
                      where n.bulletin_id = $1 and n.status = 'read' and g.member_id = w.member_id)`, [call.bulletinId, call.familyId, now]));
   }
@@ -667,7 +677,7 @@ export class Store {
         // A group was disconnected meanwhile, and what it said must not be read out.
         if (still.length < read.length) throw new ChangedError();
         for (const r of made) await query(
-          "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, bulletinId, r.language, r.script, r.listenerId]);
+          "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, bulletinId, r.language, this.#vault.seal(familyId, r.script), r.listenerId]);
         await this.#chargeBulletin(query, familyId, made);
       });
     };
@@ -716,7 +726,7 @@ export class Store {
       await this.#db.system(async (query) => {
         await query("insert into public.bulletins (id, family_id, created_by) values ($1, $2, $3)", [id, familyId, userId]);
         for (const r of made) await query(
-          "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, id, r.language, r.script, r.listenerId ?? null]);
+          "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, id, r.language, this.#vault.seal(familyId, r.script), r.listenerId ?? null]);
         const items = [
           ...read.map((n) => ({ ...n, status: "read" })),
           ...later.map((n) => ({ ...n, status: "approved" })),
@@ -731,7 +741,7 @@ export class Store {
             if (moved.length === 0) throw new ChangedError();
           } else await query(
             `insert into public.news (family_id, bulletin_id, message_ids, summary, status, position, listener_id)
-             values ($1, $2, $3::uuid[], $4, $5, $6, $7)`, [familyId, id, item.messageIds, item.summary, item.status, position, item.listenerId ?? null]);
+             values ($1, $2, $3::uuid[], $4, $5, $6, $7)`, [familyId, id, item.messageIds, this.#vault.seal(familyId, item.summary), item.status, position, item.listenerId ?? null]);
         }
         const kept = await query("update public.messages set bulletin_id = $1 where family_id = $2 and id = any($3::uuid[]) returning id",
           [id, familyId, covered.map((m) => m.id)]);
@@ -761,14 +771,14 @@ export class Store {
       if (!onlyTo.includes(listener.phone)) return "testing";
       if (isQuiet(now) && !anytime.includes(listener.phone)) return "quiet";
       if (bulletinId && !listener.recording) return "no recording";
-      const [used] = await query<{ recent: boolean; family: number; phone: number }>(
-        `select coalesce(bool_or(l.phone = $2 and c.at > $3::timestamptz - interval '${MIN_GAP}'), false) as recent,
-                count(*) filter (where c.family_id = $1)::int as family, count(*) filter (where l.phone = $2)::int as phone
+      // Numbers are locked, so they are compared here. There are never more than a day's calls.
+      const today = await query<{ familyId: string; phone: string | null; recent: boolean }>(
+        `select c.family_id as "familyId", l.phone, c.at > $1::timestamptz - interval '${MIN_GAP}' as recent
          from public.calls c left join public.listeners l on l.id = c.listener_id
-         where c.status <> 'failed' and c.at >= date_trunc('day', $3::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`,
-        [familyId, listener.phone, now]);
-      if (used!.recent) return "too soon";
-      if (Math.max(used!.family, used!.phone) >= perDay) return "too many";
+         where c.status <> 'failed' and c.at >= date_trunc('day', $1::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`, [now]);
+      const toPhone = today.filter((c) => c.phone === listener.phone);
+      if (toPhone.some((c) => c.recent)) return "too soon";
+      if (Math.max(today.filter((c) => c.familyId === familyId).length, toPhone.length) >= perDay) return "too many";
       const [site] = await query<{ calls: number }>(
         `select count(*)::int as calls from public.call_counts
          where at >= date_trunc('day', $1::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`, [now]);
@@ -848,12 +858,12 @@ export class Store {
   /** The people whose news a call read out, and everyone in the family. */
   async namesFor(call: Call): Promise<{ sharers: string[]; members: string[]; listener: string }> {
     const [row] = await this.#db.system((query) => query<{ sharers: string[]; members: string[]; listener: string }>(
-      `select array(select distinct g.sender from public.news n join public.messages g on g.id = any (n.message_ids) and g.family_id = n.family_id
+      `select array(select g.sender from public.news n join public.messages g on g.id = any (n.message_ids) and g.family_id = n.family_id
                     where n.bulletin_id = $1 and n.status = 'read') as sharers,
               array(select name from public.members where family_id = $2) as members,
               coalesce((select l.name from public.calls c join public.listeners l on l.id = c.listener_id where c.id = $3), 'Someone') as listener`,
       [call.bulletinId, call.familyId, call.id]));
-    return row!;
+    return { ...row!, sharers: [...new Set(row!.sharers)] };
   }
 
   /** For the phone service's signed links, which have no signed-in person. */
@@ -876,7 +886,7 @@ export class Store {
     await this.#orRemove([file], this.#db.system(async (query) => {
       const [saved] = await query<{ listenerId: string | null }>(
         `insert into public.replies (id, family_id, call_id, text, english, language, for_names) values ($1, $2, $3, $4, $5, $6, $7)
-         on conflict (call_id) do nothing returning (select listener_id from public.calls where id = call_id) as "listenerId"`, [id, call.familyId, call.id, text, english, language, forNames]);
+         on conflict (call_id) do nothing returning (select listener_id from public.calls where id = call_id) as "listenerId"`, [id, call.familyId, call.id, this.#vault.seal(call.familyId, text), this.#vault.seal(call.familyId, english), language, forNames.map((n) => this.#vault.seal(call.familyId, n))]);
       // Only the words cost anything, so there is no charge if they couldn't be made out.
       if (saved && text) await this.#charge(query, call.familyId, PRICES.reply, { kind: "reply", listenerId: saved.listenerId, ref: `reply:${call.id}` });
     }));
@@ -906,7 +916,7 @@ export class Store {
   /** Adds a listener, or changes the one with this id. False if there is no such listener. */
   saveListener(userId: string, familyId: string, details: ListenerDetails, id?: string): Promise<boolean> {
     return this.#db.as(userId, async (query) => {
-      const values = [familyId, details.name, details.phone, details.language, details.callTime, details.autoCall, details.callDays, details.checkIn];
+      const values = [familyId, this.#vault.seal(familyId, details.name), this.#vault.seal(familyId, details.phone), details.language, details.callTime, details.autoCall, details.callDays, details.checkIn];
       const [row] = id
         ? await query<{ id: string }>(
           `update public.listeners set name = $2, phone = $3, language = $4, call_time = $5::time, auto_call = $6, call_days = $7, check_in = $8 where family_id = $1 and id = $9 returning id`, [...values, id])
@@ -1041,6 +1051,51 @@ export class Store {
       query<{ ok: boolean }>("select app.spend($1, $2, $3, $4) as ok", [userId, paise, userId ? limits.person : limits.site, limits.site]));
     return row!.ok;
   }
+}
+
+const MESSAGES = 30;
+const BULLETINS = 10;
+/** One extra is asked for, to know if there are more. */
+const pageOf = <T>(rows: T[], size: number): Page<T> => ({ items: rows.slice(0, size), more: rows.length > size });
+/** Rows that come after the one with this id in a list that is newest first, or all of them if it is null. */
+const OLDER = (table: string, row: string, id: string) => `(${id}::uuid is null or (${row}.at, ${row}.id) < (select x.at, x.id from public.${table} x where x.id = ${id} and x.family_id = ${row}.family_id))`;
+
+async function messagesIn(query: Query, userId: string, familyId: string, before: string | null): Promise<Page<StoredMessage>> {
+  return pageOf(await query<StoredMessage>(
+    `select g.id, g.sender as "from", g.text, g.shown, g.voice, g.photo_type as photo, g.at, g.bulletin_id as "bulletinId", g.source,
+            coalesce(m.user_id = $2 and g.source = 'web', false) as mine,
+            g.bulletin_id is not null and not exists (select 1 from public.news n where n.family_id = g.family_id and n.message_ids @> array[g.id]) as skipped
+     from public.messages g left join public.members m on m.id = g.member_id
+     where g.family_id = $1 and ${OLDER("messages", "g", "$3")} order by g.at desc, g.id desc limit ${MESSAGES + 1}`, [familyId, userId, before]), MESSAGES);
+}
+
+async function bulletinsIn(query: Query, familyId: string, before: string | null): Promise<Page<Bulletin>> {
+  return pageOf(await query<Bulletin>(
+    `select b.id, b.at,
+       (select coalesce(json_agg(json_build_object('id', v.id, 'language', v.language, 'script', v.script, 'listenerId', v.listener_id, 'listener', l.name)
+                 order by not exists (select 1 from public.listeners s where s.family_id = b.family_id and s.language = v.language), v.language <> $2, v.language, l.created_at), '[]')
+          from public.recordings v left join public.listeners l on l.id = v.listener_id where v.bulletin_id = b.id) as recordings,
+       (select coalesce(json_agg(distinct l.language), '[]') from public.listeners l
+          where l.family_id = b.family_id and exists (select 1 from public.recordings v where v.bulletin_id = b.id)
+            and not exists (select 1 from public.recordings v where v.bulletin_id = b.id and ${THEIRS})) as missing,
+       (select coalesce(json_agg(json_build_object('id', n.id, 'summary', n.summary, 'status', n.status, 'messages', cardinality(n.message_ids),
+                 'canDecide', n.status <> 'read' and app.can_decide(n)) order by n.position), '[]')
+          from public.news n where n.bulletin_id = b.id) as news,
+       (select coalesce(json_agg(json_build_object('listenerId', l.id, 'name', coalesce(l.name, 'Someone'), 'at', c.at, 'status', c.status) order by c.at), '[]')
+          from public.calls c left join public.listeners l on l.id = c.listener_id where c.bulletin_id = b.id and c.status <> 'failed') as calls,
+       (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
+                 'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names) order by r.at), '[]')
+          from public.replies r join public.calls c on c.id = r.call_id left join public.listeners l on l.id = c.listener_id where c.bulletin_id = b.id) as replies
+     from public.bulletins b where b.family_id = $1 and ${OLDER("bulletins", "b", "$3")} order by b.at desc, b.id desc limit ${BULLETINS + 1}`, [familyId, DEFAULT_LANGUAGE, before]), BULLETINS);
+}
+
+async function checkInsIn(query: Query, familyId: string, before: string | null): Promise<Page<CheckIn>> {
+  return pageOf(await query<CheckIn>(
+    `select c.id, l.id as "listenerId", coalesce(l.name, 'Someone') as name, c.at, c.status,
+       (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
+                 'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names)), '[]') from public.replies r where r.call_id = c.id) as replies
+     from public.calls c left join public.listeners l on l.id = c.listener_id
+     where c.family_id = $1 and c.bulletin_id is null and c.status <> 'failed' and ${OLDER("calls", "c", "$2")} order by c.at desc, c.id desc limit ${BULLETINS + 1}`, [familyId, before]), BULLETINS);
 }
 
 /** The recordings `v` that can be played to listener `l`: their own, or the one for everyone in their language. */

@@ -782,6 +782,11 @@ export function createApp(options: AppOptions): App {
     const rest = inFamily[2]!;
     const get = request.method === "GET";
     if (get && rest === "chat") return Response.json(await store.chat(user, family.id));
+    if (get && (rest === "messages" || rest === "bulletins" || rest === "check-ins")) {
+      const before = new URL(request.url).searchParams.get("before");
+      if (before && !new RegExp(`^${ID}$`).test(before)) throw notFound();
+      return Response.json(await store[rest === "check-ins" ? "checkIns" : rest](user, family.id, before));
+    }
     const post = request.method === "POST";
     if (post && rest === "messages") return Response.json(await addMessage(user, family, await request.formData()), { status: 201 });
     if (post && rest === "export") return Response.json(await readExport(user, family, await request.formData()), { status: 201 });
@@ -819,9 +824,8 @@ export function createApp(options: AppOptions): App {
     if (get && kind === "replies" && action === "audio") return audio(await store.replyAudio(user, family.id, id));
     if (post && kind === "bulletins" && action === "call") {
       const listener = String((await request.formData()).get("listener"));
-      const { bulletins, callable } = await store.chat(user, family.id);
-      if (!bulletins.some((b) => b.id === id)) throw notFound();
-      if (!callable.some((l) => l.id === listener)) throw new UserError(REFUSALS["not agreed"], 409);
+      if (!(await store.hasBulletin(user, family.id, id))) throw notFound();
+      if (!(await store.people(user, family.id)).listeners.some((l) => l.id === listener && l.agreed)) throw new UserError(REFUSALS["not agreed"], 409);
       await placeCall(user, family.id, id, listener);
       return Response.json({ ok: true });
     }
@@ -847,6 +851,8 @@ export function createApp(options: AppOptions): App {
     for (const value of cookies) response.headers.append("set-cookie", value);
     response.headers.set("x-content-type-options", "nosniff");
     response.headers.set("x-frame-options", "DENY");
+    // Browsers that have been here once never try an unencrypted connection again.
+    if (publicUrl.startsWith("https://")) response.headers.set("strict-transport-security", "max-age=31536000");
     // Keeps the whole site out of search engines for now.
     response.headers.set("x-robots-tag", "noindex");
     response.headers.set("referrer-policy", "same-origin");

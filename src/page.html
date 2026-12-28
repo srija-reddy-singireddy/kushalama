@@ -219,6 +219,8 @@
     .page { padding:1.25rem 1rem 0; } .head { margin-bottom:1rem; } .apps button { flex:1; justify-content:center; padding:0 .3rem; } .setting { flex-direction:column; align-items:flex-start; } .steps { grid-template-columns:minmax(0,1fr); }
   }
   @media (max-width:40rem) {
+    /* The latest bulletin, and who to call about it, before the longer lists. */
+    #home .two > :last-child { order:-1; }
     .stats { gap:.75rem; } .stat { padding:.9rem 1rem; } .stat strong { font-size:1.6rem; } .panel { padding:1.1rem; }
     /* One at a time: the list, then the bulletin someone taps. */
     .view > .mail { grid-template-columns:minmax(0,1fr); } .mail > .open, .mail.reading > .list { display:none; } .mail.reading > .open { display:block; } .toList { display:block; }
@@ -408,7 +410,7 @@ async function sampleApi(path, { method = "GET" } = {}) {
     return answer({ signedIn: true, canCall: false, google: false, email: false, charging: false, prices: made.prices, families: [
       { id: "sample", name: "Lakshmi's family", joinCode: "MADE-UP", me: { name: "Lakshmi", role: "owner" } }] });
   }
-  if (method === "GET" && kind === "chat") return answer(made.chat);
+  if (method === "GET" && kind === "chat") return answer({ ...made.chat, more: {} });
   if (method === "GET" && kind === "people") return answer(made.people);
   if (method === "GET" && kind === "billing") return answer(made.billing);
   if (action === "photo") return fetch(`/${made.chat.messages.find((m) => m.id === id).photo}`);
@@ -510,7 +512,7 @@ const COLUMNS = {
   Message: (m) => `${m.shown ?? ""} ${m.voice ? "voice note" : ""} ${m.photo ? "photo" : ""}`,
   "Came from": (m) => SOURCES[m.source] ?? "",
   When: (m) => day(m.at),
-  Status: (m) => (m.bulletinId ? "Checked" : "New"),
+  Status: (m) => (m.skipped ? "Not news" : m.bulletinId ? "Checked" : "New"),
 };
 const ANY = { From: "Everyone", "Came from": "Anywhere", When: "Any day", Status: "Any status" };
 // These are made once, so a new message doesn't interrupt someone who is typing or choosing.
@@ -519,8 +521,9 @@ const sifts = Object.fromEntries(Object.keys(COLUMNS).map((name) => [name, name 
 const found = el("p", { className: "soft", role: "status" });
 const clear = button("Clear filters", () => { clearSifts(); sift(); sifts.Message.focus(); }, "link");
 const letters = el("tbody");
+const olderMessages = olderButton("Load older messages", "messages");
 const letterbox = [el("div", { className: "found" }, found, clear),
-  el("table", { className: "sifted" }, el("thead", {}, el("tr", {}, ...Object.entries(sifts).map(([name, node]) => el("th", { scope: "col" }, el("label", { textContent: name }, node))))), letters)];
+  el("table", { className: "sifted" }, el("thead", {}, el("tr", {}, ...Object.entries(sifts).map(([name, node]) => el("th", { scope: "col" }, el("label", { textContent: name }, node))))), letters), olderMessages];
 let listed = [], listedFor = null;
 
 function clearSifts() { for (const node of Object.values(sifts)) node.value = ""; }
@@ -537,7 +540,10 @@ function sift() {
     if (fits) count++;
   }
   clear.hidden = !wanted.length;
-  found.textContent = !wanted.length ? many(count, "message") : count ? `Showing ${count} of ${many(listed.length, "message")}` : "No messages match these filters.";
+  const more = state.more.messages;
+  olderMessages.hidden = !more;
+  found.textContent = !wanted.length ? (more ? `The newest ${many(count, "message")}` : many(count, "message"))
+    : (count ? `Showing ${count} of ${more ? "the newest " : ""}${many(listed.length, "message")}` : "No messages match these filters.") + (more ? " Load older ones to look further back." : "");
 }
 
 function renderMessages() {
@@ -554,7 +560,12 @@ function renderMessages() {
     if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
     if (m.shown) what.append(el("p", { textContent: m.shown }));
     return { message: m, node: line(Object.keys(COLUMNS), [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
-      m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })]) };
+      m.skipped ? el("div", {}, "Not news", !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
+        await post(here(`messages/${m.id}/want`));
+        playing?.pause();
+        await refresh(true);
+        return "It goes into the next bulletin, unless it needs someone to decide.";
+      }), "link")) : m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })]) };
   });
   if (!messages.length) return $("sharedPart").replaceChildren(el("section", { className: "part" }, el("p", { className: "soft", textContent: "Nothing yet. Share some news, or connect a family group." })));
   for (const [name, any] of Object.entries(ANY)) {
@@ -584,13 +595,53 @@ $("sorts").onclick = (event) => { const id = event.target.dataset.part; if (id) 
 /** What the open tab of Groups and platforms shows. A link someone is about to use isn't swept away by a new message. */
 const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp, state?.telegram]);
 
-async function refresh() {
+/** The long lists, each with where to ask for more of it. Only the newest page is asked for again and again. */
+const LISTS = { messages: "messages", bulletins: "bulletins", checkIns: "check-ins" };
+/** The pages someone has asked for, by list. */
+let extra = {};
+/** The next older page of these lists. */
+async function loadOlder(...names) {
+  const id = family.id;
+  await Promise.all(names.filter((name) => state.more[name]).map(async (name) => {
+    const mine = state[name], last = name === "messages" ? mine[0] : mine.at(-1);
+    const { items, more } = await (await api(here(`${LISTS[name]}?before=${last.id}`))).json();
+    if (family?.id !== id) return;
+    const known = new Set(state[name].map((x) => x.id)), older = items.filter((x) => !known.has(x.id));
+    state[name] = name === "messages" ? [...older.reverse(), ...state[name]] : [...state[name], ...older];
+    state.more[name] = more;
+    extra[name] = (extra[name] ?? 0) + 1;
+  }));
+}
+/** Keeps what was loaded before, after the newest page came again. If something may have changed further back, that is loaded again. */
+async function keepOlder(before, again) {
+  if (!before) { extra = {}; return; }
+  const stale = again || before.bulletins[0]?.id !== state.bulletins[0]?.id || String(before.groups.map((g) => g.id)) !== String(state.groups.map((g) => g.id));
+  const pages = extra;
+  extra = {};
+  for (const name of Object.keys(LISTS)) {
+    if (!pages[name]) continue;
+    const newest = new Set(state[name].map((x) => x.id)), old = before[name];
+    const at = old.findLastIndex((x) => newest.has(x.id)), from = old.findIndex((x) => newest.has(x.id));
+    if (stale || from < 0) { for (let i = 0; i < pages[name] && state.more[name]; i++) await loadOlder(name); continue; }
+    state[name] = name === "messages" ? [...old.slice(0, from), ...state[name]] : [...state[name], ...old.slice(at + 1)];
+    state.more[name] = before.more[name];
+    extra[name] = pages[name];
+  }
+}
+function olderButton(text, ...names) {
+  return button(text, (pressed) => busy(pressed, "Loading…", async () => { await loadOlder(...names); renderNews(); renderMessages(); }), "quiet");
+}
+
+/** `again` is for after changing something that may be on an older page. */
+async function refresh(again = false) {
   const id = family.id;
   const fresh = await (await api(here("chat"))).json();
   const now = JSON.stringify([fresh, id]);
-  if (now === last || playing || family?.id !== id) return;
-  const before = links(), known = state?.groups.map((g) => g.id), chatting = !state || state.telegram;
+  if ((now === last && !again) || playing || family?.id !== id) return;
+  const before = links(), known = state?.groups.map((g) => g.id), chatting = !state || state.telegram, had = state;
   state = fresh;
+  await keepOlder(had, again);
+  if (family?.id !== id) return;
   last = now;
   renderNews();
   renderMessages();
@@ -693,7 +744,7 @@ function decide(item, allow) {
   return (pressed) => busy(pressed, "Saving…", async () => {
     await post(here(`news/${item.id}/${allow ? "approve" : "private"}`));
     playing?.pause();
-    await refresh();
+    await refresh(true);
     return allow ? "Approved. It goes into the next bulletin." : "Kept private. It won't be read out.";
   });
 }
@@ -709,7 +760,7 @@ function heldRow(item) {
 
 /** Bulletins and check-in calls together, newest first. A check-in is a bulletin with nothing to read out. */
 const told = () => [...state.bulletins, ...(state.checkIns ?? []).map(({ id, at, listenerId, name, status, replies }) => (
-  { id, at, checkIn: name, news: [], skipped: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
+  { id, at, checkIn: name, news: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
 
 /** What a list of bulletins can be narrowed to. */
 const undecidedIn = (b) => b.news.filter((n) => n.status === "held" && n.canDecide).length;
@@ -729,7 +780,7 @@ const newsHead = el("div"), pills = el("div", { className: "pills" });
 const newsTools = el("div", { className: "tools" }, pills, onDay, seek);
 const newsList = el("div", { className: "scrolls list" }), newsOpen = el("div", { className: "scrolls open" });
 const mail = el("div", { className: "body mail" }, newsList, newsOpen);
-const words = (b) => [...b.news.map((n) => n.summary), ...b.recordings.map((r) => r.script), ...b.skipped.flatMap((m) => [m.from, m.shown]), ...b.replies.flatMap((r) => [r.from, r.text, r.english])].join(" ").toLowerCase();
+const words = (b) => [...b.news.map((n) => n.summary), ...b.recordings.map((r) => r.script), ...b.replies.flatMap((r) => [r.from, r.text, r.english])].join(" ").toLowerCase();
 
 function renderNews() {
   const bulletins = told();
@@ -765,7 +816,8 @@ function showNews() {
   const shown = found.find((b) => b.id === openId) ?? found[0];
   const same = newsOpen.dataset.id === shown?.id, at = [newsList.scrollTop, same ? newsOpen.scrollTop : 0];
   newsList.replaceChildren(...(found.length ? found.map((b) => pickOf(b, b === shown)) : [el("p", { className: "soft", role: "status", textContent: "No bulletins match." }),
-    button("Clear filters", () => { kind = "all"; seek.value = onDay.value = ""; showNews(); seek.focus(); }, "link")]));
+    button("Clear filters", () => { kind = "all"; seek.value = onDay.value = ""; showNews(); seek.focus(); }, "link")]),
+    ...(state.more.bulletins || state.more.checkIns ? [olderButton("Load older bulletins", "bulletins", "checkIns")] : []));
   newsOpen.replaceChildren(...(shown ? [button("← All bulletins", () => { playing?.pause(); reading = false; mail.classList.remove("reading"); }, "link toList"), bulletin(shown)] : []));
   newsOpen.dataset.id = shown?.id ?? "";
   mail.classList.toggle("reading", reading && Boolean(shown));
@@ -784,22 +836,28 @@ function pickOf(b, current) {
   return node;
 }
 
+/** A button for everyone who can be called about this bulletin. */
+function callButtons(b) {
+  const reached = canCall && b.recordings.length ? state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id))) : [];
+  return el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
+      await post(here(`bulletins/${b.id}/call`), { listener: l.id });
+      await refresh(true);
+      return `${l.name}'s phone should ring in a few seconds.`;
+    }), "yes")), canCall && b.recordings.length > 0 && !state.callable.length && button("Add someone to call", () => showTab("folk")));
+}
+
 function bulletin(b) {
   const some = (status) => b.news.filter((n) => n.status === status);
-  const reached = canCall && b.recordings.length ? state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id))) : [];
-  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`,
-    el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
-      await post(here(`bulletins/${b.id}/call`), { listener: l.id });
-      await refresh();
-      return `${l.name}'s phone should ring in a few seconds.`;
-    }), "yes")), canCall && b.recordings.length > 0 && !state.callable.length && button("Add someone to call", () => showTab("folk")))));
+  /** Follow-ups are told as one update, and this says so. */
+  const told = (n) => el("div", {}, n.summary, n.messages > 1 && el("div", { className: "soft", textContent: `Put together from ${n.messages} messages` }));
+  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`, callButtons(b)));
   if (b.missing?.length) {
     const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
     panel.append(el("div", { className: "alert" }, el("span", { textContent: `This isn't in ${names} yet. It was made before someone here chose it.` }),
       button(`Record it in ${names}`, (pressed) => busy(pressed, `Recording it in ${names}…`, async () => {
         const { leftOut } = await (await post(here(`bulletins/${b.id}/languages`))).json();
         playing?.pause();
-        await refresh();
+        await refresh(true);
         return `It's ready in ${names}.${leftOut ? ` ${many(leftOut, "piece")} of news couldn't be said safely, so ${leftOut === 1 ? "it was" : "they were"} left out.` : ""}`;
       }), "quiet")));
   }
@@ -816,25 +874,15 @@ function bulletin(b) {
   }
 
   if (some("held").length) news.append(el("h3", { textContent: "Should this be read out?" }), list(some("held").map(heldRow)));
-  if (some("read").length) news.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(n.summary))));
+  if (some("read").length) news.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(told(n)))));
   if (some("approved").length) {
     news.append(el("h3", { textContent: "In the next bulletin" }), list(some("approved").map((n) => {
-      const node = row(n.summary);
+      const node = row(told(n));
       if (n.canDecide) node.append(el("div", { className: "pair" }, button("Keep it private", decide(n, false))));
       return node;
     })));
   }
-  if (some("private").length) news.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(n.summary))));
-  if (b.skipped.length) {
-    news.append(el("details", {}, el("summary", { textContent: `Skipped, not news (${b.skipped.length})` }),
-      list(b.skipped.map((m) => row(el("strong", { textContent: `${m.from}: ` }), m.shown || "Photo",
-        !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
-          await post(here(`messages/${m.id}/want`));
-          playing?.pause();
-          await refresh();
-          return "It goes into the next bulletin, unless it needs someone to decide.";
-        }), "link"))))));
-  }
+  if (some("private").length) news.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(told(n)))));
   panel.append(el("div", { className: "halves" }, listen, news.childNodes.length > 0 && news));
   return panel;
 }
@@ -908,7 +956,7 @@ function renderHome() {
   const b = bulletins[0];
   const reply = calls.flatMap((x) => x.replies).sort((x, y) => y.at.localeCompare(x.at))[0];
   const latest = el("section", { className: "panel" }, titled("Latest bulletin", b && button("See all", () => showTab("news"), "link")),
-    ...(b ? [el("p", { className: "soft", textContent: `${day(b.at)}, ${time(b.at)}. ${many(b.news.filter((n) => n.status === "read").length, "piece")} of news read out.` }), ...b.recordings.flatMap((r) => recording(r, b))]
+    ...(b ? [el("p", { className: "soft", textContent: `${day(b.at)}, ${time(b.at)}. ${many(b.news.filter((n) => n.status === "read").length, "piece")} of news read out.` }), ...b.recordings.flatMap((r) => recording(r, b)), callButtons(b)]
       : [el("p", { className: "soft", textContent: "Nothing made yet." })]));
   const said = el("section", { className: "panel" }, titled("Latest reply"),
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
