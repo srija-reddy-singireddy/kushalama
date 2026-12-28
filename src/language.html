@@ -20,7 +20,10 @@
         // Some languages need the parts in another order, so {2} is the second one in the English.
         if (parts) return words.replace(/\{(\d?)\}/g, (_, n) => parts[n ? n - 1 : i++].split("; ").map((p) => translate(p, depth + 1)).join("; "));
       }
-      return text.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b(?=,|$)/g, (d) => exact.get(d) ?? d);
+      // Messages are often several sentences put together, each with its own translation.
+      const sentences = depth < 3 ? text.split(/(?<=[.!?]) (?=\S)/) : [];
+      if (sentences.length > 1) return sentences.map((s) => translate(s, 3)).join(" ");
+      return text.replace(/\b(?:(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b(?=,| \d|$)/g, (d) => exact.get(d) ?? d);
     }
     function shown(text) {
       const trimmed = text.replace(/\s+/g, " ").trim();

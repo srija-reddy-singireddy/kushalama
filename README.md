@@ -98,7 +98,7 @@ Bulletins work in Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gu
 
 Each listener has their own language, so one family's news can go out in several.
 
-The website and the family page can also be read in all ten. Use the round button at the top of any page: it opens into a ring of languages, and the choice is remembered on that device. The words are in `src/words`, one file per language, with each phrase on the same line in every file. Longer help texts, some messages, emails, the bot, and the support and privacy pages are still in English.
+The website and the family page can also be read in all ten. Use the round button at the top of any page: it opens into a ring of languages, and the choice is remembered on that device. The words are in `src/words`, one file per language, with each phrase on the same line in every file. Emails and the bot's own messages are still in English.
 
 ## Privacy and care
 

@@ -389,7 +389,8 @@ const say = (text) => {
   ($("room").hidden && form ? form.querySelector("[role=status]") : $("status")).textContent = text;
 };
 /** Dates and times in the language of the page. */
-const local = () => (wordsLanguage() === "en" ? [] : `${wordsLanguage()}-IN-u-nu-latn`);
+// Many browsers don't know the months in Punjabi or Odia, so those are written in English and translated like other words.
+const local = () => ({ en: [], pa: "en-IN", or: "en-IN" }[wordsLanguage()] ?? `${wordsLanguage()}-IN-u-nu-latn`);
 const time = (at) => new Date(at).toLocaleTimeString(local(), { hour: "numeric", minute: "2-digit" });
 const day = (at) => new Date(at).toLocaleDateString(local(), { day: "numeric", month: "short" });
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -553,7 +554,7 @@ function sift() {
   const more = state.more.messages;
   olderMessages.hidden = !more;
   found.textContent = !wanted.length ? (more ? `The newest ${many(count, "message")}` : many(count, "message"))
-    : (count ? `Showing ${count} of ${more ? "the newest " : ""}${many(listed.length, "message")}` : "No messages match these filters.") + (more ? " Load older ones to look further back." : "");
+    : (count ? `Showing ${count} of ${more ? "the newest " : ""}${many(listed.length, "message")}.` : "No messages match these filters.") + (more ? " Load older ones to look further back." : "");
 }
 
 function renderMessages() {

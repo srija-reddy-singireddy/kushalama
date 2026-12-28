@@ -311,7 +311,7 @@ Used in bulletin
 ✓ Used in bulletin
 Not news
 Read this out
-{#} messages
+{#} message[s]
 Load older messages
 No messages match these filters.
 Shared here
@@ -396,7 +396,7 @@ Signed in as
 New code
 The newest {#} messages
 Connect WhatsApp
-{#} messages read. Last uploaded {}.
+{#} message[s] read. Last uploaded {}.
 Family reporter
 Remind them to upload
 Every day
@@ -419,3 +419,422 @@ Play the {} bulletin
 {}, linked
 {}, not linked
 on {}
+# News, sharing and bulletins
+Pause the {} bulletin
+Play the reply
+Pause the reply
+The audio couldn't be played. Reload the page and try again.
+{}, for {}
+{}'s reply, {}
+{}'s reply, for {}
+{} (made up)
+{} (made up), {}
+Showing {#} of {#} message[s].
+Showing {#} of the newest {#} message[s].
+Load older ones to look further back.
+Photo from {}
+It goes into the next bulletin, unless it needs someone to decide.
+Nothing yet. Share some news, or connect a family group.
+A group
+your group
+That photo couldn't be opened. Try a JPEG or a screenshot of it.
+Remove: {}
+{} ✕
+Photo ready
+Voice note ready
+Allow the microphone to record a voice note.
+Recording, up to 28 seconds. Press Stop when you are done.
+Stop the recording first.
+Write a message, or add a photo or voice note.
+Sharing…
+and {#} more
+Only the person who shared this, or who created the family, can decide.
+# Calls and recordings
+Check-in call to {}
+There's nothing to read to {} yet. Share some news first.
+Calls only ring phones on our own test list for now, and nobody here is on it yet. To hear one on your own phone, add yourself under People, then send us your number from Settings, under Support.
+Add someone to call
+This isn't in {} yet. It was made before someone here chose it.
+Record it in {}
+Recording it in {}…
+It's ready in {}.
+{#} piece[s] of news couldn't be said safely, so [it was][they were] left out.
+A check-in call. It asked how they are, and if they want to say anything.
+The recording was deleted when a group was disconnected.
+Your family's 30 days are over, so calls and bulletins are paused.
+Your credits have run out, so calls are paused.
+{} of credits left. Calls pause when they run out.
+It's time to upload the WhatsApp chat again.
+Upload
+Nobody yet. The person who created the family can add them.
+✓ {}
+# Chatting with us
+Don't ask me
+Every day at {}
+Ask me for news (India time)
+Saved. We'll message you on {}.
+Saved. We won't ask.
+Your chat sends to {} now
+One chat can serve all your families, one at a time. Switch it here, or send "family" in the chat.
+Send to {} instead
+Switching…
+Your chat now sends to {}.
+Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat.
+Getting a link…
+Open WhatsApp and press send
+The message is already typed for you. It works once, for 15 minutes. Come back here afterwards.
+Your WhatsApp is connected
+You can send your exported family chat there too. Send STOP any time to disconnect.
+Tap again to disconnect
+Disconnecting…
+Disconnected.
+# Uploading the WhatsApp group
+Reading the chat…
+Nothing new since last time.
+{#} new message[s] added.
+They go into the next bulletin.
+Make the bulletin from the Overview.
+{#} older ones were left out, because there were too many.
+You are the family reporter. Export your family's group chat and upload it here.
+{} is the family reporter, who uploads the family's WhatsApp group chat.
+Nothing has been uploaded yet.
+It's time for the next upload.
+How to export on an iPhone
+How to export on Android
+Open the family group in WhatsApp.
+Tap the group's name at the top.
+Scroll down and tap Export chat.
+Tap Without media.
+Tap Save to Files.
+Come back here and upload that file.
+Tap the three dots, then More, then Export chat.
+Save it to your phone or Google Drive.
+Tell the group you're doing this. The first upload reads the last 7 days, and later ones only what's new. Photos and videos stay on your phone. Everyone in this family can see what you upload.
+Saved. {} is now the family reporter.
+The reminder shows up here. To get one on your phone, add it to your calendar.
+# Telegram and Instagram
+Send your own news in a private chat: a text, a photo or a voice note. The bot can also ask you for news each day. It goes in the next call, and the spoken reply comes back to your chat.
+Open Telegram and press Start
+This link works once, for 15 minutes, and only for you. Everyone in the family gets their own here.
+Send your news to @{} any time. Send /stop there to disconnect.
+Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read.
+Connected to {}[.]
+Linked by {}.
+{#} message[s] read, the last one on {} at {}.
+Waiting for the first message in the group.
+Tap again to delete what came from it
+Disconnected, and everything from that group was deleted.
+Open Telegram and choose the group
+This link works once, for 15 minutes. When you come back, this page shows the group by itself.
+Instagram reels
+Share a reel with our account in a direct message, and it's described in the next bulletin. The video isn't kept. We never ask for your Instagram password.
+For now it only works for accounts we've added as testers.
+Your Instagram is connected
+Send reels to @{}.
+Unlink
+Tap again to unlink
+Unlinking…
+Unlinked.
+Connect Instagram
+Getting a code…
+Send this code to @{} in a direct message:
+It works once, for 15 minutes. Come back here afterwards.
+This is a made-up family, so {} can't be linked here.
+{} isn't switched on yet, so it can't be linked.
+# Grandparents and relatives
+Such as Ammamma
+Such as Lakshmi's family
+Call by itself on these days, once phone calls are ready
+On those days, if there's no new bulletin, call anyway to ask how they are and if they want to say anything (being tested)
+Free during the hackathon.
+Later, all your family's calls would be about {} a month, with news {#} day[s] a week.
+All your family's calls would be about {} a month, with news {#} day[s] a week.
+Saved. New bulletins will be in {}. To hear the last one in it too, go to Bulletins.
+Removing…
+Called by itself on {}
+Called by itself on {}, with a check-in when there's no news
+Called by itself every day, with a check-in when there's no news
+Tap again to remove {}
+You can add people now. Nobody is called yet.
+Each new bulletin is made in every language they speak.
+The person who created the family can add them.
+This is only a sample. Start your own family to invite people.
+Tap again. The old link will stop working
+Changing the code…
+Done. The old link and code no longer work.
+{} was removed, and the family code has changed.
+You sign in with Google, so there's no kushalama password to forget. You can change your Google one.
+You're in this family too.
+# What was used
+Free credits to start with
+Credits added
+Account for 30 days
+Bulletin in {#} language[s]
+Call to {}, {#} minute[s]
+Check-in call to {}, {#} minute[s]
+{}'s reply, written out in English too
+Someone
+someone
+Opening…
+Opening the payment page…
+a month, about
+{#} day[s] a week
+What your family's calls come to
+How often you usually have news
+Account, for everyone
+{#} bulletin[s]
+{#} call[s] with news
+{#} check-in call[s]
+, {}. {}
+Hasn't agreed to calls yet, so isn't counted.
+Only called by hand, so isn't counted.
+Called {}.
+Called {}, with check-ins.
+Change the days
+Add a grandparent and choose their days to see the calls here too.
+This counts two minutes for a call with news, one for a check-in, and a reply every time. The real amount depends on how long the calls are.
+# Paying
+History
+What
+Amount
+Nothing yet.
+Account
+for 30 days, for the whole family
+Yours is open until {}.
+Yours ended on {}. Calls and bulletins are paused.
+The first 30 days are free. Nothing renews by itself, so there's nothing to cancel. Come back any time, and your credits are still here.
+Pay {}
+Credits
+left
+A bulletin, in each language
+A call, for each minute
+Their reply, written out
+New families start with ₹35 free. A call nobody picks up costs nothing. When credits run out, calls pause and nobody owes money.
+Add ₹{}
+Payments are in test mode, so no real money moves. Razorpay's page takes the payment, and we never see card details.
+Payments aren't connected yet.
+No limit
+Monthly limit
+{} of credits used this month.
+The most to use in a month, in rupees
+Saved. There's no limit.
+Paid. Thank you!
+We haven't heard about that payment yet. If you paid, it shows up here in a minute.
+# Leaving and signing in
+Leave
+Tap again to leave
+Leaving…
+You've left the family.
+Leave {}
+What you've shared stays with the family. The person who created it can delete everything.
+Delete everything
+Delete {}
+This can't be undone. For everyone in the family, it deletes:
+Messages, photos and voice notes
+Bulletins and their recordings
+Replies
+Credits and payment history
+Grandparents and their phone numbers
+You can still sign in and start a new family.
+To confirm, type {}
+Deleting everything…
+Everything was deleted.
+Member of {}
+We sent it to
+. If it isn't there, look in spam.
+Sending the code…
+Signing in…
+Logging out…
+Signing in with Google didn't work. Try again.
+# When something isn't right
+Not found
+Too many tries. Wait a few minutes and try again.
+Signing in didn't work. Try again.
+Sign in with Google instead.
+Sign in first.
+Check the email address.
+Wait a minute before asking for another code.
+The code couldn't be sent. Check the address, or try again later.
+That code is wrong or too old. Check it, or ask for a new one.
+No family has that code. Check it with whoever sent it.
+Send the photo as a JPEG, PNG or WebP.
+We couldn't hear any words in that voice note. Try recording it again.
+That file is too big. Keep it under 9 MB.
+That's all for today, to keep costs down. It starts fresh at midnight.
+Choose the file WhatsApp made.
+There are no messages we can read in that file. Export the chat from WhatsApp again.
+Only the family reporter can upload the chat.
+Only the family reporter, or the person who created the family, can change this.
+Only the person who connected it, or who created the family, can do that.
+Only the person who created the family can do that.
+A bulletin is already being made.
+Someone changed or deleted news while this was being made. Make it again.
+Someone deleted news while this was being made. Try again.
+This bulletin is already in everyone's language.
+This news couldn't be put into their language safely. You could tell them yourself.
+That message wasn't skipped, so there is nothing to change.
+# More of the same
+Check the phone number. For India, type the 10 digits. For anywhere else, start with + and the country code.
+Choose one of the options in the list.
+Choose one of the languages in the list.
+Choose one of the times in the list.
+Choose one of the amounts.
+Choose the days again.
+Choose a time from 9 in the morning until just before 9 at night.
+Type the family's name exactly as it's shown.
+Type the limit in whole rupees, or leave it empty for no limit.
+The person who created the family can't leave it. Delete the family instead.
+{} isn't switched on here yet.
+WhatsApp messages aren't switched on here yet.
+Connect your chat first.
+Connect {} first.
+The payment page couldn't be opened. Try again in a minute.
+Open the website and try again.
+Choose what this is about.
+Check the email address. The answer goes there.
+Write a few words first.
+That's too long. Keep it under 4,000 letters.
+That couldn't be sent. Write to the address on the privacy page.
+# Support page
+Support: kushalama
+How can we help?
+Ask a question, tell us what broke, or suggest something new. You'll get a ticket number now and an answer by email.
+What is it about?
+I need help
+Something broke
+I have an idea
+Your email
+What do you need help with?
+What did you do, and what happened instead?
+What should Kushalama do?
+Please leave out phone numbers and private family news.
+What we keep
+Send
+Sending…
+Got it. Your ticket number is:
+The answer will come to:
+Keep the number in case you write again.
+Send another
+# Privacy page
+Privacy: kushalama
+What Kushalama keeps, who else handles it, and how to delete it.
+Last changed on 28 December 2026.
+The short version
+Your family's news is used to make your family's bulletins and calls, and for nothing else we do.
+We don't sell it, show adverts or track you around the web.
+A few other companies do parts of the work, so they handle some of it too.
+See who they are
+The person who created the family can delete everything at any time.
+How to delete it
+Who runs Kushalama
+Kushalama is made and run by one person, Srija. For anything about privacy, write to:
+Your sign-in.
+Google gives us your name, email address and profile picture. We use them only to sign you in and show which account you're using. We never see your Google password, and we can't open your Gmail, contacts or files.
+Your family.
+The family's name, and what each person asked to be called.
+The people we call.
+Their name, phone number, language, the best time and days to call, and whether they agreed.
+What you share.
+Messages, photos, the words from voice notes, and the time and sender of each. That includes messages the news filter skips. We don't keep the sound of voice notes you send us.
+What we make.
+Descriptions of photos, the chosen news, the bulletin's words and its recording.
+Calls and replies.
+When a call was made, whether it was answered, the recorded reply, its words and an English translation.
+How much the service is used.
+An estimate of each person's daily cost and a count of calls, so we can keep to limits.
+Credits.
+What your family adds and uses, such as a two-minute call. Kushalama is free during the hackathon, so nothing is charged or paid yet.
+Support tickets.
+Your email address and what you wrote, so we can answer you.
+If you connect another app
+An exported WhatsApp chat.
+We read the file and keep only recent messages that we don't already have. Photos and videos in the file are ignored. The chat holds other people's messages too, so tell the group before you share it.
+Texting us on WhatsApp.
+We keep your WhatsApp number or ID, when you last wrote, and the news you send. If you aren't connected to a family, we answer but don't save your message.
+A private chat with our Telegram bot.
+We keep the news you send it, your Telegram chat ID, and when you want to be asked for news.
+A Telegram group.
+Once someone connects a group, we read and keep new messages from everyone in it, with their names. The bot says so in the group when it joins. Anyone there can send /stop to disconnect it and delete what it read.
+Instagram.
+We keep your Instagram ID and one or two sentences about each reel you send us. The video is deleted as soon as it has been described. We never ask for your password, and we can't see your other messages or posts.
+How we use it
+To find the news, write and speak the bulletin, call the people who agreed, and bring their reply back to your family. A computer does this, not a person. Illness, death and anything marked as private is meant to be held until someone in your family decides. The filter can make mistakes. If you chose days for calls, the bulletin is made half an hour before the call, so you can listen to it first.
+Everyone in your family can see what the family shares, and the replies. If their news came from Telegram or a connected WhatsApp chat, the reply can be sent back there too. Other families can't see any of it.
+We don't read your family's news ourselves, unless you ask us for help with it or the law requires it. We don't use it to train any computer model.
+Who else handles it
+Each company below gets only what its part needs, and has its own privacy policy. Some of them keep or use information outside your country.
+stores the database, photos and recordings, in Japan, and looks after sign-in.
+runs the website.
+signs you in.
+reads, translates and speaks. It gets your messages and the names in them, photos, voice notes, reel pictures and sound, and recorded replies.
+Sarvam's policy
+says it may use what it receives to improve its own models unless a customer opts out.
+Vobiz or Twilio
+places the calls. It gets the phone number, plays the bulletin and records the reply. It may keep its own call records and a copy of the recording.
+WhatsApp and Instagram (Meta), and Telegram
+carry the messages between you and us, if you use them.
+When paying starts, Razorpay will take the payments on its own page. We'll never see card details, and we'll update this page first.
+We would only share anything else if the law made us.
+Calls to your family
+We only call people whom the family has said agreed. Please ask them first, and tell them that what they say after the beep is recorded and shared with the family. Every bulletin starts by saying that a computer is speaking. To stop the calls, the person who created the family can untick the box that says they agree, or remove them, under People.
+Children
+Accounts are for people who are 18 or older. Family news often mentions children, so please share only what their parents would be happy with.
+How long we keep it
+Until someone deletes it. Nothing is removed on its own yet, apart from connection codes, which stop working after 15 minutes.
+Everything in a family.
+The person who created it opens Settings and chooses Delete everything. All its messages, photos, recordings, replies and phone numbers are deleted straight away. It can't be undone.
+Someone we call.
+The person who created the family can remove them under People. Their phone number goes at once. Replies they already recorded stay with the family.
+Yourself.
+You can leave a family in Settings. What you shared stays with the family.
+WhatsApp, Telegram and Instagram.
+Disconnect them under Groups and platforms, or send STOP on WhatsApp or /stop on Telegram. Your number or ID is deleted. What the bot read in a Telegram group is deleted too, while news you sent yourself, in a private Telegram chat or by WhatsApp or Instagram, stays with the family.
+Your account, or anything else.
+Write to us from the address you sign in with:
+You can also ask for a copy of what we have, or for a mistake to be fixed. We'll reply within 30 days. You don't need an account to ask, such as when your message was in a chat someone else shared.
+After a deletion, we keep only cost estimates and call counts that say nothing about your family. The companies listed above may keep their own copies for longer, under their own policies.
+Cookies
+We use cookies only to keep you signed in, for up to 60 days. Your browser also remembers which family you opened last. There are no advertising or tracking cookies.
+Keeping it safe
+Everything travels over an encrypted connection. Names of families and people, phone numbers, messages, news, bulletins, replies, photos and recordings are also encrypted by our server before they are stored (AES-256, with a different key for each family). The database and its backups hold only the scrambled version.
+Some things are stored without that extra lock, because the service needs them to work: your sign-in email, Telegram and Instagram IDs, dates, languages, call times, counts and credits. Support tickets are too, so that we can answer them.
+For now, we hold the key. Our server has to open your news to translate it and make the calls, so it is technically possible for us to read it, though we don't. We plan to move the keys to a separate key vault that our team can't open.
+No service is perfectly safe. If something goes wrong that affects you, we'll tell you.
+When this page changes
+We'll change the date at the top. If it's a big change to how your information is used, we'll tell you before it happens.
+# Two together
+Linked by {}. {#} message[s] read, the last one on {} at {}.
+Linked by {}. Waiting for the first message in the group.
+It's ready in {}. {#} piece[s] of news couldn't be said safely, so [it was][they were] left out.
+# Months and days
+January
+February
+March
+April
+May
+June
+July
+August
+September
+October
+November
+December
+Jan
+Feb
+Mar
+Apr
+Jun
+Jul
+Aug
+Sep
+Sept
+Oct
+Nov
+Dec
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
