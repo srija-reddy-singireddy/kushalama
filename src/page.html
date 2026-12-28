@@ -13,7 +13,10 @@
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; unicode-range:U+0951-0952,U+0964-0965,U+0C00-0C7F,U+200C-200D,U+25CC; }
   :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --page:#faf6ee; --card:#fffdf9; --tint:#fde9df; --ok:#1d6b3f; --go:#f04e1b; --deep:#a8330b; --line:#e6dcc8; --holdbg:#fbe2a0; --box:#fff; --paper:#fffaf0; --stage:#1f1b16;
     /* These stay as they are on orange and on the black panel, in both modes. */
-    --night:#1f1b16; --day:#f3e6cb; }
+    --night:#1f1b16; --day:#f3e6cb;
+    /* How tall a button is: enough for a thumb, and less where there is a mouse. */
+    --tap:44px; }
+  @media (min-width:56.01rem) and (pointer:fine) { :root { --tap:34px; font-size:90%; } }
   :root[data-theme=dark] { color-scheme:dark; --ink:#f1e7d3; --soft:#b8aa92; --cream:#1c1814; --page:#16130f; --card:#1f1a15; --tint:#43261a; --ok:#7fd0a0; --deep:#ff9166; --line:#3a3229; --holdbg:#4a3a14; --box:#231e18; --paper:#292219; --stage:#110e0b; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.5 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
@@ -24,27 +27,40 @@
   :focus-visible { outline:3px solid var(--deep); outline-offset:2px; }
   [hidden] { display:none !important; }
   /* The frame: a bar across the top, the menu down the left, and the page in the rest. */
-  #room { display:grid; grid-template:"top top" 4rem "side page" minmax(0,1fr) / 15.5rem minmax(0,1fr); height:100dvh; }
+  #room { display:grid; grid-template:"top top" 3.4rem "side page" minmax(0,1fr) / 15rem minmax(0,1fr); height:100dvh; }
   .top { grid-area:top; display:flex; align-items:center; gap:1rem; padding:0 1.5rem; background:var(--card); border-bottom:1px solid var(--line); }
   /* The line after the logo carries on down as the edge of the menu, and the family's name starts where the page does. */
-  .top .logo { flex:none; width:calc(15.5rem - 1px - 2.5rem); }
-  .top .logo img { display:block; height:1.7rem; }
+  .top .logo { flex:none; width:calc(15rem - 1px - 2.5rem); }
+  .top .logo img { display:block; height:1.5rem; }
+  .where { align-self:stretch; display:flex; min-width:0; }
   .which { align-self:stretch; display:flex; align-items:center; min-width:0; padding-left:2rem; border-left:1px solid var(--line); font-weight:600; }
-  .which span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .which select { max-width:100%; min-height:44px; border:0; background:none; font:inherit; color:inherit; }
+  .which button { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .which select { max-width:100%; min-height:var(--tap); border:0; background:none; font:inherit; color:inherit; }
   .top .theme { margin-left:auto; }
-  .account { display:flex; align-items:center; gap:.9rem; min-width:0; font-size:.92rem; }
-  .account .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); }
+  /* Where you are: the family, the page, and the tab on it. */
+  .crumbs { display:flex; align-items:center; min-width:0; color:var(--soft); white-space:nowrap; }
+  .crumbs > *::before { content:"/"; margin:0 .6rem; color:var(--soft); font-weight:400; opacity:.6; }
+  .crumbs button, .which button { min-height:var(--tap); padding:0; border:0; background:none; color:inherit; }
+  .crumbs button:hover, .which button:hover { color:var(--ink); text-decoration:underline; }
+  .crumbs [aria-current] { color:var(--ink); font-weight:600; }
   .side { grid-area:side; display:flex; flex-direction:column; overflow-y:auto; padding:1rem .75rem; background:var(--card); border-right:1px solid var(--line); }
-  .side button[data-tab] { display:flex; align-items:center; gap:.75rem; width:100%; min-height:46px; margin-bottom:.15rem; padding:0 .8rem; border:0; border-radius:10px; background:none; text-align:left; font-weight:500; }
+  .side button[data-tab] { display:flex; align-items:center; gap:.75rem; width:100%; min-height:var(--tap); margin-bottom:.15rem; padding:0 .8rem; border:0; border-radius:10px; background:none; text-align:left; font-weight:500; }
   .side button[data-tab]:hover { background:var(--page); }
   .side button[aria-current] { background:var(--tint); color:var(--deep); font-weight:700; }
   .side svg { flex:none; width:20px; height:20px; }
   .side i { margin-left:auto; min-width:1.5rem; padding:.1rem .4rem 0; border-radius:99px; background:var(--deep); color:var(--card); font-style:normal; font-size:.8rem; font-weight:700; text-align:center; }
-  .side .account { display:none; }
+  /* Whose account this is, at the foot of the menu. Its details open above it. */
+  #mine { display:flex; align-items:center; gap:.7rem; width:100%; margin-top:auto; padding:.5rem .6rem; border:1px solid transparent; border-radius:10px; background:none; text-align:left; }
+  #mine:hover, #mine[aria-expanded=true] { border-color:var(--line); background:var(--page); }
+  .face { flex:none; display:grid; place-items:center; width:2.2rem; height:2.2rem; border-radius:50%; background:var(--go); color:var(--night); font-weight:700; line-height:1; padding-top:.15rem; }
+  .whose { min-width:0; } .whose strong, .whose small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3; } .whose small { color:var(--soft); }
+  #mineOpen { position:fixed; inset:auto auto 4.4rem .75rem; width:max-content; min-width:15rem; max-width:min(21rem, calc(100vw - 1.5rem)); margin:0; padding:.4rem; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); box-shadow:0 10px 30px #0004; }
+  #mineOpen .whose { padding:.5rem .7rem .6rem; margin-bottom:.35rem; border-bottom:1px solid var(--line); } #mineOpen .whose small { white-space:normal; overflow-wrap:anywhere; }
+  #mineOpen button { display:block; width:100%; min-height:var(--tap); padding:0 .7rem; border:0; border-radius:8px; background:none; text-align:left; font-weight:500; }
+  #mineOpen button:hover { background:var(--page); } #mineOpen .signOut { color:var(--deep); font-weight:600; }
   #menu, #shade { display:none; }
   /* The page itself never scrolls. Its heading stays put, and what is under it scrolls by itself. */
-  .page { grid-area:page; display:flex; flex-direction:column; min-height:0; overflow:hidden; padding:1.75rem 2rem 0; }
+  .page { grid-area:page; display:flex; flex-direction:column; min-height:0; overflow:hidden; padding:1.25rem 2rem 0; }
   .view { flex:1; display:flex; flex-direction:column; min-height:0; }
   .view > *, .sample { flex:none; }
   .scrolls { min-height:0; overflow-y:auto; margin-inline:-.5rem; padding:.35rem .5rem 1.5rem; scrollbar-width:thin; scrollbar-color:#857a6899 transparent; }
@@ -55,28 +71,28 @@
   #status { position:fixed; z-index:5; left:50%; bottom:1.5rem; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 2rem); border-radius:10px; background:var(--ink); color:var(--page); box-shadow:0 6px 24px #0003; }
   #status:not(:empty) { padding:.75rem 1.2rem .65rem; }
 
-  .head { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; margin-bottom:1.5rem; }
+  .head { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; margin-bottom:1rem; }
   .head > div:first-child { flex:1; min-width:min(100%, 18rem); }
-  .head h1 { margin:0; font-size:1.7rem; }
-  .head p { margin:.2rem 0 0; color:var(--soft); }
-  .view h2 { margin:0 0 .9rem; font-size:1.2rem; }
-  .view h3 { margin:1.2rem 0 .4rem; font-size:1.02rem; }
+  .head h1 { margin:0; font-size:1.45rem; }
+  .head p { margin:.1rem 0 0; color:var(--soft); }
+  .view h2 { margin:0 0 .6rem; font-size:1.1rem; }
+  .view h3 { margin:1rem 0 .3rem; font-size:1rem; }
   .view p { margin:0 0 .7rem; }
-  .panel { min-width:0; margin-bottom:1.25rem; padding:1.35rem 1.5rem; border:1px solid var(--line); border-radius:14px; background:var(--box); }
+  .panel { min-width:0; margin-bottom:1rem; padding:1rem 1.2rem; border:1px solid var(--line); border-radius:12px; background:var(--box); }
   .panel > :first-child { margin-top:0; } .panel > :last-child { margin-bottom:0; }
   .panel a:not([class]) { color:var(--deep); }
   .panel > form { margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--line); }
   .titled { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.6rem; }
   .titled h2 { margin:0; }
-  .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1.25rem; margin-bottom:1.25rem; }
-  .stat { display:block; width:100%; padding:1.2rem 1.4rem; border:1px solid var(--line); border-radius:14px; background:var(--box); text-align:left; }
+  .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1rem; margin-bottom:1rem; }
+  .stat { display:block; width:100%; padding:.8rem 1.1rem; border:1px solid var(--line); border-radius:14px; background:var(--box); text-align:left; }
   .stat:hover { border-color:var(--deep); }
   .stat span { display:block; font-weight:600; }
-  .stat strong { display:block; margin:.35rem 0 .1rem; font-size:2.3rem; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
+  .stat strong { display:block; margin:.15rem 0 0; font-size:1.7rem; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
   .stat small { display:block; font-size:.9rem; color:var(--soft); }
-  .two { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:0 1.25rem; align-items:start; }
+  .two { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:0 1rem; align-items:start; }
   .apps { display:flex; gap:.35rem; border-bottom:1px solid var(--line); }
-  .apps button { display:flex; align-items:center; gap:.55rem; min-height:48px; padding:0 1.1rem; border:0; border-bottom:3px solid transparent; margin-bottom:-1px; background:none; font-weight:600; color:var(--soft); }
+  .apps button { display:flex; align-items:center; gap:.55rem; min-height:var(--tap); padding:0 1.1rem; border:0; border-bottom:3px solid transparent; margin-bottom:-1px; background:none; font-weight:600; color:var(--soft); }
   .apps button:hover { color:var(--ink); }
   .apps button[aria-current] { color:var(--ink); border-color:var(--go); }
   .apps svg { flex:none; width:18px; height:18px; color:var(--soft); opacity:.75; }
@@ -86,36 +102,36 @@
   .linked strong { display:block; font-size:1.1rem; overflow-wrap:anywhere; }
   .linked p { margin:0; }
   .linked .pair { grid-column:1 / -1; }
-  .part { max-width:48rem; padding:1.35rem 0; } .part + .part { border-top:1px solid var(--line); }
+  .part { max-width:48rem; padding:1.1rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
   /* Settings: what it is on the left, what can be done about it on the right. */
-  .setting { display:flex; align-items:center; justify-content:space-between; gap:.6rem 1.5rem; padding:1.1rem 0; border-top:1px solid var(--line); }
+  .setting { display:flex; align-items:center; justify-content:space-between; gap:.6rem 1.5rem; padding:.75rem 0; border-top:1px solid var(--line); }
   .setting:first-child { border-top:0; }
   .setting > div:first-child { min-width:0; overflow-wrap:anywhere; }
   .setting h2 { margin:0; font-size:1.02rem; } .setting p { margin:.1rem 0 0; color:var(--soft); }
   .setting .pair { flex:none; margin:0; }
-  .setting a, .danger { display:inline-flex; align-items:center; min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; text-decoration:none; }
+  .setting a, .danger { display:inline-flex; align-items:center; min-height:var(--tap); padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; text-decoration:none; }
   .setting a { color:inherit; } .setting a:hover { background:var(--page); }
   .danger { border-color:#b3261e; background:#b3261e; color:#fff; } .danger:hover:enabled { background:#8f1d17; }
   .part > .wide { margin:.4rem 0 .9rem; }
   .steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1.25rem; margin:0; padding:0; list-style:none; }
   .steps li { padding:0; } .steps p { color:var(--soft); }
   .steps .done { color:var(--ok); }
-  .alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; margin-bottom:1.25rem; padding:.8rem 1.2rem; border-radius:14px; background:var(--holdbg); font-weight:600; }
+  .alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem 1rem; margin-bottom:1rem; padding:.55rem 1rem; border-radius:12px; background:var(--holdbg); font-weight:600; }
 
   table { width:100%; border-collapse:collapse; }
   th { padding:.4rem .8rem .5rem 0; border-bottom:1px solid var(--line); text-align:left; font-size:.88rem; font-weight:600; color:var(--soft); }
-  td { padding:.8rem .8rem .7rem 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
+  td { padding:.6rem .8rem .5rem 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:break-word; }
   tr:last-child td { border-bottom:0; } td:last-child, th:last-child { padding-right:0; }
   td img { display:block; max-width:9rem; max-height:7rem; margin-bottom:.4rem; border-radius:8px; }
   td p { margin:0 !important; white-space:pre-line; }
   /* The filters are in the headings, which stay in view while the messages scroll. */
   .sifted thead th { position:sticky; top:-.35rem; z-index:1; padding-top:.7rem; background:var(--page); vertical-align:bottom; }
   .sifted label { display:block; }
-  .sifted select, .sifted input { display:block; width:100%; min-width:6.5rem; min-height:44px; margin-top:.3rem; padding:.45rem .6rem .35rem; border:1px solid #857a68; border-radius:10px; background:var(--box); color:var(--ink); font:inherit; font-weight:500; }
+  .sifted select, .sifted input { display:block; width:100%; min-width:6.5rem; min-height:var(--tap); margin-top:.3rem; padding:.45rem .6rem .35rem; border:1px solid #857a68; border-radius:10px; background:var(--box); color:var(--ink); font:inherit; font-weight:500; }
   .sifted .used { border-color:var(--deep); box-shadow:inset 0 0 0 1px var(--deep); }
   .sifted th:nth-child(2) { width:36%; }
-  .found { display:flex; flex-wrap:wrap; align-items:center; gap:0 1rem; min-height:44px; } .found p { margin:0; }
+  .found { display:flex; flex-wrap:wrap; align-items:center; gap:0 1rem; min-height:var(--tap); } .found p { margin:0; }
   .when { white-space:nowrap; }
   .yes-text { color:var(--ok); font-weight:600; } .no-text { color:var(--soft); }
   .rows { list-style:none; margin:0; padding:0; }
@@ -123,29 +139,46 @@
   .rows li:first-child { border-top:0; }
   .hold { background:var(--holdbg); border-radius:12px; padding:.8rem 1rem !important; border:0 !important; margin-bottom:.5rem; }
   .pair { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
-  .pair button, .quiet { min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; }
+  .pair button, .quiet { min-height:var(--tap); padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; }
   .pair button:hover, .quiet:hover { background:var(--page); }
   .pair .yes, .pair .yes:hover { background:var(--ink); border-color:var(--ink); color:var(--page); }
-  .wide { display:inline-block; min-height:46px; padding:.45rem 1.3rem .3rem; border:0; border-radius:10px; background:var(--go); color:var(--night); font-weight:700; }
+  .wide { display:inline-block; min-height:var(--tap); padding:.45rem 1.3rem .3rem; border:0; border-radius:10px; background:var(--go); color:var(--night); font-weight:700; }
   .panel > .wide { margin:.4rem 0 .9rem; }
   .tag { display:inline-block; padding:.15rem .6rem 0; border-radius:99px; background:var(--tint); color:var(--deep); font-size:.84rem; font-weight:600; white-space:nowrap; }
   .code { font-size:1.35rem; font-weight:700; letter-spacing:.08em; user-select:all; }
-  .link { display:block; border:0; background:none; min-height:44px; padding:0; text-decoration:underline; text-align:left; }
+  .link { display:block; border:0; background:none; min-height:var(--tap); padding:0; text-decoration:underline; text-align:left; }
   .titled .link, td .link { min-height:0; font-weight:600; color:var(--deep); }
-  .titled .link { min-height:44px; }
-  summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; text-decoration:underline; }
+  .titled .link { min-height:var(--tap); }
+  summary { min-height:var(--tap); display:flex; align-items:center; cursor:pointer; font-weight:600; text-decoration:underline; }
   .fields label { display:block; max-width:32rem; font-weight:600; margin-bottom:.9rem; }
-  .fields input:not([type=checkbox]), .fields select, .fields textarea { display:block; width:100%; min-height:46px; margin-top:.25rem; padding:.6rem .75rem .5rem; border:1px solid #857a68; border-radius:10px; background:var(--box); }
+  .fields input:not([type=checkbox]), .fields select, .fields textarea { display:block; width:100%; min-height:var(--tap); margin-top:.25rem; padding:.6rem .75rem .5rem; border:1px solid #857a68; border-radius:10px; background:var(--box); }
   .fields textarea { min-height:6.5rem; resize:vertical; }
   .fields .tick { display:flex; gap:.7rem; font-weight:500; }
   .tick input { flex:none; width:24px; height:24px; accent-color:var(--ink); }
   .due { font-weight:700; }
   ol { margin:.2rem 0 .8rem; padding-left:1.4rem; } ol li { padding:.15rem 0; }
   .soft { color:var(--soft); font-size:.92rem; }
-  .tongue { margin-top:.7rem; font-weight:700; }
+  .tongue { margin-top:.7rem; font-weight:700; } .tongue:first-child { margin-top:0; }
+  /* Bulletins: a list on the left, and the one that is open on the right. */
+  .tools { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; margin-bottom:.75rem; }
+  .pills { display:flex; flex-wrap:wrap; gap:.35rem; flex:1; }
+  .pills button { min-height:var(--tap); padding:.1rem .85rem 0; border:1px solid var(--line); border-radius:99px; background:var(--box); font-weight:500; }
+  .pills button:hover { border-color:var(--deep); } .pills [aria-pressed=true] { border-color:var(--ink); background:var(--ink); color:var(--page); font-weight:600; }
+  .pills small { margin-left:.35rem; opacity:.7; font-size:.9em; }
+  .tools input, .tools select { min-height:var(--tap); padding:.3rem .7rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); color:var(--ink); font:inherit; }
+  .tools input { width:13rem; }
+  .view > .mail { display:grid; grid-template:minmax(0,1fr) / 19rem minmax(0,1fr); gap:0 1rem; min-height:0; }
+  .pick { display:block; width:100%; margin-bottom:.4rem; padding:.6rem .8rem .5rem; border:1px solid var(--line); border-radius:10px; background:var(--box); text-align:left; }
+  .pick:hover { border-color:var(--deep); } .pick[aria-current] { border-color:var(--deep); background:var(--tint); }
+  .pick strong, .pick span { display:block; } .pick .gist { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--soft); line-height:1.35; }
+  .pick .tag { display:inline-block; margin:.3rem .3rem 0 0; } .pick[aria-current] .tag { background:var(--card); }
+  .bulletin .titled { flex-wrap:wrap; margin-bottom:.8rem; } .bulletin .titled .pair { margin:0; }
+  .halves { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap:1rem 2rem; align-items:start; }
+  .halves h3:first-child { margin-top:0; } .halves .script { margin:.2rem 0 0; font-size:1rem; line-height:1.6; }
+  .toList { display:none; }
   .script { font-size:1.06rem; line-height:1.7; max-width:48rem; }
   .player { display:flex; align-items:center; gap:.8rem; max-width:34rem; margin:.5rem 0; }
-  .player button { flex:none; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--go); color:var(--night); }
+  .player button { flex:none; display:grid; place-items:center; width:var(--tap); height:var(--tap); border:0; border-radius:50%; background:var(--go); color:var(--night); }
   .track { flex:1; height:5px; border-radius:9px; background:var(--line); overflow:hidden; }
   .track i { display:block; height:100%; width:0; background:var(--go); }
   .player span { font-size:.84rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
@@ -165,17 +198,18 @@
   }
   @media (max-width:56rem) {
     #room { grid-template:"top" 3.6rem "page" minmax(0,1fr) / minmax(0,1fr); }
-    .top { padding:0 .75rem; gap:.6rem; } .top .account { display:none; } .top .logo { width:auto; } .top .logo img { height:1.4rem; } .which { align-self:center; padding-left:.7rem; }
+    .top { padding:0 .75rem; gap:.6rem; } .crumbs { display:none; } .top .logo { width:auto; } .top .logo img { height:1.4rem; } .which { align-self:center; padding-left:.7rem; }
     #menu { display:grid; place-items:center; flex:none; width:44px; height:44px; border:0; background:none; }
     .side { position:fixed; z-index:4; inset:0 auto 0 0; width:min(17rem, 82vw); visibility:hidden; transform:translateX(-100%); transition:transform .18s, visibility .18s; }
     .menu .side { visibility:visible; transform:none; }
     .menu #shade { display:block; position:fixed; z-index:3; inset:0; background:#0006; }
-    .side .account:not([hidden]) { display:block; margin:auto 0 0; padding:1rem .8rem 0; border-top:1px solid var(--line); }
-    .side .account .who { display:block; margin-bottom:.5rem; }
+    /* One at a time: the list, then the bulletin someone taps. */
+    .view > .mail { grid-template-columns:minmax(0,1fr); } .mail > .open, .mail.reading > .list { display:none; } .mail.reading > .open { display:block; } .toList { display:block; }
+    .tools input { flex:1; width:auto; min-width:8rem; } .pills { flex:1 0 100%; }
     .page { padding:1.25rem 1rem 0; } .head { margin-bottom:1rem; } .apps button { flex:1; justify-content:center; padding:0 .3rem; } .setting { flex-direction:column; align-items:flex-start; } .steps { grid-template-columns:minmax(0,1fr); }
   }
   @media (max-width:40rem) {
-    .stats { gap:.75rem; } .stat { padding:.9rem 1rem; } .stat strong { font-size:1.9rem; } .panel { padding:1.1rem; }
+    .stats { gap:.75rem; } .stat { padding:.9rem 1rem; } .stat strong { font-size:1.6rem; } .panel { padding:1.1rem; }
     thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     table, tbody, tr, td { display:block; }
     tr { padding:.7rem 0; border-bottom:1px solid var(--line); } tr:last-child { border-bottom:0; }
@@ -217,7 +251,7 @@
   .small { font-size:.88rem; color:var(--soft); }
   .signedInAs { margin:1rem 0 0; }
   .signedInAs .who { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .signedInAs button { min-height:44px; padding:0; border:0; background:none; color:var(--ink); font-weight:700; text-decoration:underline; }
+  .signedInAs button { min-height:var(--tap); padding:0; border:0; background:none; color:var(--ink); font-weight:700; text-decoration:underline; }
 </style>
 </head>
 <body>
@@ -254,7 +288,7 @@
     <button class="link" id="swap" type="button"></button>
     <button class="link" id="back" type="button">Back to the dashboard</button>
     <p role="status"></p>
-    <p class="small signedInAs">Signed in as <strong class="who"></strong> <button class="signOut" type="button">Sign out</button></p>
+    <p class="small signedInAs">Signed in as <strong class="who"></strong> <button class="signOut" type="button">Log out</button></p>
   </form>
   </div>
 </main>
@@ -263,9 +297,8 @@
   <header class="top">
     <button id="menu" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <a class="logo" href="/"><img class="on-light" src="/wordmark.svg" alt="kushalama home"><img class="on-dark" src="/wordmark-on-dark.svg" alt="kushalama home"></a>
-    <div class="which" id="which"></div>
+    <nav class="where" aria-label="Breadcrumb"><div class="which" id="which"></div><div class="crumbs" id="crumbs"></div></nav>
     <button class="theme" type="button" aria-label="Dark mode" title="Dark mode"></button>
-    <div class="account"><span class="who"></span><button class="signOut quiet" type="button">Sign out</button></div>
   </header>
   <div id="shade"></div>
   <nav class="side" aria-label="Main">
@@ -275,8 +308,14 @@
     <button type="button" data-tab="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l6 5V4L8 9zM18 9a4 4 0 0 1 0 6"/></svg>Bulletins<i id="todo" hidden></i></button>
     <button type="button" data-tab="messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z"/></svg>Messages</button>
     <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
-    <div class="account"><span class="who"></span><button class="signOut quiet" type="button">Sign out</button></div>
+    <button type="button" id="mine" aria-haspopup="true" aria-expanded="false" popovertarget="mineOpen"><span class="face" aria-hidden="true"></span><span class="whose"><strong class="myName"></strong><small class="myFamily"></small></span></button>
   </nav>
+  <div id="mineOpen" popover>
+    <div class="whose"><strong class="myName"></strong><small class="who"></small><small class="myRole"></small></div>
+    <button type="button" data-settings="account">Your account</button>
+    <button type="button" data-settings="plan">Billing and plan</button>
+    <button type="button" class="signOut">Log out</button>
+  </div>
   <main class="page">
     <div class="sample" id="sampleEnd" hidden>This is a made-up family, so you can look around. <a href="/app">Start your own</a></div>
     <div class="view" id="home"></div>
@@ -517,6 +556,7 @@ function showPart(id) {
     $(node.dataset.part).hidden = !on;
     if (on) node.setAttribute("aria-current", "true"); else node.removeAttribute("aria-current");
   }
+  crumbs();
 }
 $("sorts").onclick = (event) => { const id = event.target.dataset.part; if (id) showPart(id); };
 
@@ -614,7 +654,9 @@ async function makeBulletin(button) {
     await post(here("bulletins"));
     playing?.pause();
     await refresh();
-    showTab("news");
+    // The new one, whatever the list was narrowed to.
+    openId = null; seek.value = onDay.value = "";
+    showTab("news", "all");
     return "The bulletin is ready.";
   });
 }
@@ -644,68 +686,130 @@ function heldRow(item) {
   return node;
 }
 
+/** What a list of bulletins can be narrowed to. */
+const undecidedIn = (b) => b.news.filter((n) => n.status === "held" && n.canDecide).length;
+const KINDS = {
+  all: ["All", () => true],
+  held: ["Needs a decision", (b) => undecidedIn(b) > 0],
+  replied: ["Has a reply", (b) => b.replies.length > 0],
+  uncalled: ["Not called yet", (b) => canCall && b.recordings.length > 0 && !b.calls.length],
+  empty: ["Nothing read out", (b) => !b.news.some((n) => n.status === "read")],
+};
+let kind = "all", openId = null, reading = false, newsOf = null;
+// Made once, so a new message doesn't interrupt someone who is typing.
+const seek = el("input", { type: "search", placeholder: "Search bulletins", ariaLabel: "Search bulletins", autocomplete: "off", oninput: () => { reading = false; showNews(); } });
+const onDay = el("select", { ariaLabel: "Day", onchange: () => { reading = false; showNews(); } });
+const newsHead = el("div"), pills = el("div", { className: "pills" });
+const newsTools = el("div", { className: "tools" }, pills, onDay, seek);
+const newsList = el("div", { className: "scrolls list" }), newsOpen = el("div", { className: "scrolls open" });
+const mail = el("div", { className: "body mail" }, newsList, newsOpen);
+const words = (b) => [...b.news.map((n) => n.summary), ...b.recordings.map((r) => r.script), ...b.skipped.flatMap((m) => [m.from, m.shown]), ...b.replies.flatMap((r) => [r.from, r.text, r.english])].join(" ").toLowerCase();
+
 function renderNews() {
-  const waiting = state.bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
+  const { bulletins } = state;
+  const waiting = bulletins.reduce((sum, b) => sum + undecidedIn(b), 0);
   $("todo").hidden = waiting === 0;
   $("todo").textContent = waiting;
-  const parts = [];
-  for (const b of state.bulletins) {
-    const date = new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-    const some = (status) => b.news.filter((n) => n.status === status);
-    const panel = el("section", { className: "panel" }, el("h2", { textContent: `${date}, ${time(b.at)}` }));
-    for (const r of b.recordings) {
-      panel.append(...recording(r, b), el("details", { open: b === state.bulletins[0] }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
-    }
-    if (!b.recordings.length) panel.append(el("p", { textContent: b.news.some((n) => n.status === "read") ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
-    if (b.missing?.length) {
-      const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
-      panel.append(el("div", { className: "alert" }, el("span", { textContent: `This was made before someone here had ${names} chosen, so it isn't in ${names} yet.` }),
-        button(`Record it in ${names}`, (pressed) => busy(pressed, `Recording it in ${names}…`, async () => {
-          const { leftOut } = await (await post(here(`bulletins/${b.id}/languages`))).json();
+  if (newsOf !== family.id) { kind = "all"; openId = null; reading = false; seek.value = onDay.value = ""; }
+  newsOf = family.id;
+  newsHead.replaceChildren(heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, "wide")));
+  if (!bulletins.length) {
+    return $("news").replaceChildren(newsHead, body(false, el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
+      el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages", "sharePart"))))));
+  }
+  const chosen = onDay.value, days = [...new Set(bulletins.map((b) => day(b.at)))];
+  onDay.replaceChildren(el("option", { value: "", textContent: "Any day" }), ...days.map((d) => el("option", { value: d, textContent: d })));
+  onDay.value = days.includes(chosen) ? chosen : "";
+  if (!mail.isConnected) $("news").replaceChildren(newsHead, newsTools, mail);
+  showNews();
+}
+
+function showNews() {
+  const { bulletins } = state;
+  pills.replaceChildren(...Object.entries(KINDS).flatMap(([id, [name, fits]]) => {
+    const count = bulletins.filter(fits).length;
+    if (!count && id !== kind) return [];
+    const pill = button(name, () => { kind = id; reading = false; showNews(); pills.querySelector("[aria-pressed=true]").focus(); });
+    pill.append(el("small", { textContent: count }));
+    pill.setAttribute("aria-pressed", id === kind);
+    return [pill];
+  }));
+  const wanted = seek.value.trim().toLowerCase();
+  const found = bulletins.filter((b) => KINDS[kind][1](b) && (!onDay.value || day(b.at) === onDay.value) && (!wanted || words(b).includes(wanted)));
+  const shown = found.find((b) => b.id === openId) ?? found[0];
+  const same = newsOpen.dataset.id === shown?.id, at = [newsList.scrollTop, same ? newsOpen.scrollTop : 0];
+  newsList.replaceChildren(...(found.length ? found.map((b) => pickOf(b, b === shown)) : [el("p", { className: "soft", role: "status", textContent: "No bulletins match." }),
+    button("Clear filters", () => { kind = "all"; seek.value = onDay.value = ""; showNews(); seek.focus(); }, "link")]));
+  newsOpen.replaceChildren(...(shown ? [button("← All bulletins", () => { playing?.pause(); reading = false; mail.classList.remove("reading"); }, "link toList"), bulletin(shown)] : []));
+  newsOpen.dataset.id = shown?.id ?? "";
+  mail.classList.toggle("reading", reading && Boolean(shown));
+  [newsList.scrollTop, newsOpen.scrollTop] = at;
+}
+
+/** One bulletin in the list: when, the gist, and what stands out. */
+function pickOf(b, current) {
+  const read = b.news.filter((n) => n.status === "read").map((n) => n.summary), undecided = undecidedIn(b);
+  const node = button("", () => { playing?.pause(); openId = b.id; reading = true; showNews(); newsList.querySelector("[aria-current]")?.focus(); }, "pick");
+  const tag = (text) => el("span", { className: "tag", textContent: text });
+  node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
+    el("span", { className: "gist", textContent: read.join(" ") || "Nothing to read out" }),
+    ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), b.calls.length && !b.replies.length && tag("Called")].filter(Boolean));
+  if (current) node.setAttribute("aria-current", "true");
+  return node;
+}
+
+function bulletin(b) {
+  const some = (status) => b.news.filter((n) => n.status === status);
+  const reached = canCall && b.recordings.length ? state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id))) : [];
+  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`,
+    el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
+      await post(here(`bulletins/${b.id}/call`), { listener: l.id });
+      await refresh();
+      return `${l.name}'s phone should ring in a few seconds.`;
+    }), "yes")), canCall && b.recordings.length > 0 && !state.callable.length && button("Add someone to call", () => showTab("folk")))));
+  if (b.missing?.length) {
+    const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
+    panel.append(el("div", { className: "alert" }, el("span", { textContent: `This isn't in ${names} yet. It was made before someone here chose it.` }),
+      button(`Record it in ${names}`, (pressed) => busy(pressed, `Recording it in ${names}…`, async () => {
+        const { leftOut } = await (await post(here(`bulletins/${b.id}/languages`))).json();
+        playing?.pause();
+        await refresh();
+        return `It's ready in ${names}.${leftOut ? ` ${many(leftOut, "piece")} of news couldn't be said safely, so ${leftOut === 1 ? "it was" : "they were"} left out.` : ""}`;
+      }), "quiet")));
+  }
+
+  const listen = el("div"), news = el("div");
+  for (const r of b.recordings) listen.append(...recording(r, b), el("details", { open: b.recordings.length === 1 }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
+  if (!b.recordings.length) listen.append(el("p", { className: "soft", textContent: some("read").length ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
+  for (const c of b.calls) listen.append(el("p", { className: "soft", textContent: called(c) }));
+  for (const r of b.replies) {
+    listen.append(el("h3", { textContent: replyTitle(r) + (SAMPLE ? " (made up)" : "") }), player(here(`replies/${r.id}/audio`), "the reply"),
+      ...(r.text ? [el("p", { lang: r.language, textContent: r.text })] : []),
+      ...(r.english ? [el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` })] : []));
+  }
+
+  if (some("held").length) news.append(el("h3", { textContent: "Should this be read out?" }), list(some("held").map(heldRow)));
+  if (some("read").length) news.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(n.summary))));
+  if (some("approved").length) {
+    news.append(el("h3", { textContent: "In the next bulletin" }), list(some("approved").map((n) => {
+      const node = row(n.summary);
+      if (n.canDecide) node.append(el("div", { className: "pair" }, button("Keep it private", decide(n, false))));
+      return node;
+    })));
+  }
+  if (some("private").length) news.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(n.summary))));
+  if (b.skipped.length) {
+    news.append(el("details", {}, el("summary", { textContent: `Skipped, not news (${b.skipped.length})` }),
+      list(b.skipped.map((m) => row(el("strong", { textContent: `${m.from}: ` }), m.shown || "Photo",
+        !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
+          await post(here(`messages/${m.id}/want`));
           playing?.pause();
           await refresh();
-          return `It's ready in ${names}.${leftOut ? ` ${many(leftOut, "piece")} of news couldn't be said safely, so ${leftOut === 1 ? "it was" : "they were"} left out.` : ""}`;
-        }), "quiet")));
-    }
-    if (canCall && b.recordings.length) {
-      const reached = state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id)));
-      panel.append(el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
-        await post(here(`bulletins/${b.id}/call`), { listener: l.id });
-        await refresh();
-        return `${l.name}'s phone should ring in a few seconds.`;
-      }), "yes")), !state.callable.length && button("Add someone to call", () => showTab("folk"))));
-    }
-    for (const c of b.calls) panel.append(el("p", { className: "soft", textContent: called(c) }));
-    if (some("read").length) panel.append(el("h3", { textContent: "Read out" }), list(some("read").map((n) => row(n.summary))));
-    if (some("held").length) panel.append(el("h3", { textContent: "Should this be read out?" }), list(some("held").map(heldRow)));
-    if (some("approved").length) {
-      panel.append(el("h3", { textContent: "In the next bulletin" }), list(some("approved").map((n) => {
-        const node = row(n.summary);
-        if (n.canDecide) node.append(el("div", { className: "pair" }, button("Keep it private", decide(n, false))));
-        return node;
-      })));
-    }
-    if (some("private").length) panel.append(el("h3", { textContent: "Kept private" }), list(some("private").map((n) => row(n.summary))));
-    for (const r of b.replies) {
-      panel.append(el("h3", { textContent: replyTitle(r) + (SAMPLE ? " (made up)" : "") }), player(here(`replies/${r.id}/audio`), "the reply"),
-        ...(r.text ? [el("p", { lang: r.language, textContent: r.text })] : []),
-        ...(r.english ? [el("p", { className: "soft", textContent: `Automatic English translation: ${r.english}` })] : []));
-    }
-    if (b.skipped.length) {
-      panel.append(el("details", {}, el("summary", { textContent: `Skipped, not news (${b.skipped.length})` }),
-        list(b.skipped.map((m) => row(el("strong", { textContent: `${m.from}: ` }), m.shown || "Photo",
-          !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
-            await post(here(`messages/${m.id}/want`));
-            playing?.pause();
-            await refresh();
-            return "It goes into the next bulletin, unless it needs someone to decide.";
-          }), "link"))))));
-    }
-    parts.push(panel);
+          return "It goes into the next bulletin, unless it needs someone to decide.";
+        }), "link"))))));
   }
-  if (state.bulletins.length === 0) parts.push(el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
-    el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages", "sharePart")))));
-  draw("news", heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, "wide")), body(false, ...parts));
+  panel.append(el("div", { className: "halves" }, listen, news.childNodes.length > 0 && news));
+  return panel;
 }
 
 // ---- Overview ----
@@ -725,7 +829,7 @@ function renderHome() {
   const parts = [], left = [];
 
   const undecided = bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
-  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, to === "connect" ? "WhatsApp" : undefined), "quiet"));
+  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, { connect: "WhatsApp", news: "held" }[to]), "quiet"));
   if (undecided) parts.push(alert(`${many(undecided, "piece")} of private news ${undecided === 1 ? "needs" : "need"} your decision before anyone hears ${undecided === 1 ? "it" : "them"}.`, "Decide", "news"));
   if (uploaded && reporter.me && reporter.due) parts.push(alert("It's time to upload the WhatsApp chat again.", "Upload", "connect"));
 
@@ -996,6 +1100,7 @@ function renderConnect() {
     if (name === app) node.setAttribute("aria-current", "true");
     return node;
   }));
+  if (tab === "connect") crumbs();
   draw("connect", heading("Groups and platforms", "Where the family's news comes from."), tabs, body(false, ...APPS[app].show()));
 }
 async function loadConnect() {
@@ -1120,10 +1225,17 @@ function account() {
   const others = families.filter((f) => f.id !== family.id);
   return el("section", { className: "part" },
     setting("Your name", `${family.me.name}, in ${family.name}`),
-    me.account && setting("Signed in as", me.account, !SAMPLE && button("Sign out", signOut)),
+    me.account && setting("Email", me.account, !SAMPLE && button("Log out", signOut)),
+    !SAMPLE && setting("Password", "You sign in with Google, so there's no kushalama password to forget. You can change your Google one.", el("a", { href: "https://myaccount.google.com/signinoptions/password", target: "_blank", rel: "noopener", textContent: "Change it at Google" })),
     ...others.map((f) => setting(f.name, "You're in this family too.", button("Open", () => open(f).catch((e) => say(e.message))))),
     !SAMPLE && setting("Another family", "Start a new one, or join one with an invite code.", button("Create or join", () => { $("askFamily").reset(); askFamily(true); })),
     setting("Help and privacy", "Ask us something, or read what we keep.", el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
+}
+
+function plan() {
+  return el("section", { className: "part" },
+    setting("Your plan", "Free. There is nothing to pay."),
+    setting("Card details", "None. We don't ask for them."));
 }
 
 function leaving() {
@@ -1152,14 +1264,38 @@ function leaving() {
   return form;
 }
 
-let inAccount = true;
+const SECTIONS = { account: () => "Your account", plan: () => "Billing and plan", leave: () => (isOwner() ? "Delete family" : "Leave family") };
+let section = "account";
 function renderSettings() {
-  const tabs = el("div", { className: "apps" }, ...[["Your account", true], [isOwner() ? "Delete family" : "Leave family", false]].map(([name, mine]) => {
-    const node = button(name, () => { inAccount = mine; renderSettings(); $("settings").querySelector("[aria-current]").focus(); });
-    if (mine === inAccount) node.setAttribute("aria-current", "true");
+  const tabs = el("div", { className: "apps" }, ...Object.entries(SECTIONS).map(([id, name]) => {
+    const node = button(name(), () => { section = id; renderSettings(); $("settings").querySelector("[aria-current]").focus(); });
+    if (id === section) node.setAttribute("aria-current", "true");
     return node;
   }));
-  draw("settings", heading("Settings", "Your account and this family."), tabs, body(false, inAccount ? account() : leaving()));
+  draw("settings", heading("Settings", "Your account and this family."), tabs, body(false, { account, plan, leave: leaving }[section]()));
+  crumbs();
+}
+
+/** Whose account this is, at the foot of the menu. */
+function drawMine() {
+  const { name, role } = family.me;
+  document.querySelector(".face").textContent = [...name.trim()][0]?.toUpperCase() ?? "?";
+  for (const node of document.querySelectorAll(".myName")) node.textContent = name;
+  document.querySelector(".myFamily").textContent = family.name;
+  document.querySelector(".myRole").textContent = `${role === "owner" ? "Created" : "Member of"} ${family.name}`;
+}
+$("mineOpen").addEventListener("toggle", (event) => $("mine").setAttribute("aria-expanded", event.newState === "open"));
+$("mineOpen").addEventListener("click", (event) => {
+  const { settings } = event.target.dataset;
+  if (settings) { $("mineOpen").hidePopover(); showTab("settings", settings); }
+});
+
+const PAGES = { home: "Overview", folk: "People", connect: "Groups and platforms", news: "Bulletins", messages: "Messages", settings: "Settings" };
+/** The page and the tab that are open, after the family's name. */
+function crumbs() {
+  const part = { connect: app, messages: $("sharePart").hidden ? "Shared so far" : "Share news", settings: SECTIONS[section]?.() }[tab];
+  const here = (text) => el("span", {}, Object.assign(el("span", { textContent: text }), { ariaCurrent: "page" }));
+  $("crumbs").replaceChildren(...(part ? [el("span", {}, button(PAGES[tab], () => showTab(tab))), here(part)] : [here(PAGES[tab])]));
 }
 
 function openMenu(yes) {
@@ -1170,7 +1306,7 @@ $("menu").onclick = () => { openMenu(true); document.querySelector(".side [aria-
 $("shade").onclick = () => openMenu(false);
 addEventListener("keydown", (event) => { if (event.key === "Escape" && $("room").classList.contains("menu")) { openMenu(false); $("menu").focus(); } });
 
-/** `which` is the grandparent to edit in People, the app to open in Groups and platforms, or the part of Messages. */
+/** `which` is the grandparent to edit in People, the app in Groups and platforms, the filter in Bulletins, or the part of Messages or Settings. */
 function showTab(name, which) {
   const moved = tab !== name;
   tab = name;
@@ -1186,7 +1322,9 @@ function showTab(name, which) {
   if (name === "folk") loadFolk(which).catch(failed);
   if (name === "connect") { app = which ?? app; loadConnect().catch(failed); }
   if (name === "messages") showPart(which ?? "sharedPart");
-  if (name === "settings") { inAccount = true; renderSettings(); }
+  if (name === "news") { if (which) { kind = which; } reading = false; renderNews(); }
+  if (name === "settings") { section = which ?? "account"; renderSettings(); }
+  crumbs();
 }
 document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
 
@@ -1225,7 +1363,8 @@ async function open(chosen, first = "home") {
     pick.value = family.id;
     pick.onchange = () => open(families.find((f) => f.id === pick.value)).catch((e) => say(e.message));
     $("which").replaceChildren(pick);
-  } else $("which").replaceChildren(el("span", { textContent: family.name, title: family.name }));
+  } else $("which").replaceChildren(button(family.name, () => showTab("home")));
+  drawMine();
   show();
   say("");
   await refresh();
@@ -1238,7 +1377,7 @@ async function start(prefer = localStorage.getItem("family")) {
   families = me.families;
   $("google").hidden = $("easy").hidden = !me.google;
   for (const part of document.querySelectorAll(".byEmail")) part.hidden = !me.email;
-  for (const account of document.querySelectorAll(".account")) account.hidden = SAMPLE;
+  document.querySelector("#mineOpen .signOut").hidden = SAMPLE;
   for (const who of document.querySelectorAll(".who")) who.textContent = who.title = me.account ?? "";
   if (!me.signedIn) return askEmail();
   // An invite link carries the code after the #, which browsers never send to a server.
@@ -1282,7 +1421,7 @@ $("askFamily").onsubmit = (event) => {
 $("swap").onclick = () => askFamily(!joining);
 $("back").onclick = () => { sessionStorage.removeItem("join"); show(); showTab(tab); };
 function signOut(pressed) {
-  busy(pressed, "Signing out…", async () => {
+  busy(pressed, "Logging out…", async () => {
     await post("/auth/out");
     localStorage.removeItem("family");
     // Replaces this page, so going back doesn't show the family again.
