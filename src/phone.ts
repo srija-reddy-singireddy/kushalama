@@ -7,7 +7,7 @@ export interface CallLinks {
   ended: string;
 }
 
-/** What the app needs from a company that places phone calls. Another one can be added by writing these four. */
+/** What the app needs from a company that places phone calls. Another one can be added by writing these five. */
 export interface CallService {
   /** Rings the phone. Finishing doesn't mean anyone picked up. */
   call(to: string, links: CallLinks): Promise<void>;
@@ -16,7 +16,11 @@ export interface CallService {
   /** Where the recorded reply is, from what the service sent to the `recorded` link. */
   recordingUrl(form: FormData): string;
   downloadRecording(url: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** How long the call was, from what the service sent to the `ended` link. Null if it doesn't say. */
+  seconds(form: FormData): number | null;
 }
+
+const secondsIn = (value: FormDataEntryValue | null) => (/^\d{1,6}$/.test(String(value)) ? Number(value) : null);
 
 export interface VobizOptions {
   authId: string;
@@ -63,6 +67,8 @@ export class Vobiz implements CallService {
 </Response>`;
 
   recordingUrl = (form: FormData) => String(form.get("RecordUrl") ?? form.get("RecordFile") ?? "");
+
+  seconds = (form: FormData) => secondsIn(form.get("Duration"));
 
   downloadRecording(url: string): Promise<Uint8Array<ArrayBuffer>> {
     const { authId, authToken, fetch: fetchImpl = fetch } = this.#options;
@@ -129,6 +135,8 @@ export class Twilio implements CallService {
     const url = String(form.get("RecordingUrl") ?? "");
     return url && `${url}.mp3`;
   };
+
+  seconds = (form: FormData) => secondsIn(form.get("CallDuration"));
 
   downloadRecording = (url: string) => download(url, ".twilio.com", this.#login(), this.#options.fetch ?? fetch);
 

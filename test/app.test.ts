@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { type CallRules, replyFor } from "../src/calling.ts";
 import { createApp } from "../src/app.ts";
+import { PRICES } from "../src/billing.ts";
 import { Twilio, Vobiz } from "../src/phone.ts";
+import { Razorpay } from "../src/razorpay.ts";
 import { Sarvam } from "../src/sarvam.ts";
 import { Store } from "../src/store.ts";
 import { Telegram, type TelegramMessage } from "../src/telegram.ts";
@@ -25,7 +27,7 @@ import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
 const BASE = "https://example.test";
 
 /** The whole app with stand-ins for Sarvam and the phone service. */
-async function setup({ documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211", "+919900000000"] } as CallRules, voiceFor = (() => ({ options: {}, speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]) })) as (familyId: string) => Voice } = {}) {
+async function setup({ charging = true, documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211", "+919900000000"] } as CallRules, voiceFor = (() => ({ options: {}, speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]) })) as (familyId: string) => Voice } = {}) {
   // Noon in India, whenever the tests are run.
   const clock = { now: new Date(`${new Date().toISOString().slice(0, 10)}T06:30:00Z`) };
   const { db } = await localDatabase();
@@ -94,11 +96,20 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
       return url.startsWith("https://files.example/") ? new Response(files.get(id)) : Response.json({ url: `https://files.example/${id}`, file_size: String(files.get(id)!.length) });
     }) as typeof fetch,
   });
+  /** What Razorpay was asked for, by its id, with whether it has been paid. */
+  const pages = new Map<string, any>();
+  const payments = new Razorpay({ keyId: "rzp_test_1", keySecret: "k", fetch: (async (url: string, init: RequestInit) => {
+    assert.ok(url.startsWith("https://api.razorpay.com/v1/payment_links"));
+    if (init.method === "GET") return Response.json(pages.get(url.split("/").at(-1)!));
+    const id = `plink_${pages.size + 1}`;
+    pages.set(id, { ...JSON.parse(String(init.body)), id, short_url: `https://rzp.io/i/${id}`, status: "created", amount_paid: 0 });
+    return Response.json(pages.get(id));
+  }) as typeof fetch });
   const auth = new LocalAuth(db, (email, code) => codes.set(email, code));
   const app = createApp({
-    telegram, instagram, whatsapp,
+    payments, telegram, instagram, whatsapp,
     sarvam: new Sarvam({ apiKey: "test", fetch: sarvamFetch }),
-    store: new Store(db, new LocalFiles(folder)),
+    store: new Store(db, new LocalFiles(folder), charging),
     auth,
     callRules, now: () => clock.now,
     phone: new Vobiz({
@@ -131,9 +142,11 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
     return (method: string, path: string, body?: FormData) => raw(method, path, body, { origin: BASE, cookie });
   }
   /** Someone with a new family, and the start of that family's address. */
-  async function owner(email: string, name = "Kavya") {
+  async function owner(email: string, name = "Kavya", credits = 1_000_000) {
     const send = await person(email);
     const { id } = await json(await send("POST", "/api/families", form({ name, family: "Home" })));
+    // Plenty, so that only the tests about paying have to think about it.
+    if (credits) await db.system((query) => query("insert into public.credit_entries (family_id, kind, paise, ref) values ($1, 'topup', $2, $3)", [id, credits, `test:${id}`]));
     return { send, id, at: `/api/families/${id}` };
   }
   /** A relative who joined that family. */
@@ -143,7 +156,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
     await send("POST", "/api/families", form({ name, code: families.find((f: any) => f.id === family.id).joinCode }));
     return send;
   }
-  return { raw, person, owner, relative, auth, dials, db, codes, folder, translations, clock, bot, sent, reel, texts, files, askDue: app.askDue, callDue: app.callDue, onTelegram: app.onTelegram };
+  return { raw, person, owner, relative, auth, dials, db, codes, folder, translations, clock, bot, sent, reel, texts, files, pages, payDue: app.payDue, askDue: app.askDue, callDue: app.callDue, onTelegram: app.onTelegram };
 }
 
 const json = (res: Response) => res.json() as Promise<any>;
@@ -442,6 +455,7 @@ test("the website, the family page and the sample open without signing in", asyn
   assert.ok(Object.values(readPages("a@b.test")).every((html) => !/\{\{\w+\}\}/.test(html)), "the contact address, footer and dark mode are filled in everywhere");
   assert.ok(Object.values(readPages()).every((html) => html.includes("dataset.theme") && html.includes('class="theme"')), "every page can be switched to dark");
   assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../public/sample-family.json", import.meta.url), "utf8")).prices, PRICES, "the sample shows the real prices");
 });
 
 test("each listener hears their own language, and a reply in another one is still understood", async () => {
@@ -1278,4 +1292,192 @@ test("anyone can raise a support ticket, but not from another site, and not endl
   assert.equal(saved.length, 5);
   assert.deepEqual(saved[0], { ...ticket, status: "open" });
   await assert.rejects(db.as("0f8fad5b-d9cb-469f-a165-70867728950e", (query) => query("select 1 from public.support_tickets")), /permission denied/);
+});
+
+/** Calls that are still going on are told by the database's own clock, so these tests use the real time, whatever the hour. */
+const anyHour: CallRules = { perDay: 9, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211"], anytime: ["+919876543210", "+919876543211"] };
+
+test("a new family gets free credits once, and each thing they use is charged at its price", async () => {
+  const { raw, owner, person, dials, db, clock } = await setup({ callRules: anyHour });
+  clock.now = new Date();
+  const { send, id, at } = await owner("kavya@example.test", "Kavya", 0);
+  const billing = async () => json(await send("GET", `${at}/billing`));
+  const listen = (name: string, phone: string, language: string) => send("POST", `${at}/listeners`, form({ name, phone, language, callTime: "18:30", agreed: "yes" }));
+  assert.equal((await billing()).wallet.credits, 3500);
+  await listen("Ammamma", "9876543210", "te-IN");
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const bulletin = await json(await send("POST", `${at}/bulletins`));
+  assert.equal((await billing()).wallet.credits, 3500 - 400, "one language");
+  const { listeners: [ammamma] } = await json(await send("GET", `${at}/people`));
+  assert.equal((await send("POST", `${at}/bulletins/${bulletin.id}/call`, form({ listener: ammamma.id }))).status, 200);
+  assert.deepEqual([(await billing()).wallet.credits, (await billing()).wallet.held], [3100, 600], "one minute is set aside");
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  // The phone service can say it more than once.
+  for (let i = 0; i < 2; i++) await raw("POST", dials[0]!.hangup_url, form({ Duration: "61" }));
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  const { wallet, history } = await billing();
+  assert.deepEqual([wallet.credits, wallet.held, wallet.used], [3500 - 400 - 1200 - 100, 0, 1700]);
+  assert.deepEqual(history.map((h: any) => [h.kind, h.paise, h.amount, h.name]), [
+    ["reply", -100, null, "Ammamma"], ["call", -1200, 2, "Ammamma"], ["bulletin", -400, 1, null], ["free", 3500, null, null]]);
+
+  // Deleting the family and starting again isn't a way to more.
+  await send("POST", `${at}/delete`, form({ name: "Home" }));
+  const again = await json(await send("POST", "/api/families", form({ name: "Kavya", family: "Home" })));
+  const second = (await json(await send("GET", `/api/families/${again.id}/billing`))).wallet;
+  assert.deepEqual([second.credits, second.open], [0, false]);
+  assert.notEqual(again.id, id);
+  assert.equal((await (await person("ravi@example.test"))("GET", `/api/families/${again.id}/billing`)).status, 404);
+  assert.equal((await db.system((query) => query("select 1 from public.credit_entries"))).length, 0);
+});
+
+test("a call that nobody picks up is free, and nobody ever owes money", async () => {
+  const { raw, owner, dials, db, clock } = await setup({ callRules: anyHour });
+  clock.now = new Date();
+  const { send, id, at } = await owner("kavya@example.test", "Kavya", 0);
+  const leave = (paise: number) => db.system(async (query) => {
+    await query("delete from public.credit_entries where family_id = $1", [id]);
+    if (paise) await query("insert into public.credit_entries (family_id, kind, paise, ref) values ($1, 'topup', $2, gen_random_uuid()::text)", [id, paise]);
+  });
+  const wallet = async () => (await json(await send("GET", `${at}/billing`))).wallet;
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  await send("POST", `${at}/listeners`, form({ name: "Thatha", phone: "9876543211", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  const { listeners: [ammamma, thatha] } = await json(await send("GET", `${at}/people`));
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  await leave(399);
+  assert.equal((await send("POST", `${at}/bulletins`)).status, 402, "not enough for a bulletin");
+  await leave(400);
+  const bulletin = await json(await send("POST", `${at}/bulletins`));
+  const call = (listener: any) => send("POST", `${at}/bulletins/${bulletin.id}/call`, form({ listener: listener.id }));
+  assert.equal((await call(ammamma)).status, 409, "nothing left for a call");
+  await leave(1000);
+  assert.equal((await call(ammamma)).status, 200);
+  assert.equal((await call(thatha)).status, 409, "the rest is less than a minute");
+  await raw("POST", dials[0]!.hangup_url, form({ Duration: "0" }));
+  assert.equal((await wallet()).credits, 1000, "nobody picked up");
+  assert.equal((await call(thatha)).status, 200);
+  await raw("POST", dials[1]!.answer_url);
+  await raw("POST", dials[1]!.hangup_url, form({ Duration: "290" }));
+  assert.equal((await wallet()).credits, 0, "a long call uses up what is left and no more");
+
+  // The family's own limit works the same way, and so does the end of the 30 days.
+  await leave(100_000);
+  const limit = (rupees: string) => send("POST", `${at}/billing/limit`, form({ rupees }));
+  for (const bad of ["0", "-5", "1.5", "lots"]) assert.equal((await limit(bad)).status, 400, bad);
+  assert.equal((await limit("3")).status, 200);
+  await send("POST", `${at}/messages`, form({ text: "I won again!" }));
+  const making = await send("POST", `${at}/bulletins`);
+  assert.equal(making.status, 402);
+  assert.match((await json(making)).error, /monthly limit/);
+  await limit("");
+  await db.system((query) => query("update public.families set paid_until = now() where id = $1", [id]));
+  assert.match((await json(await send("POST", `${at}/bulletins`))).error, /30 days are over/);
+  assert.equal((await send("GET", `${at}/chat`)).status, 200, "everything can still be seen");
+});
+
+test("while it is free, nothing is charged or refused, whatever the family has left", async () => {
+  const { raw, owner, dials, db } = await setup({ charging: false });
+  const { send, id, at } = await owner("kavya@example.test", "Kavya", 0);
+  await db.system(async (query) => {
+    await query("delete from public.credit_entries");
+    await query("update public.families set paid_until = now() - interval '1 year', month_limit = 1");
+  });
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  const bulletin = await json(await send("POST", `${at}/bulletins`));
+  const { listeners: [l] } = await json(await send("GET", `${at}/people`));
+  assert.equal((await send("POST", `${at}/bulletins/${bulletin.id}/call`, form({ listener: l.id }))).status, 200);
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  await raw("POST", dials[0]!.hangup_url, form({ Duration: "90" }));
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  assert.equal((await json(await send("GET", `${at}/chat`))).bulletins[0].replies.length, 1);
+  assert.deepEqual((await json(await send("GET", `${at}/billing`))).history, []);
+  assert.equal((await db.system((query) => query("select 1 from public.credit_entries where family_id = $1", [id]))).length, 0);
+  const pay = await send("POST", `${at}/billing/pay`, form({ what: "account" }));
+  assert.deepEqual([pay.status, (await json(pay)).error], [409, "Free during the hackathon. Plans coming soon."]);
+  const { charging, canPay } = await json(await send("GET", "/api/me"));
+  assert.deepEqual([charging, canPay], [false, false]);
+});
+
+test("a payment counts once, only when Razorpay says so, and only a test key is accepted", async () => {
+  const { raw, owner, relative, pages, payDue, db } = await setup();
+  const family = await owner("kavya@example.test", "Kavya", 0);
+  const { send, at } = family;
+  const ravi = await relative("ravi@example.test", "Ravi", family);
+  const wallet = async () => (await json(await send("GET", `${at}/billing`))).wallet;
+  const pay = (what: string, who = send) => who("POST", `${at}/billing/pay`, form({ what }));
+  const back = async (id: string) => (await raw("GET", `/billing/paid?razorpay_payment_link_id=${id}&razorpay_payment_link_status=paid`)).headers.get("location");
+  const paid = (id: string) => Object.assign(pages.get(id), { status: "paid", amount_paid: pages.get(id).amount });
+
+  for (const bad of ["", "1", "9900", "free"]) assert.equal((await pay(bad)).status, 400, bad);
+  assert.equal((await json(await pay("10000", ravi))).url, "https://rzp.io/i/plink_1", "a relative can add credits too");
+  assert.equal((await json(await pay("10000"))).url, "https://rzp.io/i/plink_1", "the same page is used again until it's paid");
+  assert.deepEqual([pages.size, pages.get("plink_1").amount, pages.get("plink_1").currency], [1, 10_000, "INR"]);
+  assert.equal(await back("plink_1"), "/app?paid=waiting", "the address alone proves nothing");
+  assert.equal(await back("made-up"), "/app?paid=waiting");
+  assert.equal((await wallet()).credits, 3500);
+  paid("plink_1");
+  for (let i = 0; i < 3; i++) assert.equal(await back("plink_1"), "/app?paid=done");
+  assert.equal((await wallet()).credits, 13_500);
+  assert.equal((await ravi("POST", `${at}/billing/limit`, form({ rupees: "100" }))).status, 403);
+
+  // They closed the page before coming back.
+  const until = new Date((await wallet()).paidUntil).getTime();
+  await pay("account");
+  paid("plink_2");
+  await payDue();
+  const after = await json(await send("GET", `${at}/billing`));
+  assert.equal(new Date(after.wallet.paidUntil).getTime() - until, 30 * 86_400_000);
+  assert.deepEqual([after.history[0].kind, after.history[0].paise, after.wallet.credits], ["account", 9900, 13_500], "the fee doesn't touch the credits");
+  await pay("20000");
+  pages.get("plink_3").status = "expired";
+  await payDue();
+  assert.equal((await db.system((query) => query("select 1 from public.payments where status = 'closed'"))).length, 1);
+  assert.throws(() => new Razorpay({ keyId: "rzp_live_1", keySecret: "k" }), /test key/);
+});
+
+test("calls keep to the chosen days, and a check-in only goes out when there is no news", async () => {
+  const { raw, owner, dials, clock, callDue } = await setup();
+  const { send, at } = await owner("kavya@example.test");
+  const today = clock.now.getUTCDay() || 7, tomorrow = (today % 7) + 1;
+  clock.now = new Date(clock.now.getTime() + 6.5 * 3_600_000); // 18:30 in India.
+  const save = async (day: number, checkIn: string, id = "") => send("POST", `${at}/listeners${id}`,
+    form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes", day: String(day), checkIn }));
+  await save(tomorrow, "yes");
+  const { listeners: [l] } = await json(await send("GET", `${at}/people`));
+  assert.deepEqual([l.autoCall, l.callDays, l.checkIn], [true, [tomorrow], true]);
+  assert.equal((await save(8, "yes")).status, 400);
+  await callDue();
+  assert.equal(dials.length, 0, "not today");
+  await save(today, "", `/${l.id}`);
+  await callDue();
+  assert.equal(dials.length, 0, "no news, and nobody asked for a check-in");
+  await save(today, "yes", `/${l.id}`);
+  await callDue();
+  await callDue();
+  assert.equal(dials.length, 1, "once a day");
+
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  assert.deepEqual([...new Uint8Array(await (await raw("GET", /<Play>(.*)<\/Play>/.exec(xml)![1]!)).arrayBuffer())], [1, 2, 3]);
+  await raw("POST", dials[0]!.hangup_url, form({ Duration: "20" }));
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  const { checkIns, bulletins } = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([checkIns.length, checkIns[0].name, checkIns[0].status, checkIns[0].replies[0].english, bulletins.length], [1, "Ammamma", "answered", "Very happy", 0]);
+  assert.equal((await send("GET", `${at}/replies/${checkIns[0].replies[0].id}/audio`)).status, 200);
+  const { history } = await json(await send("GET", `${at}/billing`));
+  assert.deepEqual(history.slice(0, 2).map((h: any) => [h.kind, h.paise]), [["reply", -100], ["checkin", -600]]);
+});
+
+test("when there is news on a chosen day, it is read out and no check-in follows", async () => {
+  const { owner, dials, clock, callDue } = await setup();
+  const { send, at } = await owner("kavya@example.test");
+  clock.now = new Date(clock.now.getTime() + 6.5 * 3_600_000);
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes", day: String(clock.now.getUTCDay() || 7), checkIn: "yes" }));
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  await send("POST", `${at}/bulletins`);
+  await callDue();
+  clock.now = new Date(clock.now.getTime() + 5 * 60_000);
+  await callDue();
+  assert.equal(dials.length, 1);
+  const chat = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([chat.checkIns.length, chat.bulletins[0].calls.length], [0, 1]);
 });

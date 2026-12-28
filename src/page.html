@@ -156,6 +156,18 @@
   .fields .tick { display:flex; gap:.7rem; font-weight:500; }
   .tick input { flex:none; width:24px; height:24px; accent-color:var(--ink); }
   .due { font-weight:700; }
+  .fields fieldset { max-width:32rem; margin:0 0 .9rem; padding:0; border:0; } .fields legend { padding:0; font-weight:600; }
+  .fields .days { display:flex; flex-wrap:wrap; gap:.35rem; margin:.35rem 0 .2rem; }
+  .fields .days label { position:relative; display:grid; place-items:center; min-width:3rem; min-height:var(--tap); margin:0; padding:.15rem .5rem 0; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:500; cursor:pointer; }
+  .days input { position:absolute; opacity:0; inset:0; cursor:pointer; }
+  .days label:has(:checked) { border-color:var(--ink); background:var(--ink); color:var(--page); font-weight:600; }
+  .days label:has(:focus-visible) { outline:3px solid var(--deep); outline-offset:2px; }
+  /* Billing: a big number, and what it is made of. */
+  .sum { font-size:1.9rem; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; } .sum small { font-size:1rem; font-weight:500; color:var(--soft); }
+  .bill li { display:flex; justify-content:space-between; gap:1rem; } .bill li > :last-child { flex:none; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bill + label, .fields > div + label { margin-top:1rem; }
+  .panel .pair + .soft { margin-top:.8rem; }
+  .preview { justify-content:flex-start; } .preview span { font-weight:400; }
   ol { margin:.2rem 0 .8rem; padding-left:1.4rem; } ol li { padding:.15rem 0; }
   .soft { color:var(--soft); font-size:.92rem; }
   .tongue { margin-top:.7rem; font-weight:700; } .tongue:first-child { margin-top:0; }
@@ -393,11 +405,12 @@ async function sampleApi(path, { method = "GET" } = {}) {
   const [, , , , kind, id, action] = path.split("/");
   const answer = (body) => new Response(JSON.stringify(body));
   if (path === "/api/me") {
-    return answer({ signedIn: true, canCall: false, google: false, email: false, families: [
+    return answer({ signedIn: true, canCall: false, google: false, email: false, charging: false, prices: made.prices, families: [
       { id: "sample", name: "Lakshmi's family", joinCode: "MADE-UP", me: { name: "Lakshmi", role: "owner" } }] });
   }
   if (method === "GET" && kind === "chat") return answer(made.chat);
   if (method === "GET" && kind === "people") return answer(made.people);
+  if (method === "GET" && kind === "billing") return answer(made.billing);
   if (action === "photo") return fetch(`/${made.chat.messages.find((m) => m.id === id).photo}`);
   if (action === "audio") return fetch(kind === "replies" ? "/sample-reply.mp3" : "/sample-bulletin.mp3");
   if (kind === "news") {
@@ -410,7 +423,7 @@ async function sampleApi(path, { method = "GET" } = {}) {
 const here = (path) => `/api/families/${family.id}/${path}`;
 const post = (path, fields = {}) => {
   const body = new FormData();
-  for (const [k, v] of Object.entries(fields)) body.set(k, v);
+  for (const [k, v] of fields instanceof FormData ? fields : Object.entries(fields)) body.append(k, v);
   return api(path, { method: "POST", body });
 };
 
@@ -694,6 +707,10 @@ function heldRow(item) {
   return node;
 }
 
+/** Bulletins and check-in calls together, newest first. A check-in is a bulletin with nothing to read out. */
+const told = () => [...state.bulletins, ...(state.checkIns ?? []).map(({ id, at, listenerId, name, status, replies }) => (
+  { id, at, checkIn: name, news: [], skipped: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
+
 /** What a list of bulletins can be narrowed to. */
 const undecidedIn = (b) => b.news.filter((n) => n.status === "held" && n.canDecide).length;
 const KINDS = {
@@ -701,7 +718,8 @@ const KINDS = {
   held: ["Needs a decision", (b) => undecidedIn(b) > 0],
   replied: ["Has a reply", (b) => b.replies.length > 0],
   uncalled: ["Not called yet", (b) => canCall && b.recordings.length > 0 && !b.calls.length],
-  empty: ["Nothing read out", (b) => !b.news.some((n) => n.status === "read")],
+  checkins: ["Check-ins", (b) => Boolean(b.checkIn)],
+  empty: ["Nothing read out", (b) => !b.checkIn && !b.news.some((n) => n.status === "read")],
 };
 let kind = "all", openId = null, reading = false, newsOf = null;
 // Made once, so a new message doesn't interrupt someone who is typing.
@@ -714,7 +732,7 @@ const mail = el("div", { className: "body mail" }, newsList, newsOpen);
 const words = (b) => [...b.news.map((n) => n.summary), ...b.recordings.map((r) => r.script), ...b.skipped.flatMap((m) => [m.from, m.shown]), ...b.replies.flatMap((r) => [r.from, r.text, r.english])].join(" ").toLowerCase();
 
 function renderNews() {
-  const { bulletins } = state;
+  const bulletins = told();
   const waiting = bulletins.reduce((sum, b) => sum + undecidedIn(b), 0);
   $("todo").hidden = waiting === 0;
   $("todo").textContent = waiting;
@@ -733,7 +751,7 @@ function renderNews() {
 }
 
 function showNews() {
-  const { bulletins } = state;
+  const bulletins = told();
   pills.replaceChildren(...Object.entries(KINDS).flatMap(([id, [name, fits]]) => {
     const count = bulletins.filter(fits).length;
     if (!count && id !== kind) return [];
@@ -760,7 +778,7 @@ function pickOf(b, current) {
   const node = button("", () => { playing?.pause(); openId = b.id; reading = true; showNews(); document.querySelector(".page").scrollTop = 0; newsList.querySelector("[aria-current]")?.focus(); }, "pick");
   const tag = (text) => el("span", { className: "tag", textContent: text });
   node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
-    el("span", { className: "gist", textContent: read.join(" ") || "Nothing to read out" }),
+    el("span", { className: "gist", textContent: b.checkIn ? `Check-in call to ${b.checkIn}` : read.join(" ") || "Nothing to read out" }),
     ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), b.calls.length && !b.replies.length && tag("Called")].filter(Boolean));
   if (current) node.setAttribute("aria-current", "true");
   return node;
@@ -788,7 +806,8 @@ function bulletin(b) {
 
   const listen = el("div"), news = el("div");
   for (const r of b.recordings) listen.append(...recording(r, b), el("details", { open: b.recordings.length === 1 }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
-  if (!b.recordings.length) listen.append(el("p", { className: "soft", textContent: some("read").length ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
+  if (b.checkIn) listen.append(el("p", { textContent: "A check-in call. It asked how they are, and if they want to say anything." }));
+  else if (!b.recordings.length) listen.append(el("p", { className: "soft", textContent: some("read").length ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
   for (const c of b.calls) listen.append(el("p", { className: "soft", textContent: called(c) }));
   for (const r of b.replies) {
     listen.append(el("h3", { textContent: replyTitle(r) + (SAMPLE ? " (made up)" : "") }), player(here(`replies/${r.id}/audio`), "the reply"),
@@ -824,7 +843,7 @@ function bulletin(b) {
 
 function renderHome() {
   if (!state || !folk) return;
-  const { reporter, groups, bulletins } = state;
+  const { reporter, groups, bulletins } = state, calls = told();
   const uploaded = Boolean(reporter.exportedAt);
   const agreed = folk.listeners.filter((l) => l.agreed).length;
   const groupCount = groups.length + (uploaded ? 1 : 0);
@@ -837,8 +856,14 @@ function renderHome() {
   const parts = [], left = [];
 
   const undecided = bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
-  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, { connect: "WhatsApp", news: "held" }[to]), "quiet"));
+  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, { connect: "WhatsApp", news: "held", settings: "plan" }[to]), "quiet"));
   if (undecided) parts.push(alert(`${many(undecided, "piece")} of private news ${undecided === 1 ? "needs" : "need"} your decision before anyone hears ${undecided === 1 ? "it" : "them"}.`, "Decide", "news"));
+  if (me.charging) {
+    const { credits, open } = state.wallet;
+    const pay = (text) => alert(text, "Billing and plan", "settings");
+    if (!open) parts.push(pay("Your family's 30 days are over, so calls and bulletins are paused."));
+    else if (credits < me.prices.low) parts.push(pay(credits < me.prices.minute ? "Your credits have run out, so calls are paused." : `${rupees(credits)} of credits left. Calls pause when they run out.`));
+  }
   if (uploaded && reporter.me && reporter.due) parts.push(alert("It's time to upload the WhatsApp chat again.", "Upload", "connect"));
 
   parts.push(el("div", { className: "stats" },
@@ -856,8 +881,8 @@ function renderHome() {
   }
 
   const heard = (l) => {
-    const reply = bulletins.flatMap((b) => b.replies).filter((r) => r.from === l.name).sort((a, b) => b.at.localeCompare(a.at))[0];
-    const call = bulletins.flatMap((b) => b.calls).filter((c) => c.listenerId === l.id).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const reply = calls.flatMap((b) => b.replies).filter((r) => r.from === l.name).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const call = calls.flatMap((b) => b.calls).filter((c) => c.listenerId === l.id).sort((a, b) => b.at.localeCompare(a.at))[0];
     return reply ? `Replied ${day(reply.at)}` : call ? `${{ placed: "Called", answered: "Answered", missed: "No answer" }[call.status]}, ${day(call.at)}` : "Not called yet";
   };
   const elders = el("section", { className: "panel" }, titled("Grandparents", button(isOwner() ? "Manage" : "See all", () => showTab("folk"), "link")),
@@ -881,7 +906,7 @@ function renderHome() {
   ]));
 
   const b = bulletins[0];
-  const reply = bulletins.flatMap((x) => x.replies).sort((x, y) => y.at.localeCompare(x.at))[0];
+  const reply = calls.flatMap((x) => x.replies).sort((x, y) => y.at.localeCompare(x.at))[0];
   const latest = el("section", { className: "panel" }, titled("Latest bulletin", b && button("See all", () => showTab("news"), "link")),
     ...(b ? [el("p", { className: "soft", textContent: `${day(b.at)}, ${time(b.at)}. ${many(b.news.filter((n) => n.status === "read").length, "piece")} of news read out.` }), ...b.recordings.flatMap((r) => recording(r, b))]
       : [el("p", { className: "soft", textContent: "Nothing made yet." })]));
@@ -1135,6 +1160,32 @@ function twice(text, sure, work) {
   return node;
 }
 
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const daysOf = (l) => (l.callDays.length === 7 ? "every day" : l.callDays.map((d) => DAYS[d - 1]).join(", "));
+const rupees = (paise) => `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0 })}`;
+
+/** How many days a week the family usually has news, for the estimates. */
+let newsDays = 3;
+/** What a month comes to, at two minutes for a call with news, one for a check-in, and a reply every time. */
+function estimate(listeners) {
+  const { account, bulletin, minute, reply } = me.prices;
+  const inMonth = (days) => Math.round((days * 30) / 7);
+  let calls = 0, checkIns = 0;
+  // Everyone who speaks a language hears the same bulletin.
+  const made = {};
+  for (const l of listeners) {
+    if (!l.autoCall || !l.agreed) continue;
+    const days = inMonth(l.callDays.length), withNews = Math.min(days, inMonth(newsDays));
+    calls += withNews;
+    if (l.checkIn) checkIns += days - withNews;
+    made[l.language] = Math.max(made[l.language] ?? 0, withNews);
+  }
+  const bulletins = Object.values(made).reduce((sum, n) => sum + n, 0);
+  const lines = [["Account, for everyone", account], [many(bulletins, "bulletin"), bulletins * bulletin], [`${many(calls, "call")} with news`, calls * 2 * minute],
+    [many(checkIns, "check-in call"), checkIns * minute], [many(calls + checkIns, "reply", "replies"), (calls + checkIns) * reply]].filter(([, paise]) => paise);
+  return { lines, total: lines.reduce((sum, [, paise]) => sum + paise, 0) };
+}
+
 function listenerForm(l) {
   const field = (label, props) => el("label", { textContent: label }, el("input", { required: true, ...props }));
   const language = el("select", { name: "language" }, ...Object.entries(LANGUAGES).map(([code, name]) => el("option", { value: code, textContent: name })));
@@ -1143,21 +1194,34 @@ function listenerForm(l) {
   const agreed = el("input", { type: "checkbox", name: "agreed", value: "yes", checked: l?.agreed ?? false });
   // A new number may be someone else's phone, so the yes has to be given again.
   phone.querySelector("input").oninput = () => { agreed.checked = false; };
+  const checkIn = el("input", { type: "checkbox", name: "checkIn", value: "yes", checked: l?.checkIn ?? false });
+  const cost = el("p", { className: "soft", role: "status" });
   const save = el("button", { className: "wide", textContent: l ? "Save changes" : "Add" });
   const form = el("form", { className: "panel fields" },
     el("h3", { textContent: l ? `Change ${l.name}'s details` : "Add a grandparent" }),
     field("Name", { name: "name", maxLength: 60, autocomplete: "off", placeholder: "Such as Ammamma", value: l?.name ?? "" }), phone,
     el("label", { textContent: "Language" }, language),
     field("Best time to call, between 9 AM and 9 PM India time", { name: "callTime", type: "time", min: "09:00", max: "20:59", value: l?.callTime ?? "18:00" }),
-    el("label", { className: "tick" }, el("input", { type: "checkbox", name: "autoCall", value: "yes", checked: l?.autoCall ?? false }),
-      el("span", { textContent: canCall ? "Call them at this time whenever there's a new bulletin" : "Call them at this time whenever there's a new bulletin, once phone calls are ready" })),
+    el("fieldset", {}, el("legend", { textContent: `Call by itself on these days${canCall ? "" : ", once phone calls are ready"}` }),
+      el("div", { className: "days" }, ...DAYS.map((name, i) => el("label", {}, el("input", { type: "checkbox", name: "day", value: i + 1, checked: Boolean(l?.autoCall && l.callDays.includes(i + 1)) }), name))),
+      el("p", { className: "soft", textContent: "It reads out the newest bulletin they haven't heard. Leave them all empty to only call by hand." })),
+    el("label", { className: "tick" }, checkIn,
+      el("span", { textContent: "On those days, if there's no new bulletin, call anyway to ask how they are and if they want to say anything (being tested)" })),
     el("label", { className: "tick" }, agreed,
       el("span", { textContent: "I asked them. They agree to calls from a computer voice, and to their reply being recorded for the family." })),
-    save, button("Cancel", () => renderFolk(), "link"));
+    cost, save, button("Cancel", () => renderFolk(), "link"));
+  const work = () => {
+    const callDays = new FormData(form).getAll("day").map(Number);
+    checkIn.disabled = !callDays.length;
+    const { total } = estimate([...folk.listeners.filter((x) => x.id !== l?.id), { autoCall: callDays.length > 0, callDays, checkIn: checkIn.checked, agreed: agreed.checked, language: language.value }]);
+    cost.textContent = `${me.charging ? "" : "Free during the hackathon. "}${me.charging ? "All" : "Later, all"} your family's calls would be about ${rupees(total)} a month, with news ${many(newsDays, "day")} a week.`;
+  };
+  form.addEventListener("input", work);
+  work();
   form.onsubmit = (event) => {
     event.preventDefault();
     busy(save, "Saving…", async () => {
-      await post(here(`listeners${l ? `/${l.id}` : ""}`), Object.fromEntries(new FormData(form)));
+      await post(here(`listeners${l ? `/${l.id}` : ""}`), new FormData(form));
       await loadFolk();
       await refresh();
       return state.bulletins[0]?.missing?.includes(language.value) ? `Saved. New bulletins will be in ${LANGUAGES[language.value]}. To hear the last one in it too, go to Bulletins.` : "Saved.";
@@ -1175,7 +1239,8 @@ function renderFolk(editing) {
   const listeners = folk.listeners.map((l) => {
     if (editing === l.id) return listenerForm(l);
     const panel = el("section", { className: "panel" }, el("h3", { textContent: l.name }),
-      el("p", { textContent: `${l.phone}, ${LANGUAGES[l.language] ?? l.language}, around ${clockTime(l.callTime)}${l.autoCall ? ", by itself" : ""}` }),
+      el("p", { textContent: `${l.phone}, ${LANGUAGES[l.language] ?? l.language}, around ${clockTime(l.callTime)}` }),
+      el("p", { textContent: l.autoCall ? `Called by itself ${l.callDays.length === 7 ? "" : "on "}${daysOf(l)}${l.checkIn ? ", with a check-in when there's no news" : ""}` : "Only called by hand" }),
       el("p", { textContent: l.agreed ? "✓ Agreed to be called" : "Hasn't agreed yet, so won't be called" }));
     if (isOwner()) panel.append(el("div", { className: "pair" }, button("Change", () => renderFolk(l.id)), twice("Remove", `Tap again to remove ${l.name}`, remove(`listeners/${l.id}`))));
     return panel;
@@ -1240,10 +1305,77 @@ function account() {
     setting("Help and privacy", "Ask us something, or read what we keep.", el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
 }
 
+let bill = null;
+const WHAT = { free: () => "Free credits to start with", topup: () => "Credits added", account: () => "Account for 30 days",
+  bulletin: (h) => `Bulletin in ${many(h.amount, "language")}`, call: (h) => `Call to ${h.name ?? "someone"}, ${many(h.amount, "minute")}`,
+  checkin: (h) => `Check-in call to ${h.name ?? "someone"}, ${many(h.amount, "minute")}`, reply: (h) => `${h.name ?? "Someone"}'s reply, written out in English too` };
+
+/** Until charging starts, everything here can be looked at but not pressed. */
 function plan() {
-  return el("section", { className: "part" },
-    setting("Your plan", "Free. There is nothing to pay."),
-    setting("Card details", "None. We don't ask for them."));
+  if (!bill || !folk) return [el("p", { className: "soft", textContent: "Opening…" })];
+  const { charging, canPay, prices } = me, { wallet, history } = bill;
+  const date = (at) => new Date(at).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
+  const lines = (items) => { const node = list(items.map(([text, paise]) => row(el("span", { textContent: text }), el("span", { textContent: typeof paise === "number" ? rupees(paise) : paise })))); node.classList.add("bill"); return node; };
+  const buy = (text, what) => {
+    const node = button(text, (pressed) => busy(pressed, "Opening the payment page…", async () => {
+      const { url } = await (await post(here("billing/pay"), { what })).json();
+      location.href = url;
+    }));
+    node.disabled = !canPay;
+    return node;
+  };
+
+  const guess = el("div");
+  const drawGuess = () => {
+    const { lines: parts, total } = estimate(folk.listeners);
+    guess.replaceChildren(el("p", { className: "sum" }, `${rupees(total)} `, el("small", { textContent: "a month, about" })), lines(parts));
+  };
+  const often = el("select", {}, ...[1, 2, 3, 4, 5, 6, 7].map((n) => el("option", { value: n, textContent: n === 7 ? "Every day" : `${many(n, "day")} a week` })));
+  often.value = newsDays;
+  often.onchange = () => { newsDays = Number(often.value); drawGuess(); };
+  drawGuess();
+  const planned = el("section", { className: "panel fields" }, el("h2", { textContent: "What your family's calls come to" }), guess,
+    el("label", { textContent: "How often you usually have news" }, often),
+    folk.listeners.length ? list(folk.listeners.map((l) => row(el("strong", { textContent: l.name }),
+      `, ${LANGUAGES[l.language] ?? l.language}. ${!l.agreed ? "Hasn't agreed to calls yet, so isn't counted." : l.autoCall ? `Called ${daysOf(l)}${l.checkIn ? ", with check-ins" : ""}.` : "Only called by hand, so isn't counted."}`,
+      isOwner() && !SAMPLE && button("Change the days", () => showTab("folk", l.id), "link")))) : el("p", { textContent: "Add a grandparent and choose their days to see the calls here too." }),
+    el("p", { className: "soft", textContent: "This counts two minutes for a call with news, one for a check-in, and a reply every time. The real amount depends on how long the calls are." }));
+
+  const past = el("section", { className: "panel" }, titled(SAMPLE ? "History (made up)" : "History"), history.length
+    ? table(["When", "What", "Amount"], history.map((h) => [`${day(h.at)}, ${time(h.at)}`, WHAT[h.kind](h), `${h.paise > 0 && h.kind !== "account" ? "+" : ""}${h.paise < 0 ? "−" : ""}${rupees(Math.abs(h.paise))}`]))
+    : el("p", { className: "soft", textContent: "Nothing yet." }));
+
+  const fee = el("section", { className: "panel" }, titled("Account"),
+    el("p", { className: "sum" }, `${rupees(prices.account)} `, el("small", { textContent: "for 30 days, for the whole family" })),
+    charging && el("p", { textContent: wallet.open ? `Yours is open until ${date(wallet.paidUntil)}.` : `Yours ended on ${date(wallet.paidUntil)}. Calls and bulletins are paused.` }),
+    el("p", { className: "soft", textContent: "The first 30 days are free. Nothing renews by itself, so there's nothing to cancel. Come back any time, and your credits are still here." }),
+    el("div", { className: "pair" }, buy(`Pay ${rupees(prices.account)}`, "account")));
+  const credits = el("section", { className: "panel" }, titled("Credits"),
+    el("p", { className: "sum" }, `${rupees(wallet.credits)} `, el("small", { textContent: "left" })),
+    lines([["A bulletin, in each language", prices.bulletin], ["A call, for each minute", prices.minute], ["Their reply, written out", prices.reply]]),
+    el("p", { className: "soft", textContent: "New families start with ₹35 free. A call nobody picks up costs nothing. When credits run out, calls pause and nobody owes money." }),
+    el("div", { className: "pair" }, ...prices.topUps.map((paise) => buy(`Add ${rupees(paise)}`, String(paise)))),
+    charging && el("p", { className: "soft", textContent: canPay ? "Payments are in test mode, so no real money moves. Razorpay's page takes the payment, and we never see card details." : "Payments aren't connected yet." }));
+  const most = el("input", { name: "rupees", inputMode: "numeric", placeholder: "No limit", value: wallet.monthLimit ? wallet.monthLimit / 100 : "", disabled: !charging || !isOwner() });
+  const save = el("button", { className: "quiet", textContent: "Save", disabled: most.disabled });
+  const limit = el("form", { className: "panel fields" }, el("h2", { textContent: "Monthly limit" }),
+    charging && el("p", { textContent: `${rupees(wallet.used)} of credits used this month.` }),
+    el("label", { textContent: "The most to use in a month, in rupees" }, most), save);
+  limit.onsubmit = (event) => {
+    event.preventDefault();
+    busy(save, "Saving…", async () => { await post(here("billing/limit"), { rupees: most.value }); await loadPlan(); return most.value ? "Saved." : "Saved. There's no limit."; });
+  };
+
+  const note = el("div", { className: "alert preview", role: "note" }, "Free during the hackathon. Plans coming soon.", el("span", { textContent: "Nobody is charged, and nothing stops. This page is only a look at how paying will work." }));
+  return [!charging && note, columns([planned, past], [fee, credits, limit])].filter(Boolean);
+}
+async function loadPlan() {
+  const id = family.id;
+  const [bills, people] = await Promise.all(["billing", "people"].map(async (what) => (await api(here(what))).json()));
+  if (family?.id !== id) return;
+  bill = bills;
+  folk = people;
+  if (tab === "settings" && section === "plan") renderSettings();
 }
 
 function leaving() {
@@ -1262,7 +1394,7 @@ function leaving() {
   typed.oninput = () => { go.disabled = typed.value.trim() !== family.name; };
   const form = el("form", { className: "part fields" }, el("h2", { textContent: `Delete ${family.name}` }),
     el("p", { textContent: "This can't be undone. For everyone in the family, it deletes:" }),
-    el("ul", {}, ...["Messages, photos and voice notes", "Bulletins and their recordings", "Replies", "Grandparents and their phone numbers"].map((text) => el("li", { textContent: text }))),
+    el("ul", {}, ...["Messages, photos and voice notes", "Bulletins and their recordings", "Replies", "Credits and payment history", "Grandparents and their phone numbers"].map((text) => el("li", { textContent: text }))),
     el("p", { className: "soft", textContent: "You can still sign in and start a new family." }),
     el("label", { textContent: `To confirm, type ${family.name}` }, typed), go);
   form.onsubmit = (event) => {
@@ -1276,12 +1408,17 @@ const SECTIONS = { account: () => "Your account", plan: () => "Billing and plan"
 let section = "account";
 function renderSettings() {
   const tabs = el("div", { className: "apps" }, ...Object.entries(SECTIONS).map(([id, name]) => {
-    const node = button(name(), () => { section = id; renderSettings(); $("settings").querySelector("[aria-current]").focus(); });
+    const node = button(name(), () => { openSection(id); $("settings").querySelector("[aria-current]").focus(); });
     if (id === section) node.setAttribute("aria-current", "true");
     return node;
   }));
-  draw("settings", heading("Settings", "Your account and this family."), tabs, body(false, { account, plan, leave: leaving }[section]()));
+  draw("settings", heading("Settings", "Your account and this family."), tabs, section === "plan" ? body(true, ...plan()) : body(false, { account, leave: leaving }[section]()));
   crumbs();
+}
+function openSection(id) {
+  section = id;
+  renderSettings();
+  if (id === "plan") loadPlan().catch((e) => say(e.message));
 }
 
 /** Whose account this is, at the foot of the menu. */
@@ -1341,7 +1478,7 @@ function showTab(name, which) {
   if (name === "connect") { app = which ?? app; loadConnect().catch(failed); }
   if (name === "messages") showPart(which ?? "sharedPart");
   if (name === "news") { if (which) { kind = which; } reading = false; renderNews(); }
-  if (name === "settings") { section = which ?? "account"; renderSettings(); }
+  if (name === "settings") openSection(which ?? "account");
   crumbs();
 }
 document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
@@ -1370,7 +1507,7 @@ function askFamily(join) {
 async function open(chosen, first = "home") {
   playing?.pause();
   family = chosen;
-  folk = state = null;
+  folk = state = bill = null;
   last = "";
   files.forEach((loading) => loading.then(URL.revokeObjectURL, () => {}));
   files.clear();
@@ -1460,7 +1597,14 @@ if (new URLSearchParams(location.search).get("signin") === "failed") {
   history.replaceState(null, "", "/app");
   start().then(() => { if (!family) say("Signing in with Google didn't work. Try again."); }, (e) => { askEmail(); say(e.message); });
 } else {
-  start().catch((error) => { askEmail(); say(error.message); });
+  // Back from paying.
+  const paid = new URLSearchParams(location.search).get("paid");
+  if (paid) history.replaceState(null, "", "/app");
+  start().then(() => {
+    if (!paid || !family) return;
+    showTab("settings", "plan");
+    say(paid === "done" ? "Paid. Thank you!" : "We haven't heard about that payment yet. If you paid, it shows up here in a minute.");
+  }, (error) => { askEmail(); say(error.message); });
 }
 const look = () => { if (family && !SAMPLE && !$("room").hidden && !document.hidden) refresh().catch(() => {}); };
 setInterval(look, 5_000);

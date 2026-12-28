@@ -1,6 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { type Auth, AuthError, newVerifier, type Person, type Session } from "./auth.ts";
 import { inBatches } from "./batches.ts";
+import { PRICES, UNPAID } from "./billing.ts";
 import { type CallRules, isQuiet, replyFor } from "./calling.ts";
 import { parseChatExport } from "./chat-export.ts";
 import { filterNews } from "./filter.ts";
@@ -10,6 +11,7 @@ import { newMessages } from "./incoming.ts";
 import { LANGUAGES } from "./languages.ts";
 import { logError } from "./log.ts";
 import { type CallLinks, type CallService, EMPTY_XML } from "./phone.ts";
+import type { Razorpay } from "./razorpay.ts";
 import { reelBox } from "./reel-box.ts";
 import type { WatchReel } from "./reels.ts";
 import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
@@ -35,6 +37,8 @@ export interface AppOptions {
   instagram?: { api: Instagram; watch: WatchReel };
   /** Leave out to run without texting on WhatsApp. */
   whatsapp?: WhatsApp;
+  /** Leave out to run without taking payments. */
+  payments?: Razorpay;
   /** How one family's bulletins open, and the voice that reads them. */
   voiceFor: (familyId: string) => Voice;
   /** Signs the links given to the phone service. */
@@ -90,6 +94,7 @@ const REFUSALS: Record<CallRefusal, string> = {
   "too soon": "They were called in the last two minutes. Wait a little first.",
   "too many": "That's all the calls for today. You can call again tomorrow.",
   "site full": "Kushalama has made all the calls it can today. You can call again tomorrow.",
+  ...UNPAID,
 };
 
 export interface App {
@@ -99,12 +104,14 @@ export interface App {
   callDue: () => Promise<void>;
   /** Asks for news on WhatsApp and Telegram, for everyone whose chosen time has come. Run it every minute. */
   askDue: () => Promise<void>;
+  /** Looks for payments that have gone through, for people who closed the page early. Run it every minute. */
+  payDue: () => Promise<void>;
   /** Something that happened in a Telegram group. */
   onTelegram: (update: TelegramUpdate) => Promise<void>;
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
@@ -314,12 +321,19 @@ export function createApp(options: AppOptions): App {
     };
   }
 
+  /** Stops before anything is made, if the family can't pay for this many languages. */
+  async function afford(familyId: string, languages: number) {
+    const problem = await store.mayUse(familyId, languages * PRICES.bulletin);
+    if (problem) throw new UserError(UNPAID[problem], 402);
+  }
+
   async function makeBulletin(userId: string, family: Family) {
     const sarvam = sarvamFor(userId);
     if (!(await store.startMaking(family.id))) throw new UserError("A bulletin is already being made.", 409);
     try {
       const [waiting, approved] = [await store.waiting(userId, family.id), await store.approved(userId, family.id)];
       if (waiting.length + approved.length === 0) throw new UserError("There are no new messages yet.");
+      await afford(family.id, (await store.languages(userId, family.id)).length);
       const found = await filterNews(sarvam, waiting.filter((m) => !m.summary));
       const described = waiting.flatMap(({ id, summary, listenerId }) => (summary ? [{ messageIds: [id], summary, listenerId }] : []));
       const { scripts, read, later, unsaid } = await writeForListeners(sarvam, userId, family, [...approved, ...found.news, ...described]);
@@ -341,8 +355,10 @@ export function createApp(options: AppOptions): App {
     try {
       const { news, without } = await store.readOut(userId, family.id, bulletinId);
       if (news.length === 0 || without.length === 0) throw new UserError("This bulletin is already in everyone's language.", 409);
+      await afford(family.id, 1);
       const { scripts, read } = await writeForListeners(sarvam, userId, family, news, without);
       if (scripts.length === 0) throw new UserError("This news couldn't be put into their language safely. You could tell them yourself.", 409);
+      await afford(family.id, new Set(scripts.map((s) => s.language)).size);
       const recordings = await inBatches(scripts, 3, async (s) => ({ ...s, audio: await voiceFor(family.id).speak(sarvam, s.script, s.language) }));
       await store.addRecordings(family.id, bulletinId, read.map((n) => n.id!), recordings);
       return { leftOut: news.filter((n) => !n.listenerId || without.includes(n.listenerId)).length - read.length };
@@ -365,7 +381,10 @@ export function createApp(options: AppOptions): App {
     if (!Object.hasOwn(LANGUAGES, language)) throw new UserError("Choose one of the languages in the list.");
     const callTime = String(form.get("callTime") ?? "");
     if (!/^(09|1\d|20):[0-5]\d$/.test(callTime)) throw new UserError("Choose a time from 9 in the morning until just before 9 at night.");
-    return { name, phone, language, callTime, autoCall: form.get("autoCall") === "yes", agreed: form.get("agreed") === "yes" };
+    const days = [...new Set(form.getAll("day").map(Number))].sort();
+    if (days.some((day) => ![1, 2, 3, 4, 5, 6, 7].includes(day))) throw new UserError("Choose the days again.");
+    const autoCall = days.length > 0 || form.get("autoCall") === "yes";
+    return { name, phone, language, callTime, autoCall, callDays: days.length > 0 ? days : [1, 2, 3, 4, 5, 6, 7], checkIn: autoCall && form.get("checkIn") === "yes", agreed: form.get("agreed") === "yes" };
   }
 
   const ownerOnly = (family: Family) => {
@@ -455,13 +474,79 @@ export function createApp(options: AppOptions): App {
     return Response.json({ ok: true });
   }
 
+  // ---- Paying. Razorpay's own page takes the money, and we ask Razorpay whether it went through. ----
+
+  const paid = tries(12, 60);
+
+  async function settle(of: Parameters<Store["openPayments"]>[0]) {
+    for (const payment of payments ? await store.openPayments(of) : []) {
+      const status = await payments!.status(payment.linkId, payment.paise);
+      if (status !== "open") await store.finishPayment(payment.id, status);
+    }
+  }
+
+  async function manageBilling(request: Request, user: string, family: Family, rest: string): Promise<Response | null> {
+    const key = `${request.method} ${rest}`;
+    if (key === "GET billing") {
+      await settle({ familyId: family.id }).catch(logError);
+      return Response.json(await store.billing(user, family.id));
+    }
+    if (key === "POST billing/pay") {
+      if (!store.charging) throw new UserError("Free during the hackathon. Plans coming soon.", 409);
+      if (!payments) throw new UserError("Payments aren't connected yet.", 503);
+      const what = String((await request.formData()).get("what") ?? "");
+      const paise = what === "account" ? PRICES.account : PRICES.topUps.find((amount) => String(amount) === what);
+      if (!paise) throw new UserError("Choose one of the amounts.");
+      paid(user);
+      // One that was just paid must not be offered again.
+      await settle({ familyId: family.id });
+      const kind = what === "account" ? "account" : "credits";
+      const ready = await store.openPayment(family.id, kind, paise);
+      if (ready) return Response.json({ url: ready });
+      const id = randomUUID();
+      const page = await payments.page({
+        paise, reference: id, back: `${publicUrl}/billing/paid`, now: now(),
+        about: kind === "account" ? "Kushalama account for 30 days" : "Kushalama credits",
+      }).catch((error) => {
+        logError(error);
+        throw new UserError("The payment page couldn't be opened. Try again in a minute.", 502);
+      });
+      await store.addPayment(user, family.id, id, kind, paise, page);
+      return Response.json({ url: page.url }, { status: 201 });
+    }
+    if (key === "POST billing/limit") {
+      ownerOnly(family);
+      const typed = String((await request.formData()).get("rupees") ?? "").trim();
+      if (typed && !/^[1-9]\d{0,4}$/.test(typed)) throw new UserError("Type the limit in whole rupees, or leave it empty for no limit.");
+      await store.setMonthLimit(family.id, typed ? Number(typed) * 100 : null);
+      return Response.json({ ok: true });
+    }
+    return null;
+  }
+
+  /** Where Razorpay sends people back to. What the address says isn't trusted, only which payment to ask about. */
+  async function backFromPaying(request: Request): Promise<Response> {
+    const linkId = new URL(request.url).searchParams.get("razorpay_payment_link_id") ?? "";
+    await settle({ linkId }).catch(logError);
+    return new Response(null, { status: 303, headers: { location: `/app?paid=${(await store.wasPaid(linkId)) ? "done" : "waiting"}` } });
+  }
+
   // ---- Calls. Off until a phone service is passed in. ----
 
-  async function placeCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string) {
+  /** The question a check-in call asks, in a stock voice. */
+  const question = (language: string) => {
+    const script = LANGUAGES[language]!.checkIn;
+    return store.checkInAudio(language, script, () => voiceFor("").speak(sarvamFor(null), script, language));
+  };
+
+  /** Without a bulletin, it is a check-in call. */
+  async function placeCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, language?: string) {
     if (!phone) throw new UserError("Calling isn't switched on here yet.", 503);
     const call = await store.startCall(userId, familyId, bulletinId, listenerId, callRules, now());
     if (typeof call === "string") throw new UserError(REFUSALS[call], 409);
     try {
+      // Ready before it rings, so nobody picks up to silence.
+      if (language) await question(language);
       await phone.call(call.phone, links(call.id));
     } catch (error) {
       await store.callStatus(call.id, "failed");
@@ -471,12 +556,10 @@ export function createApp(options: AppOptions): App {
 
   async function callDue() {
     if (!phone || isQuiet(now())) return;
-    for (const due of await store.dueCalls(now())) {
-      // One family's problem must not stop the next family's call.
-      await placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId).catch((error) => {
-        if (!(error instanceof UserError)) logError(error);
-      });
-    }
+    // One family's problem must not stop the next family's call.
+    const quietly = (call: Promise<void>) => call.catch((error) => { if (!(error instanceof UserError)) logError(error); });
+    for (const due of await store.dueCalls(now())) await quietly(placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId));
+    for (const due of await store.dueCheckIns(now())) await quietly(placeCall(null, due.familyId, null, due.listenerId, due.language));
   }
 
   async function askDue() {
@@ -523,14 +606,14 @@ export function createApp(options: AppOptions): App {
   async function callHook(request: Request, id: string, signature: string, action: string): Promise<Response> {
     const call = same(signature, sign(id)) ? await store.call(id) : null;
     if (!call) throw notFound();
-    if (action === "audio" && request.method === "GET") return audio(await store.callAudio(call));
+    if (action === "audio" && request.method === "GET") return audio(await (call.recordingId ? store.callAudio(call.familyId, call.recordingId) : question(call.language)));
     if (request.method !== "POST" || !phone) throw notFound();
     const xml = { "content-type": "application/xml; charset=utf-8" };
     if (action === "answer") {
       await store.callStatus(id, "answered");
       return new Response(phone.answer(links(id)), { headers: xml });
     }
-    if (action === "ended") await store.callStatus(id, "missed");
+    if (action === "ended") await store.callEnded(id, phone.seconds(await request.formData().catch(() => new FormData())));
     if (action === "recorded") await saveReply(call, await request.formData());
     return new Response(EMPTY_XML, { headers: xml });
   }
@@ -659,6 +742,7 @@ export function createApp(options: AppOptions): App {
 
     if (pathname === "/instagram") return instagramHook(request);
     if (pathname === "/whatsapp") return whatsappHook(request);
+    if (key === "GET /billing/paid") return backFromPaying(request);
     if (key === "GET /auth/google" || key === "GET /auth/callback") return google(request, cookies);
 
     // Browsers always say where a change came from, so other websites can't act for someone signed in here.
@@ -673,7 +757,7 @@ export function createApp(options: AppOptions): App {
     const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
         families: user ? await store.families(user) : [],
       });
     }
@@ -707,7 +791,7 @@ export function createApp(options: AppOptions): App {
     const again = post && new RegExp(`^bulletins/(${ID})/languages$`).exec(rest);
     if (again) return Response.json(await addLanguages(user, family, again[1]!), { status: 201 });
 
-    const managed = (await managePeople(request, user, family, rest)) ?? (await manageLinks(request, user, family, rest));
+    const managed = (await managePeople(request, user, family, rest)) ?? (await manageLinks(request, user, family, rest)) ?? (await manageBilling(request, user, family, rest));
     if (managed) return managed;
 
     const decided = post && new RegExp(`^news/(${ID})/(approve|private)$`).exec(rest);
@@ -770,5 +854,5 @@ export function createApp(options: AppOptions): App {
     return response;
   };
 
-  return { fetch, callDue, askDue, onTelegram: telegram ? telegramBot(telegram, store, sarvamFor, (person) => orTell(callFromChat(person.userId, person.familyId)), now) : async () => {} };
+  return { fetch, callDue, askDue, payDue: () => settle(null), onTelegram: telegram ? telegramBot(telegram, store, sarvamFor, (person) => orTell(callFromChat(person.userId, person.familyId)), now) : async () => {} };
 }

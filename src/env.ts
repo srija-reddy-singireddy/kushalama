@@ -3,6 +3,7 @@ import type { GoogleClient } from "./auth.ts";
 import { Instagram } from "./instagram.ts";
 import { watchReel } from "./reels.ts";
 import { type CallService, Twilio, Vobiz } from "./phone.ts";
+import { Razorpay } from "./razorpay.ts";
 import { Telegram } from "./telegram.ts";
 import { Sarvam } from "./sarvam.ts";
 import { callRules, callServiceName, familyVoices } from "./settings.ts";
@@ -49,6 +50,15 @@ export function googleFromEnv(): GoogleClient | undefined {
 /** Off until there is a token from @BotFather. It connects when it is asked to, or when it starts polling. */
 export const telegramFromEnv = (): { telegram?: Telegram } =>
   process.env.TELEGRAM_BOT_TOKEN ? { telegram: new Telegram(process.env.TELEGRAM_BOT_TOKEN) } : {};
+
+/** Off for the hackathon: everything is free, and the billing page is only there to look at. */
+export const chargingFromEnv = () => process.env.CHARGE_FAMILIES === "yes";
+
+/** Off until both settings are filled in. Families then still have their free start, but can't pay. */
+export function paymentsFromEnv(): { payments?: Razorpay } {
+  const { RAZORPAY_KEY_ID: keyId, RAZORPAY_KEY_SECRET: keySecret } = process.env;
+  return keyId && keySecret ? { payments: new Razorpay({ keyId, keySecret }) } : {};
+}
 
 /** Off until every setting is filled in. Meta only delivers messages from tester accounts until it has reviewed the app. */
 export function instagramFromEnv() {

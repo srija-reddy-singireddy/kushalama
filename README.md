@@ -32,6 +32,9 @@ Every feature has a label that says how far it has got.
 | Spoken replies             | Built            | Not tried on a real call yet                                           |
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
 | Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
+| Calls on chosen days       | Built            | Each person has their own days and time. Not tried on a real call yet   |
+| Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
+| Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |
 | Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
 | Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
 
@@ -91,6 +94,17 @@ Each listener has their own language, so one family's news can go out in several
 - Each person, and the whole site, has a daily spending limit.
 - Sign-in codes are limited for each email, each visitor's address and the whole site.
 - Phone numbers, messages and keys are never logged.
+
+## What it will cost
+
+**Free during the hackathon. Plans coming soon.** Nobody is charged, and nothing stops. The Billing and plan page in Settings shows what is planned:
+
+- **₹99 for 30 days,** for the whole family. It covers the servers and the phone number. Nothing renews by itself, so there is nothing to cancel.
+- **Credits for what is used:** ₹4 for a bulletin in each language, ₹6 for each minute of a call, and ₹1 for a reply written out in English. A call nobody picks up is free.
+- **A free start:** 30 days and ₹35 of credits, once for each person who starts a family.
+- **No surprises:** families pick the days, see an estimate for the month, and can set a limit. When credits run out, calls pause and nobody owes money.
+
+The charging is built and tested behind `CHARGE_FAMILIES`, which is off. Payments go through Razorpay's own page, and only its test keys are accepted for now. No payment has been tried with a real Razorpay account yet.
 
 ## Run it on your computer
 

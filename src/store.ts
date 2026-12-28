@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { chargeable, PRICES, type Unpaid, unpaid, type Wallet } from "./billing.ts";
 import { type CallRules, indiaClock, isQuiet } from "./calling.ts";
 import type { Db, Query } from "./db.ts";
 import type { Files } from "./files.ts";
@@ -112,6 +113,10 @@ export interface Listener {
   callTime: string;
   /** Call at that time by itself when there is a new bulletin. */
   autoCall: boolean;
+  /** The days for that, Monday being 1. */
+  callDays: number[];
+  /** On those days, ring with a question when there is no new bulletin. */
+  checkIn: boolean;
   agreed: boolean;
 }
 
@@ -150,18 +155,46 @@ export interface Group {
 }
 
 /** Why a call can't be placed. */
-export type CallRefusal = "not agreed" | "abroad" | "testing" | "quiet" | "no recording" | "too soon" | "too many" | "site full";
+export type CallRefusal = "not agreed" | "abroad" | "testing" | "quiet" | "no recording" | "too soon" | "too many" | "site full" | Unpaid;
 
 /** Someone who has agreed to be called. */
 export type Callable = Pick<Listener, "id" | "name" | "language">;
 
 export interface ListenerDetails extends Omit<Listener, "id"> {}
 
+/** One line of a family's history. Money paid in is above zero, and what was used is below. */
+export interface HistoryLine {
+  id: string;
+  at: string;
+  kind: "free" | "topup" | "bulletin" | "call" | "checkin" | "reply" | "account";
+  paise: number;
+  amount: number | null;
+  name: string | null;
+}
+
+export interface Payment {
+  id: string;
+  familyId: string;
+  linkId: string;
+  paise: number;
+}
+
+/** A call that only asks how they are, with whatever they said. */
+export interface CheckIn {
+  id: string;
+  listenerId: string | null;
+  name: string;
+  at: string;
+  status: "placed" | "answered" | "missed";
+  replies: Reply[];
+}
+
 export interface Call {
   id: string;
   familyId: string;
-  bulletinId: string;
-  recordingId: string;
+  /** Both are null for a check-in call. */
+  bulletinId: string | null;
+  recordingId: string | null;
   /** The language the listener was called in. */
   language: string;
   /** Who made the bulletin or placed the call, and so whose limit the reply counts towards. Null once they have left. */
@@ -181,10 +214,13 @@ const MAX_WAITING = 200;
 export class Store {
   readonly #db: Db;
   readonly #files: Files;
+  /** While this is off, nothing is charged for and nothing stops for lack of credits. */
+  readonly charging: boolean;
 
-  constructor(db: Db, files: Files) {
+  constructor(db: Db, files: Files, charging = false) {
     this.#db = db;
     this.#files = files;
+    this.charging = charging;
   }
 
   async welcome(userId: string): Promise<void> {
@@ -212,7 +248,7 @@ export class Store {
   }
 
   /** `waiting` is what the next bulletin would cover: new messages, and held news that has been approved. */
-  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
+  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; checkIns: CheckIn[]; wallet: Wallet; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
     return this.#db.as(userId, async (query) => {
       const messages = await query<StoredMessage>(
         `select g.id, g.sender as "from", g.text, g.shown, g.voice, g.photo_type as photo, g.at, g.bulletin_id as "bulletinId", g.source,
@@ -259,7 +295,14 @@ export class Store {
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.telegram_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
       const callable = await query<Callable>(
         `select l.id, l.name, l.language from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
-      return { messages: messages.reverse(), ...count!, reporter: reporter!, callable, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null, bulletins };
+      const checkIns = await query<CheckIn>(
+        `select c.id, l.id as "listenerId", coalesce(l.name, 'Someone') as name, c.at, c.status,
+           (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
+                     'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names)), '[]') from public.replies r where r.call_id = c.id) as replies
+         from public.calls c left join public.listeners l on l.id = c.listener_id
+         where c.family_id = $1 and c.bulletin_id is null and c.status <> 'failed' order by c.at desc limit 10`, [familyId]);
+      const wallet = await walletOf(query, familyId);
+      return { messages: messages.reverse(), ...count!, reporter: reporter!, callable, checkIns, wallet, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null, bulletins };
     });
   }
 
@@ -625,6 +668,7 @@ export class Store {
         if (still.length < read.length) throw new ChangedError();
         for (const r of made) await query(
           "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, bulletinId, r.language, r.script, r.listenerId]);
+        await this.#chargeBulletin(query, familyId, made);
       });
     };
     await this.#orRemove(files, saving());
@@ -693,6 +737,7 @@ export class Store {
           [id, familyId, covered.map((m) => m.id)]);
         // A group was disconnected meanwhile, and what it said must not be read out.
         if (kept.length < covered.length) throw new ChangedError();
+        await this.#chargeBulletin(query, familyId, made);
       });
     };
     await this.#orRemove(files, saving());
@@ -701,21 +746,21 @@ export class Store {
 
   /**
    * Notes a call before it is dialled, so two quick taps can't ring a phone twice. The rules are checked
-   * here, so they hold for every call.
+   * here, so they hold for every call. Without a bulletin it is a check-in call.
    */
-  startCall(userId: string | null, familyId: string, bulletinId: string, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
+  startCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
     return this.#db.system(async (query) => {
       // One at a time for everyone, because two families can have the same phone.
       await query("select pg_advisory_xact_lock(724002)");
-      const [listener] = await query<{ id: string; phone: string; recording: string | null; agreed: boolean | null }>(
-        `select l.id, l.phone, ${AGREED} as agreed,
+      const [listener] = await query<{ id: string; phone: string; language: string; recording: string | null; agreed: boolean | null }>(
+        `select l.id, l.phone, l.language, ${AGREED} as agreed,
                 (select v.id from public.recordings v where v.bulletin_id = $2 and v.family_id = l.family_id and ${THEIRS} order by v.listener_id nulls last limit 1) as recording
          from public.listeners l where l.family_id = $1 and l.id = $3`, [familyId, bulletinId, listenerId]);
       if (!listener?.agreed) return "not agreed";
       if (!/^\+91\d{10}$/.test(listener.phone)) return "abroad";
       if (!onlyTo.includes(listener.phone)) return "testing";
       if (isQuiet(now) && !anytime.includes(listener.phone)) return "quiet";
-      if (!listener.recording) return "no recording";
+      if (bulletinId && !listener.recording) return "no recording";
       const [used] = await query<{ recent: boolean; family: number; phone: number }>(
         `select coalesce(bool_or(l.phone = $2 and c.at > $3::timestamptz - interval '${MIN_GAP}'), false) as recent,
                 count(*) filter (where c.family_id = $1)::int as family, count(*) filter (where l.phone = $2)::int as phone
@@ -728,9 +773,11 @@ export class Store {
         `select count(*)::int as calls from public.call_counts
          where at >= date_trunc('day', $1::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`, [now]);
       if (site!.calls >= sitePerDay) return "site full";
+      const problem = this.charging && unpaid(await walletOf(query, familyId), PRICES.minute);
+      if (problem) return problem;
       const [call] = await query<{ id: string }>(
-        "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at) values ($1, $2, $3, $4, $5, $6) returning id",
-        [familyId, bulletinId, listener.id, userId, listener.recording, now]);
+        "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at, language) values ($1, $2, $3, $4, $5, $6, $7) returning id",
+        [familyId, bulletinId, listener.id, userId, listener.recording, now, listener.language]);
       await query("insert into public.call_counts (call_id, at) values ($1, $2)", [call!.id, now]);
       return { id: call!.id, phone: listener.phone };
     });
@@ -739,9 +786,26 @@ export class Store {
   async callStatus(id: string, status: "answered" | "missed" | "failed"): Promise<void> {
     // The end of an answered call must not turn it into a missed one.
     await this.#db.system(async (query) => {
-      await query("update public.calls set status = $2 where id = $1 and (status = 'placed' or $2 = 'answered')", [id, status]);
+      await query(`update public.calls set status = $2, answered_at = case when $2 = 'answered' then coalesce(answered_at, now()) else answered_at end
+                   where id = $1 and (status = 'placed' or $2 = 'answered')`, [id, status]);
       // It never rang, so it doesn't use up the day.
       if (status === "failed") await query("delete from public.call_counts where call_id = $1", [id]);
+    });
+  }
+
+  /**
+   * Charges for a call that was picked up, once, and notes one that wasn't. `seconds` is the phone service's
+   * own count. Without it, the time since it was picked up is used.
+   */
+  async callEnded(id: string, seconds: number | null): Promise<void> {
+    await this.callStatus(id, "missed");
+    await this.#db.system(async (query) => {
+      const [call] = await query<{ familyId: string; listenerId: string | null; bulletinId: string | null; seconds: number }>(
+        `select family_id as "familyId", listener_id as "listenerId", bulletin_id as "bulletinId", extract(epoch from now() - answered_at)::int as seconds
+         from public.calls where id = $1 and status = 'answered'`, [id]);
+      if (!call) return;
+      const minutes = Math.min(MOST_MINUTES, Math.max(1, Math.ceil((seconds ?? call.seconds ?? 0) / 60)));
+      await this.#charge(query, call.familyId, minutes * PRICES.minute, { kind: call.bulletinId ? "call" : "checkin", amount: minutes, listenerId: call.listenerId, ref: `call:${id}` });
     });
   }
 
@@ -752,9 +816,33 @@ export class Store {
        from public.listeners l
        join lateral (select b.id, b.created_by from public.bulletins b join public.recordings v on v.bulletin_id = b.id and ${THEIRS}
                      where b.family_id = l.family_id and b.at > $1::timestamptz - interval '3 days' order by b.at desc limit 1) b on true
-       where l.auto_call and ${AGREED}
-         and $2::time - l.call_time between interval '0' and interval '${LATE}'
+       where ${DUE}
          and not exists (select 1 from public.calls c where c.bulletin_id = b.id and c.listener_id = l.id)`, [now, indiaClock(now)]));
+  }
+
+  /**
+   * Listeners whose usual time has come, who want to be asked how they are when there is no news for them.
+   * Only once dueCalls has nothing for them, and never after another call that day.
+   */
+  dueCheckIns(now: Date): Promise<Array<{ familyId: string; listenerId: string; language: string }>> {
+    return this.#db.system((query) => query(
+      `select l.family_id as "familyId", l.id as "listenerId", l.language from public.listeners l
+       where l.check_in and ${DUE}
+         and not exists (select 1 from public.calls c where c.listener_id = l.id
+           and (c.at at time zone 'Asia/Kolkata')::date = ($1::timestamptz at time zone 'Asia/Kolkata')::date)
+         and not exists (select 1 from public.bulletins b join public.recordings v on v.bulletin_id = b.id and ${THEIRS}
+           where b.family_id = l.family_id and b.at > $1::timestamptz - interval '3 days'
+             and not exists (select 1 from public.calls c where c.bulletin_id = b.id and c.listener_id = l.id))`, [now, indiaClock(now)]));
+  }
+
+  /** The question of a check-in call, which is recorded once for each language and says nothing about any family. */
+  async checkInAudio(language: string, script: string, make: () => Promise<Uint8Array>): Promise<Uint8Array<ArrayBuffer>> {
+    const file = `check-in/${language}-${hash(script).slice(0, 16)}`;
+    const saved = await this.#files.read(file).catch(() => null);
+    if (saved) return saved;
+    const audio = new Uint8Array(await make());
+    await this.#files.save(file, audio, "audio/mpeg");
+    return audio;
   }
 
   /** The people whose news a call read out, and everyone in the family. */
@@ -771,14 +859,14 @@ export class Store {
   /** For the phone service's signed links, which have no signed-in person. */
   async call(id: string): Promise<Call | null> {
     const [row] = await this.#db.system((query) => query<Call>(
-      `select c.id, c.family_id as "familyId", c.bulletin_id as "bulletinId", v.id as "recordingId", v.language, c.placed_by as "placedBy",
+      `select c.id, c.family_id as "familyId", c.bulletin_id as "bulletinId", v.id as "recordingId", coalesce(v.language, c.language) as language, c.placed_by as "placedBy",
               exists (select 1 from public.replies r where r.call_id = c.id) as replied
-       from public.calls c join public.recordings v on v.id = c.recording_id where c.id = $1`, [id]));
+       from public.calls c left join public.recordings v on v.id = c.recording_id where c.id = $1`, [id]));
     return row ?? null;
   }
 
-  callAudio(call: Call): Promise<Uint8Array<ArrayBuffer>> {
-    return this.#files.read(path(call.familyId, "bulletin", call.recordingId));
+  callAudio(familyId: string, recordingId: string): Promise<Uint8Array<ArrayBuffer>> {
+    return this.#files.read(path(familyId, "bulletin", recordingId));
   }
 
   async saveReply(call: Call, audio: Uint8Array, { text, english, language, forNames }: { text: string; english: string; language: string; forNames: string[] }): Promise<void> {
@@ -786,9 +874,11 @@ export class Store {
     const file = path(call.familyId, "reply", id);
     await this.#files.save(file, audio, "audio/mpeg");
     await this.#orRemove([file], this.#db.system(async (query) => {
-      await query(
+      const [saved] = await query<{ listenerId: string | null }>(
         `insert into public.replies (id, family_id, call_id, text, english, language, for_names) values ($1, $2, $3, $4, $5, $6, $7)
-         on conflict (call_id) do nothing`, [id, call.familyId, call.id, text, english, language, forNames]);
+         on conflict (call_id) do nothing returning (select listener_id from public.calls where id = call_id) as "listenerId"`, [id, call.familyId, call.id, text, english, language, forNames]);
+      // Only the words cost anything, so there is no charge if they couldn't be made out.
+      if (saved && text) await this.#charge(query, call.familyId, PRICES.reply, { kind: "reply", listenerId: saved.listenerId, ref: `reply:${call.id}` });
     }));
   }
 
@@ -800,6 +890,7 @@ export class Store {
         `select id, name, role, user_id = $2 as me from public.members where family_id = $1 order by created_at`, [familyId, userId]),
       listeners: await query<Listener>(
         `select l.id, l.name, l.phone, l.language, to_char(l.call_time, 'HH24:MI') as "callTime", l.auto_call as "autoCall",
+                l.call_days as "callDays", l.check_in as "checkIn",
                 coalesce(${AGREED}, false) as agreed
          from public.listeners l where l.family_id = $1 order by l.created_at`, [familyId]),
     }));
@@ -815,12 +906,12 @@ export class Store {
   /** Adds a listener, or changes the one with this id. False if there is no such listener. */
   saveListener(userId: string, familyId: string, details: ListenerDetails, id?: string): Promise<boolean> {
     return this.#db.as(userId, async (query) => {
-      const values = [familyId, details.name, details.phone, details.language, details.callTime, details.autoCall];
+      const values = [familyId, details.name, details.phone, details.language, details.callTime, details.autoCall, details.callDays, details.checkIn];
       const [row] = id
         ? await query<{ id: string }>(
-          `update public.listeners set name = $2, phone = $3, language = $4, call_time = $5::time, auto_call = $6 where family_id = $1 and id = $7 returning id`, [...values, id])
+          `update public.listeners set name = $2, phone = $3, language = $4, call_time = $5::time, auto_call = $6, call_days = $7, check_in = $8 where family_id = $1 and id = $9 returning id`, [...values, id])
         : await query<{ id: string }>(
-          `insert into public.listeners (family_id, name, phone, language, call_time, auto_call) values ($1, $2, $3, $4, $5::time, $6) returning id`, values);
+          `insert into public.listeners (family_id, name, phone, language, call_time, auto_call, call_days, check_in) values ($1, $2, $3, $4, $5::time, $6, $7, $8) returning id`, values);
       if (!row) return false;
       // Every save writes down the answer again, so a new number never borrows the old one's yes.
       await query("insert into public.consents (family_id, listener_id, kind, agreed, recorded_by) values ($1, $2, 'calls', $3, $4)",
@@ -849,6 +940,80 @@ export class Store {
     const [row] = await this.#db.as(userId, (query) =>
       query<{ code: string | null }>("select app.new_join_code($1) as code", [familyId]));
     return row!.code;
+  }
+
+  // ---- Paying ----
+
+  /** Null if the family can pay this much now. */
+  async mayUse(familyId: string, paise: number): Promise<Unpaid | null> {
+    if (!this.charging) return null;
+    return this.#db.system(async (query) => unpaid(await walletOf(query, familyId), paise));
+  }
+
+  billing(userId: string, familyId: string): Promise<{ wallet: Wallet; history: HistoryLine[] }> {
+    return this.#db.as(userId, async (query) => ({
+      wallet: await walletOf(query, familyId),
+      history: await query<HistoryLine>(
+        `select e.id, e.at, e.kind, e.paise, e.amount, l.name from public.credit_entries e left join public.listeners l on l.id = e.listener_id where e.family_id = $1
+         union all select p.id, p.paid_at, 'account', p.paise, null, null from public.payments p where p.family_id = $1 and p.kind = 'account' and p.status = 'paid'
+         order by at desc limit 200`, [familyId]),
+    }));
+  }
+
+  /** Null is no limit. The caller checks it is the owner asking. */
+  async setMonthLimit(familyId: string, paise: number | null): Promise<void> {
+    await this.#db.system((query) => query("update public.families set month_limit = $2 where id = $1", [familyId, paise]));
+  }
+
+  /** A payment page that was made for this but not used yet, if it still works for a few hours. */
+  async openPayment(familyId: string, kind: "account" | "credits", paise: number): Promise<string | null> {
+    const [row] = await this.#db.system((query) => query<{ url: string }>(
+      `select url from public.payments where family_id = $1 and kind = $2 and paise = $3 and status = 'open' and at > now() - interval '20 hours'
+       order by at desc limit 1`, [familyId, kind, paise]));
+    return row?.url ?? null;
+  }
+
+  async addPayment(userId: string, familyId: string, id: string, kind: "account" | "credits", paise: number, page: { id: string; url: string }): Promise<void> {
+    await this.#db.system((query) => query(
+      "insert into public.payments (id, family_id, kind, paise, link_id, url, created_by) values ($1, $2, $3, $4, $5, $6, $7)", [id, familyId, kind, paise, page.id, page.url, userId]));
+  }
+
+  /** Payments nobody has heard back about: one page's, one family's, or everyone's from the last half hour. */
+  openPayments(of: { linkId: string } | { familyId: string } | null): Promise<Payment[]> {
+    const [where, values] = !of ? ["at > now() - interval '30 minutes'", []] : "linkId" in of ? ["link_id = $1", [of.linkId]] : ["family_id = $1", [of.familyId]];
+    return this.#db.system((query) => query<Payment>(
+      `select id, family_id as "familyId", link_id as "linkId", paise from public.payments where status = 'open' and ${where} order by at desc limit 20`, values));
+  }
+
+  async wasPaid(linkId: string): Promise<boolean> {
+    return (await this.#db.system((query) => query("select 1 from public.payments where link_id = $1 and status = 'paid'", [linkId]))).length > 0;
+  }
+
+  /** Gives the family what they paid for, once, however often it is called. */
+  async finishPayment(id: string, status: "paid" | "closed"): Promise<void> {
+    await this.#db.system(async (query) => {
+      const [payment] = await query<{ familyId: string; kind: string; paise: number }>(
+        `update public.payments set status = $2, paid_at = case when $2 = 'paid' then now() end where id = $1 and status = 'open'
+         returning family_id as "familyId", kind, paise`, [id, status]);
+      if (!payment || status !== "paid") return;
+      if (payment.kind === "account") await query("update public.families set paid_until = greatest(paid_until, now()) + interval '30 days' where id = $1", [payment.familyId]);
+      else await query("insert into public.credit_entries (family_id, kind, paise, ref) values ($1, 'topup', $2, $3)", [payment.familyId, payment.paise, `payment:${id}`]);
+    });
+  }
+
+  /** Takes credits for something that has been done. The family's row is locked, so two at once can't use the same credits. */
+  async #charge(query: Query, familyId: string, paise: number, { kind, amount = null, listenerId = null, ref }: { kind: string; amount?: number | null; listenerId?: string | null; ref: string }): Promise<void> {
+    if (!this.charging) return;
+    await query("select 1 from public.families where id = $1 for update", [familyId]);
+    const taken = chargeable(await walletOf(query, familyId), paise);
+    if (taken > 0) await query(
+      "insert into public.credit_entries (family_id, kind, paise, amount, listener_id, ref) values ($1, $2, $3, $4, $5, $6) on conflict (ref) do nothing",
+      [familyId, kind, -taken, amount, listenerId, ref]);
+  }
+
+  async #chargeBulletin(query: Query, familyId: string, made: Array<{ id: string; language: string }>): Promise<void> {
+    const languages = new Set(made.map((r) => r.language)).size;
+    if (languages > 0) await this.#charge(query, familyId, languages * PRICES.bulletin, { kind: "bulletin", amount: languages, ref: `bulletin:${made[0]!.id}` });
   }
 
   /** Returns its number. */
@@ -883,6 +1048,26 @@ const THEIRS = "v.language = l.language and (v.listener_id is null or v.listener
 
 /** The newest answer is the one that counts. For a listener called `l`. */
 const AGREED = `(select c.agreed from public.consents c where c.listener_id = l.id and c.kind = 'calls' order by c.number desc limit 1)`;
+
+/** It is one of listener `l`'s days, and their time. For a query where $1 is now, and $2 the clock in India. */
+const DUE = `l.auto_call and ${AGREED} and extract(isodow from $1::timestamptz at time zone 'Asia/Kolkata')::int = any (l.call_days)
+         and $2::time - l.call_time between interval '0' and interval '${LATE}'`;
+
+/** The phone services are told to hang up long before this. */
+const MOST_MINUTES = 10;
+
+/** A call that is still going on has its first minute set aside. After ten minutes, it is taken to have ended without telling us. */
+async function walletOf(query: Query, familyId: string): Promise<Wallet> {
+  const [wallet] = await query<Wallet>(
+    `select coalesce(sum(e.paise), 0)::int as credits,
+            coalesce(-sum(e.paise) filter (where e.paise < 0 and e.at >= date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'), 0)::int as used,
+            f.month_limit as "monthLimit", f.paid_until as "paidUntil", f.paid_until > now() as open,
+            (select count(*)::int * ${PRICES.minute} from public.calls c where c.family_id = f.id and c.status in ('placed', 'answered') and c.at > now() - interval '10 minutes'
+               and not exists (select 1 from public.credit_entries x where x.ref = 'call:' || c.id)) as held
+     from public.families f left join public.credit_entries e on e.family_id = f.id where f.id = $1 group by f.id`, [familyId]);
+  if (!wallet) throw new Error("There is no such family");
+  return wallet;
+}
 
 /** The names of the people a family's calls go to, as someone would say them. For a query where `w` is a link to someone's private chat. */
 const LISTENERS = `coalesce((select case when count(*) > 3 then 'your grandparents' else string_agg(l.name, ' and ' order by l.created_at) end from public.listeners l where l.family_id = w.family_id having count(*) > 0), 'your family')`;

@@ -214,7 +214,10 @@ test("private news is held in every language, and a death is never dropped, even
 });
 
 test("every language's own phrases can be spoken, and a script with stray letters can't", () => {
-  for (const [code, { opening, closing }] of Object.entries(LANGUAGES)) assert.equal(scriptProblem(`${opening} ${closing}`, code), null, code);
+  for (const [code, { opening, closing, checkIn }] of Object.entries(LANGUAGES)) {
+    assert.equal(scriptProblem(`${opening} ${closing}`, code), null, code);
+    assert.equal(scriptProblem(checkIn, code), null, `${code} check-in`);
+  }
   assert.match(scriptProblem("কাव्याকে প্রশংসা করেন।", "bn-IN")!, /not Bengali/);
 });
 

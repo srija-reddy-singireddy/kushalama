@@ -8,7 +8,7 @@ import { Store } from "../src/store.ts";
 import { localDatabase } from "./local.ts";
 
 const noFiles = { save: async () => {}, read: async () => new Uint8Array(), remove: async () => {}, empty: async () => {} };
-const TABLES = ["families", "members", "listeners", "consents", "messages", "news", "bulletins", "recordings", "calls", "replies", "telegram_groups", "instagram_links", "telegram_links"];
+const TABLES = ["families", "members", "listeners", "consents", "messages", "news", "bulletins", "recordings", "calls", "replies", "telegram_groups", "instagram_links", "telegram_links", "credit_entries", "payments"];
 
 let phones = 0;
 
@@ -40,6 +40,7 @@ async function fill(db: Db, name: string) {
   await store.linkInstagram(await store.newLinkCode(family, member, "instagram"), String(phones));
   await store.linkTelegram(await store.newLinkCode(family, member, "telegram-chat"), phones, new Date());
   await store.spend(user, 5, { person: 100, site: 1000 });
+  await store.addPayment(user, family, randomUUID(), "credits", 10_000, { id: `plink_${phones}`, url: "https://rzp.io/x" });
   return { user, family, member, listener, message: message.id, bulletin };
 }
 
@@ -80,6 +81,11 @@ async function checkWalls(db: Db) {
   await denied(asB("update public.consents set agreed = true"), "rewrite an answer");
   await denied(asB("select * from public.link_codes"), "see connecting codes");
   await denied(asB("delete from public.spending"), "clear their spending");
+  await denied(asB("insert into public.credit_entries (family_id, kind, paise, ref) values ($1, 'topup', 100000, 'x')", [b.family]), "give themselves credits");
+  await denied(asB("delete from public.credit_entries"), "clear what they used");
+  await denied(asB("update public.payments set status = 'paid'"), "say they paid");
+  await denied(asB("update public.families set paid_until = now() + interval '1 year'"), "keep the account open");
+  await denied(asB("update public.users set free_start_at = null"), "start free again");
   const [aNews] = await db.system((query) => query<{ id: string }>("select id from public.news where family_id = $1", [a.family]));
   await db.system((query) => query("update public.news set status = 'held' where id = $1", [aNews!.id]));
   assert.equal(await new Store(db, noFiles).decide(b.user, aNews!.id, true), false, "decide another family's news");
@@ -161,7 +167,7 @@ test("the last answer about calls always wins, however quickly it follows the on
   const { db } = await localDatabase();
   const store = new Store(db, noFiles);
   const { user, family, listener } = await fill(db, "Asha");
-  const details = { name: "Listener", phone: "+919900000000", language: "te-IN", callTime: "18:00", autoCall: false };
+  const details = { name: "Listener", phone: "+919900000000", language: "te-IN", callTime: "18:00", autoCall: false, callDays: [1, 7], checkIn: false };
   const agreed = async () => (await store.people(user, family)).listeners[0]!.agreed;
   for (let i = 0; i < 60; i++) {
     await store.saveListener(user, family, { ...details, agreed: true }, listener);

@@ -181,7 +181,8 @@
   "callable": [],
   "groups": [],
   "instagram": false,
-  "whatsapp": null
+  "whatsapp": null,
+  "checkIns": []
  },
  "people": {
   "members": [
@@ -230,7 +231,73 @@
     "language": "te-IN",
     "callTime": "18:30",
     "agreed": true,
-    "autoCall": false
+    "autoCall": true,
+    "callDays": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "checkIn": true
+   }
+  ]
+ },
+ "prices": {
+  "account": 9900,
+  "bulletin": 400,
+  "minute": 600,
+  "reply": 100,
+  "topUps": [
+   10000,
+   20000,
+   50000
+  ],
+  "low": 3400
+ },
+ "billing": {
+  "wallet": {
+   "credits": 1800,
+   "used": 1700,
+   "monthLimit": null,
+   "paidUntil": "2027-01-18T04:00:00.000Z",
+   "open": true,
+   "held": 0
+  },
+  "history": [
+   {
+    "id": "reply",
+    "kind": "reply",
+    "paise": -100,
+    "amount": null,
+    "name": "Ammamma",
+    "at": "2026-12-20T06:41:00.000Z"
+   },
+   {
+    "id": "call",
+    "kind": "call",
+    "paise": -1200,
+    "amount": 2,
+    "name": "Ammamma",
+    "at": "2026-12-20T06:40:00.000Z"
+   },
+   {
+    "id": "bulletin",
+    "kind": "bulletin",
+    "paise": -400,
+    "amount": 1,
+    "name": null,
+    "at": "2026-12-20T04:30:00.000Z"
+   },
+   {
+    "id": "free",
+    "kind": "free",
+    "paise": 3500,
+    "amount": null,
+    "name": null,
+    "at": "2026-12-19T04:00:00.000Z"
    }
   ]
  }
