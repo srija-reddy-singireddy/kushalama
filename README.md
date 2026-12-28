@@ -33,6 +33,7 @@ Every feature has a label that says how far it has got.
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
 | Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
 | Calls on chosen days       | Built            | Makes the bulletin and calls by itself. Not tried on a real call yet   |
+| Call now                   | Built            | One press makes the bulletin and rings, without waiting for the time   |
 | Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
 | Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
 | Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |
@@ -40,6 +41,18 @@ Every feature has a label that says how far it has got.
 | Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
 
 **Spoken replies, voice notes, Instagram and texting on WhatsApp have not been used for real yet.**
+
+## For hackathon judges
+
+You don't have to wait for the scheduled call.
+
+1. **Look around without signing in.** Open [the sample family](https://kushalama.onrender.com/sample) and play its bulletin.
+2. **Sign in with Google** and start a family. Everything is free during the hackathon.
+3. **Add yourself under People,** with your own number and language, and tick that you agree to be called.
+4. **Share some news** under Messages. Try a real update, a "good morning", and something private.
+5. **On the Overview, press "Call … now".** It makes the bulletin and rings straight away. You can also press "Make it now" to only make the bulletin and listen to it on the page.
+
+Calls only ring phones on our own test list for now, from 9 AM to 9 PM India time. To hear one on your own phone, send us your number from Settings, under Support, and we'll add it. Without that, you can still make bulletins and play them on the page.
 
 ## How it works
 

@@ -474,7 +474,9 @@ const recording = (r, b) => [
   player(here(`recordings/${r.id}/audio`), `the ${LANGUAGES[r.language]} bulletin`),
 ].filter(Boolean);
 
-const called = (c) => `${{ placed: "Called", answered: "Spoke to", missed: "No answer from" }[c.status]} ${c.name}, ${time(c.at)}`;
+/** Whether someone pressed Call or it went out by itself. Calls from before this was kept don't say. */
+const how = (c) => (c.byHand == null ? "" : c.byHand ? " by hand" : " on schedule");
+const called = (c) => `${{ placed: `Called ${c.name}`, answered: `Spoke to ${c.name}. Called`, missed: `No answer from ${c.name}. Called` }[c.status]}${how(c)}, ${day(c.at)}, ${time(c.at)}.`;
 const replyTitle = (r) => `${r.from}'s reply${r.forNames.length ? `, for ${r.forNames.join(", ")}` : ""}`;
 
 const heading = (title, text, ...actions) => el("div", { className: "head" }, el("div", {}, el("h1", { textContent: title }), el("p", { textContent: text })), ...actions);
@@ -751,7 +753,7 @@ function plans() {
   const next = nextCall(), byHand = state.callable.filter((l) => !l.autoCall), out = state.callable.filter((l) => l.autoCall && !l.rings);
   const names = (list) => list.map((l) => l.name).join(" and ");
   return [
-    next && el("p", { className: "next", textContent: `Next call: ${next.name}, ${next.when} at ${clockTime(next.callTime)}. If there's news, the bulletin is made by itself half an hour before.` }),
+    next && el("p", { className: "next", textContent: `Next call: ${next.name}, ${next.when} at ${clockTime(next.callTime)}. If there's news, the bulletin is made by itself half an hour before. News they were already called about isn't read again.` }),
     byHand.length > 0 && el("div", { className: "alert" }, el("span", { textContent: `${names(byHand)} won't be called unless someone presses Call, because no days are chosen.` }), isOwner() && button("Choose days", () => { showTab("folk"); }, "quiet")),
     out.length > 0 && el("p", { className: "next", textContent: `Calls only ring our own test phones for now, so ${names(out)} won't be called yet.` }),
   ].filter(Boolean);
@@ -784,7 +786,7 @@ function heldRow(item) {
 
 /** Bulletins and check-in calls together, newest first. A check-in is a bulletin with nothing to read out. */
 const told = () => [...state.bulletins, ...(state.checkIns ?? []).map(({ id, at, listenerId, name, status, replies }) => (
-  { id, at, checkIn: name, news: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
+  { id, at, checkIn: name, news: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status, byHand: false }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
 
 /** What a list of bulletins can be narrowed to. */
 const undecidedIn = (b) => b.news.filter((n) => n.status === "held" && n.canDecide).length;
@@ -850,19 +852,45 @@ function showNews() {
 
 /** One bulletin in the list: when, the gist, and what stands out. */
 function pickOf(b, current) {
-  const read = b.news.filter((n) => n.status === "read").map((n) => n.summary), undecided = undecidedIn(b);
+  const read = b.news.filter((n) => n.status === "read").map((n) => n.summary), undecided = undecidedIn(b), lastCall = b.calls.at(-1);
   const node = button("", () => { playing?.pause(); openId = b.id; reading = true; showNews(); document.querySelector(".page").scrollTop = 0; newsList.querySelector("[aria-current]")?.focus(); }, "pick");
   const tag = (text) => el("span", { className: "tag", textContent: text });
   node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
     el("span", { className: "gist", textContent: b.checkIn ? `Check-in call to ${b.checkIn}` : read.join(" ") || "Nothing to read out" }),
-    ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), b.calls.length && !b.replies.length && tag("Called")].filter(Boolean));
+    ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), lastCall && tag(`${lastCall.status === "missed" ? "No answer, called" : "Called"}${how(lastCall)}, ${day(lastCall.at)}, ${time(lastCall.at)}`)].filter(Boolean));
   if (current) node.setAttribute("aria-current", "true");
   return node;
 }
 
 /** A button for everyone who can be called about this bulletin. */
+const reaches = (b, l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id));
+/** Makes the bulletin if there is news waiting, then rings them, all from one press. */
+const callNow = (l) => (pressed) => busy(pressed, canMake() ? "Making the bulletin, then calling. This can take a minute…" : "Placing the call…", async () => {
+  const fresh = canMake();
+  if (fresh) {
+    await post(here("bulletins"));
+    playing?.pause();
+    await refresh(true);
+  }
+  const b = state.bulletins.find((x) => reaches(x, l));
+  if (!b) throw new Error(`There's nothing to read to ${l.name} yet. Share some news first.`);
+  await post(here(`bulletins/${b.id}/call`), { listener: l.id });
+  const same = b !== state.bulletins[0] || !fresh;
+  await refresh(true);
+  return `${l.name}'s phone should ring in a few seconds.${same ? " There was no new news, so it reads the last bulletin." : ""}`;
+});
+/** For anyone who can't wait for the scheduled call, such as a hackathon judge. */
+function callNowBox() {
+  if (SAMPLE || !canCall) return;
+  const ready = state.callable.filter((l) => l.rings), open = ready.filter((l) => l.openNow);
+  return el("section", { className: "panel" }, titled("Can't wait for the scheduled call?", el("span", { className: "tag", textContent: "For hackathon judges" })),
+    el("p", { textContent: "Call now instead. If there's new news, this makes the bulletin first, then the phone rings." }),
+    open.length > 0 && el("div", { className: "pair" }, ...open.map((l) => button(`Call ${l.name} now`, callNow(l), "yes"))),
+    ready.length > open.length && el("p", { className: "soft", textContent: `${ready.filter((l) => !l.openNow).map((l) => l.name).join(" and ")} can be called from 9 AM to 9 PM, India time.` }),
+    !ready.length && el("p", { className: "soft", textContent: "Calls only ring phones on our own test list for now, and nobody here is on it yet. To hear one on your own phone, add yourself under People, then send us your number from Settings, under Support." }));
+}
 function callButtons(b) {
-  const reached = canCall && b.recordings.length ? state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id))) : [];
+  const reached = canCall && b.recordings.length ? state.callable.filter((l) => reaches(b, l)) : [];
   return el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
       await post(here(`bulletins/${b.id}/call`), { listener: l.id });
       await refresh(true);
@@ -986,7 +1014,7 @@ function renderHome() {
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
-  parts.push(columns([...left, elders, platforms], [latest, said]));
+  parts.push(columns([...left, elders, platforms], [callNowBox(), latest, said].filter(Boolean)));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
     !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), body(true, ...plans(), ...parts));
 }

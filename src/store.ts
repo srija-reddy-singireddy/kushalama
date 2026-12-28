@@ -86,7 +86,8 @@ export interface Bulletin {
   recordings: Array<{ id: string; language: string; script: string; listenerId: string | null; listener: string | null }>;
   /** Languages someone here speaks that it was never recorded in, because they were added or changed later. */
   missing: string[];
-  calls: Array<{ listenerId: string | null; name: string; at: string; status: "placed" | "answered" | "missed" }>;
+  /** `byHand` is null for calls from before it was kept. */
+  calls: Array<{ listenerId: string | null; name: string; at: string; status: "placed" | "answered" | "missed"; byHand: boolean | null }>;
   replies: Reply[];
 }
 
@@ -762,7 +763,7 @@ export class Store {
    * Notes a call before it is dialled, so two quick taps can't ring a phone twice. The rules are checked
    * here, so they hold for every call. Without a bulletin it is a check-in call.
    */
-  startCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date): Promise<{ id: string; phone: string } | CallRefusal> {
+  startCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date, byHand = true): Promise<{ id: string; phone: string } | CallRefusal> {
     return this.#db.system(async (query) => {
       // One at a time for everyone, because two families can have the same phone.
       await query("select pg_advisory_xact_lock(724002)");
@@ -790,8 +791,8 @@ export class Store {
       const problem = this.charging && unpaid(await walletOf(query, familyId), PRICES.minute);
       if (problem) return problem;
       const [call] = await query<{ id: string }>(
-        "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at, language) values ($1, $2, $3, $4, $5, $6, $7) returning id",
-        [familyId, bulletinId, listener.id, userId, listener.recording, now, listener.language]);
+        "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at, language, by_hand) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
+        [familyId, bulletinId, listener.id, userId, listener.recording, now, listener.language, byHand]);
       await query("insert into public.call_counts (call_id, at) values ($1, $2)", [call!.id, now]);
       return { id: call!.id, phone: listener.phone };
     });
@@ -1105,7 +1106,7 @@ async function bulletinsIn(query: Query, familyId: string, before: string | null
        (select coalesce(json_agg(json_build_object('id', n.id, 'summary', n.summary, 'status', n.status, 'messages', cardinality(n.message_ids),
                  'canDecide', n.status <> 'read' and app.can_decide(n)) order by n.position), '[]')
           from public.news n where n.bulletin_id = b.id) as news,
-       (select coalesce(json_agg(json_build_object('listenerId', l.id, 'name', coalesce(l.name, 'Someone'), 'at', c.at, 'status', c.status) order by c.at), '[]')
+       (select coalesce(json_agg(json_build_object('listenerId', l.id, 'name', coalesce(l.name, 'Someone'), 'at', c.at, 'status', c.status, 'byHand', c.by_hand) order by c.at), '[]')
           from public.calls c left join public.listeners l on l.id = c.listener_id where c.bulletin_id = b.id and c.status <> 'failed') as calls,
        (select coalesce(json_agg(json_build_object('id', r.id, 'at', r.at, 'text', r.text, 'english', r.english, 'language', r.language,
                  'from', coalesce(l.name, 'Someone'), 'forNames', r.for_names) order by r.at), '[]')

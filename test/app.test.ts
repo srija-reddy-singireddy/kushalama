@@ -673,8 +673,16 @@ test("on a chosen day the bulletin is made and read out with nobody pressing any
   setTime("18:05");
   await callDue();
   assert.deepEqual(dials.map((d) => d.to), ["+919876543210"], "one call, and no check-in after it");
-  const { callable } = await json(await send("GET", `${at}/chat`));
-  assert.deepEqual([callable[0].rings, callable[0].callTime, "phone" in callable[0]], [true, "18:00", false]);
+  const { callable, bulletins: [heard] } = await json(await send("GET", `${at}/chat`));
+  assert.equal((await send("POST", `${at}/bulletins/${heard.id}/call`, form({ listener: callable[0].id }))).status, 200);
+  const { bulletins: [again] } = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual(again.calls.map((c: any) => c.byHand), [false, true], "the page can say how each call was made");
+  assert.deepEqual([callable[0].rings, callable[0].openNow, callable[0].callTime, "phone" in callable[0]], [true, true, "18:00", false]);
+  setTime("21:05");
+  const openNow = async () => (await json(await send("GET", `${at}/chat`))).callable[0].openNow;
+  assert.equal(await openNow(), false, "too late to call now");
+  rules.anytime = rules.onlyTo;
+  assert.equal(await openNow(), true);
 });
 
 test("a bulletin that can't be made by itself is not tried again every minute", async () => {

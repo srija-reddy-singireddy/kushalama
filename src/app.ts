@@ -540,9 +540,9 @@ export function createApp(options: AppOptions): App {
   };
 
   /** Without a bulletin, it is a check-in call. */
-  async function placeCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, language?: string) {
+  async function placeCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, byHand: boolean, language?: string) {
     if (!phone) throw new UserError("Calling isn't switched on here yet.", 503);
-    const call = await store.startCall(userId, familyId, bulletinId, listenerId, callRules, now());
+    const call = await store.startCall(userId, familyId, bulletinId, listenerId, callRules, now(), byHand);
     if (typeof call === "string") throw new UserError(REFUSALS[call], 409);
     try {
       // Ready before it rings, so nobody picks up to silence.
@@ -577,8 +577,8 @@ export function createApp(options: AppOptions): App {
     if (isQuiet(now())) return;
     // One family's problem must not stop the next family's call.
     const quietly = (call: Promise<void>) => call.catch((error) => { if (!(error instanceof UserError)) logError(error); });
-    for (const due of await store.dueCalls(now())) await quietly(placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId));
-    for (const due of await store.dueCheckIns(now())) await quietly(placeCall(null, due.familyId, null, due.listenerId, due.language));
+    for (const due of await store.dueCalls(now())) await quietly(placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId, false));
+    for (const due of await store.dueCheckIns(now())) await quietly(placeCall(null, due.familyId, null, due.listenerId, false, due.language));
   }
 
   async function askDue() {
@@ -684,7 +684,7 @@ export function createApp(options: AppOptions): App {
     else if (!phone) told.push(`The bulletin is ready, but calling isn't switched on yet. Listen to it at ${publicUrl}/app`);
     else if (callable.length === 0) told.push(`The bulletin is ready, but nobody has agreed to be called yet. Listen to it at ${publicUrl}/app`);
     else for (const { id: listenerId, name } of callable) {
-      told.push(await orTell(placeCall(userId, familyId, id, listenerId).then(() => `Calling ${name} now. If they talk back, I'll send you their reply.`))
+      told.push(await orTell(placeCall(userId, familyId, id, listenerId, true).then(() => `Calling ${name} now. If they talk back, I'll send you their reply.`))
         .then((said) => (said.startsWith("Calling ") ? said : `${name}: ${said}`)));
     }
     if (held > 0) told.push(`${held === 1 ? "One thing was" : `${held} things were`} left out for someone to decide on first. Open ${publicUrl}/app`);
@@ -803,7 +803,7 @@ export function createApp(options: AppOptions): App {
     if (get && rest === "chat") {
       const chat = await store.chat(user, family.id);
       // For now only some phones are rung, and the page has to say so rather than promise a call.
-      return Response.json({ ...chat, callable: chat.callable.map(({ phone, ...l }) => ({ ...l, rings: callRules.onlyTo.includes(phone) })) });
+      return Response.json({ ...chat, callable: chat.callable.map(({ phone, ...l }) => ({ ...l, rings: callRules.onlyTo.includes(phone), openNow: !isQuiet(now()) || Boolean(callRules.anytime?.includes(phone)) })) });
     }
     if (get && (rest === "messages" || rest === "bulletins" || rest === "check-ins")) {
       const before = new URL(request.url).searchParams.get("before");
@@ -849,7 +849,7 @@ export function createApp(options: AppOptions): App {
       const listener = String((await request.formData()).get("listener"));
       if (!(await store.hasBulletin(user, family.id, id))) throw notFound();
       if (!(await store.people(user, family.id)).listeners.some((l) => l.id === listener && l.agreed)) throw new UserError(REFUSALS["not agreed"], 409);
-      await placeCall(user, family.id, id, listener);
+      await placeCall(user, family.id, id, listener, true);
       return Response.json({ ok: true });
     }
     throw notFound();
