@@ -1752,5 +1752,5 @@ test("a WhatsApp answer that couldn't be sent is tried again with the next messa
 test("the website says that WhatsApp can't answer, until it can", async () => {
   const { raw } = await setup();
   const me = await json(await raw("GET", "/api/me"));
-  assert.deepEqual([me.whatsapp, me.whatsappAnswers], [true, false]);
+  assert.deepEqual([me.whatsapp, me.whatsappAnswers, me.repliesRecorded], [true, false, false]);
 });

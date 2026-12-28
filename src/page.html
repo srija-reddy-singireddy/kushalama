@@ -116,10 +116,19 @@
   .phone .talk { display:flex; flex-direction:column; align-items:flex-start; gap:.5rem; padding:.9rem .7rem 1.1rem; }
   .phone .talk p { max-width:86%; margin:0; padding:.45rem .7rem .4rem; border-radius:2px 10px 10px 10px; background:var(--them); box-shadow:0 1px 1px #0002; overflow-wrap:anywhere; }
   .phone .talk .us { align-self:flex-end; border-radius:10px 2px 10px 10px; background:var(--us); }
-  .phone .note { display:flex; align-items:center; gap:.55rem; margin:.3rem 0; color:var(--faint); font-size:.82rem; }
-  .phone .note::before { content:""; flex:none; border:solid transparent; border-width:7px 0 7px 11px; border-left-color:currentColor; }
-  .phone .note i { width:7.5rem; height:16px; background:repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); clip-path:polygon(0 40%,8% 15%,16% 35%,25% 0,34% 30%,43% 10%,52% 38%,62% 5%,72% 30%,82% 18%,91% 38%,100% 30%,100% 70%,91% 62%,82% 82%,72% 70%,62% 95%,52% 62%,43% 90%,34% 70%,25% 100%,16% 65%,8% 85%,0 60%); }
-  .vision figcaption { max-width:20rem; margin:.9rem auto 0; } .vision figcaption a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--deep); font-weight:600; }
+  .wave { display:flex; align-items:center; gap:.55rem; margin:.3rem 0; color:var(--faint); font-size:.82rem; }
+  .wave::before { content:""; flex:none; border:solid transparent; border-width:7px 0 7px 11px; border-left-color:currentColor; }
+  .wave i { width:7.5rem; height:16px; background:repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); clip-path:polygon(0 40%,8% 15%,16% 35%,25% 0,34% 30%,43% 10%,52% 38%,62% 5%,72% 30%,82% 18%,91% 38%,100% 30%,100% 70%,91% 62%,82% 82%,72% 70%,62% 95%,52% 62%,43% 90%,34% 70%,25% 100%,16% 65%,8% 85%,0 60%); }
+  .phone .talk > div { max-width:92%; padding:.45rem .7rem .5rem; border-radius:2px 10px 10px 10px; background:var(--them); box-shadow:0 1px 1px #0002; }
+  .phone .talk b { font-weight:600; } .phone .talk div span[lang], .phone .talk div small { display:block; } .phone .talk small { margin-top:.25rem; color:var(--faint); font-size:.88rem; }
+  .vision.telegram { --wall:#dfe8ef; --us:#e1fed0; } .vision.telegram header { background:#2f6ea5; }
+  :root[data-theme=dark] .vision.telegram { --wall:#0e1621; --them:#182533; --us:#2b5278; } :root[data-theme=dark] .vision.telegram header { background:#17212b; }
+  .wave i { animation:speak 1.1s ease-in-out infinite alternate; } @keyframes speak { from { transform:scaleY(.55); } }
+  /* Says plainly what is only an example, and why. */
+  .judges { max-width:48rem; padding:.8rem 1rem .75rem; border:1px dashed var(--go); border-radius:12px; background:var(--tint); }
+  .judges strong { color:var(--deep); } .judges p { margin:.3rem 0 0; } .judges a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--deep); font-weight:600; }
+  .example { margin:.7rem 0 0; padding:.3rem 1rem .7rem; border:1px solid var(--line); border-radius:12px; background:var(--box); list-style:none; }
+  .example li { padding:.45rem 0 0; } .example small { display:block; color:var(--soft); font-size:.88rem; } .example p { margin:.1rem 0 0; } .example .wave { color:var(--go); }
   @media (max-width:75rem) { .beside { grid-template-columns:minmax(0,1fr); } }
   .part { max-width:48rem; padding:1.1rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
@@ -265,7 +274,7 @@
     .page { overflow-y:auto; } .view { flex:none; } .view > .body { flex:none; } .view .scrolls { overflow:visible; }
     .view > .mail { grid-template-rows:auto; }
   }
-  @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
+  @media (prefers-reduced-motion:reduce) { .side { transition:none; } .wave i { animation:none; } }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
   #door { min-height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr); background:var(--cream); }
   #door { position:relative; } .corner { position:absolute; z-index:3; top:1.6rem; right:1.5rem; color:var(--day); } .ring-here { display:none; }
@@ -1068,7 +1077,8 @@ function renderHome() {
   const said = el("section", { className: "panel" }, titled("Latest reply"),
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
-      : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
+      : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." }),
+        ...(me.repliesRecorded ? [] : [judges("Recording a call needs a paid phone plan, which was too expensive for me during this hackathon. So these two replies are made-up examples.", VISION), ...GRANDMAS.map(exampleReply)])]));
   parts.push(columns([...left, elders, platforms], [callNowBox(), latest, said].filter(Boolean)));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
     !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), body(true, ...plans(), ...parts));
@@ -1135,19 +1145,35 @@ const sendHere = (path, other) => linkedTo(`Your chat sends to ${other} now`, `O
     return `Your chat now sends to ${family.name}.`;
   })));
 
-/** An example of the chat WhatsApp will allow once Meta has verified the business, and what already works. */
-function vision() {
-  const who = folk.listeners[0]?.name ?? "Ammamma";
+/** Made-up replies, for the parts that can't be shown live yet. They are always labelled as examples. */
+const GRANDMAS = [
+  { who: "Ammamma", lang: "te", said: "హలో, అవునా! చాలా మంచిది. ఇంటికి ఎప్పుడు వస్తారు అందరూ?", english: "Hello, really? That's wonderful! When are you all coming home?", long: "0:06" },
+  { who: "Dadi", lang: "hi", said: "बधाई हो! घर आ जाओ कभी, नया अचार तैयार है।", english: "Congratulations! Come home sometime, the new pickle is ready.", long: "0:05" },
+];
+const wave = (long) => el("span", { className: "wave", ariaHidden: "true" }, el("i"), long);
+const VISION = "My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and in your family's chat.";
+const judges = (...lines) => el("aside", { className: "judges" }, el("strong", { textContent: "Note to judges" }), ...lines.map((textContent) => el("p", { textContent })),
+  me.demoVideo && el("a", { href: me.demoVideo, target: "_blank", rel: "noopener", textContent: "Watch the recorded video" }));
+
+/** How a reply gets from the call to the family, step by step. */
+const exampleReply = ({ who, lang, said, english, long }) => el("ol", { className: "example" },
+  el("li", {}, el("small", { textContent: `${who} talks on the call` }), wave(long)),
+  el("li", {}, el("small", { textContent: "Their words, as text" }), el("p", { lang, textContent: said })),
+  el("li", {}, el("small", { textContent: "In English, for the family" }), el("p", { lang: "en", textContent: english })));
+
+/** An example of the family's chat, beside what works today. */
+function vision(name) {
   const line = (textContent, className = "") => el("p", { className, textContent });
-  const voice = el("span", { className: "note", ariaHidden: "true" }, el("i"), "0:06");
-  return el("figure", { className: "vision" }, el("h3", { textContent: "The vision: an example chat" }),
+  const all = GRANDMAS.map((g) => g.who).join(", ");
+  return el("figure", { className: `vision ${name.toLowerCase()}` }, el("h3", { textContent: "The vision: an example chat" }),
     el("div", { className: "phone" },
       el("header", {}, $("bot-face").content.firstElementChild.cloneNode(true), "Kushalama"),
-      el("div", { className: "talk" }, line(`Any news for ${who} today?`), line("Diya won first prize in drawing!", "us"), line(`Got it. I'll put it in the next call to ${who}.`),
-        el("p", {}, el("span", { textContent: `${who} replied:` }), voice, el("span", { textContent: "“I'm so happy! Give her a big hug from me.”" })))),
-    el("figcaption", {}, el("span", { className: "soft", textContent: "You'd normally get messages like these. WhatsApp only lets a verified business send them, so we can't show it live yet. You can still text us, and your news is saved here." }),
-      me.demoVideo && el("a", { href: me.demoVideo, target: "_blank", rel: "noopener", textContent: "Watch the recorded video" })));
+      el("div", { className: "talk" }, line(`Any news for ${all} today?`), line("Diya won first prize in drawing!", "us"), line(`Got it. I'll put it in the next call to ${all}.`),
+        ...GRANDMAS.map(({ who, lang, said, english, long }) => el("div", {}, el("b", { textContent: `${who} replied:` }), wave(long), el("span", { lang, textContent: said }), el("small", { lang: "en", textContent: english }))))));
 }
+const beside = (name, ...parts) => el("div", { className: "beside" }, el("div", {}, ...parts, name === "Telegram"
+    ? judges("The bot is real: it takes in your news and answers. Only the spoken replies here are made up, because recording a call needs a paid phone plan that was too expensive for me during this hackathon.", VISION)
+    : judges("WhatsApp only lets a verified business send messages, and I couldn't get that during this hackathon. So this chat is a made-up example.", VISION, "You can still text us on WhatsApp, and your news is saved here.")), vision(name));
 
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
@@ -1278,8 +1304,8 @@ const notHere = (app) => el("p", { className: "soft", textContent: SAMPLE ? `Thi
 
 /** Each app has its own tab, whose link icon is green once it is linked. */
 const APPS = {
-  WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => (me.whatsapp ? [ways(), way === "upload" ? whatsapp() : me.whatsappAnswers ? whatsappChat() : el("div", { className: "beside" }, whatsappChat(), vision())] : [whatsapp()]) },
-  Telegram: { linked: () => Boolean(state.groups.length || state.telegram), show: () => [telegram(), telegramChat()] },
+  WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => (me.whatsapp ? [ways(), way === "upload" ? whatsapp() : me.whatsappAnswers ? whatsappChat() : beside("WhatsApp", whatsappChat())] : [SAMPLE ? beside("WhatsApp", whatsapp()) : whatsapp()]) },
+  Telegram: { linked: () => Boolean(state.groups.length || state.telegram), show: () => (me.repliesRecorded ? [telegram(), telegramChat()] : [beside("Telegram", telegram(), telegramChat())]) },
 };
 let app = "WhatsApp";
 

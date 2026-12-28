@@ -39,6 +39,8 @@ export interface AppOptions {
   whatsapp?: WhatsApp;
   /** Whether Meta lets us answer on WhatsApp, which takes a verified business. Until then the page says that it can't. */
   whatsappAnswers?: boolean;
+  /** Whether the phone plan can record replies. Until then the page shows made-up examples, and says so. */
+  repliesRecorded?: boolean;
   /** A recording of the parts that can't be shown live yet. */
   demoVideo?: string;
   /** Leave out to run without taking payments. */
@@ -115,7 +117,7 @@ export interface App {
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, whatsappAnswers = false, demoVideo, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, whatsappAnswers = false, repliesRecorded = false, demoVideo, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
@@ -785,7 +787,7 @@ export function createApp(options: AppOptions): App {
     const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp), whatsappAnswers, demoVideo,
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp), whatsappAnswers, repliesRecorded, demoVideo,
         families: user ? await store.families(user) : [],
       });
     }

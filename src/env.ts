@@ -81,10 +81,10 @@ export function whatsappFromEnv(): { whatsapp?: WhatsApp } {
 }
 
 /** What the website says about the parts that can't be shown live yet. */
-export function demoFromEnv(): { whatsappAnswers: boolean; demoVideo?: string } {
+export function demoFromEnv(): { whatsappAnswers: boolean; repliesRecorded: boolean; demoVideo?: string } {
   const video = process.env.DEMO_VIDEO_URL;
   if (video && !/^https:\/\//.test(video)) throw new Error("DEMO_VIDEO_URL must start with https://");
-  return { whatsappAnswers: process.env.WHATSAPP_VERIFIED === "yes", ...(video ? { demoVideo: video } : {}) };
+  return { whatsappAnswers: process.env.WHATSAPP_VERIFIED === "yes", repliesRecorded: process.env.REPLIES_RECORDED === "yes", ...(video ? { demoVideo: video } : {}) };
 }
 
 /** Rupees in the settings, paise in the code. */
