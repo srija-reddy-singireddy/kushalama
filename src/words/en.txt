@@ -486,7 +486,7 @@ Diya won first prize in drawing!
 Got it. I'll put it in the next call to {}.
 {} replied:
 Note to judges
-My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and in your family's chat.
+My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and on WhatsApp or Telegram.
 {} talks on the call
 Their words, as text
 In English, for the family

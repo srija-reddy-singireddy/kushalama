@@ -1151,7 +1151,7 @@ const GRANDMAS = [
   { who: "Dadi", lang: "hi", said: "बधाई हो! घर आ जाओ कभी, नया अचार तैयार है।", english: "Congratulations! Come home sometime, the new pickle is ready.", long: "0:05" },
 ];
 const wave = (long) => el("span", { className: "wave", ariaHidden: "true" }, el("i"), long);
-const VISION = "My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and in your family's chat.";
+const VISION = "My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and on WhatsApp or Telegram.";
 const judges = (...lines) => el("aside", { className: "judges" }, el("strong", { textContent: "Note to judges" }), ...lines.map((textContent) => el("p", { textContent })),
   me.demoVideo && el("a", { href: me.demoVideo, target: "_blank", rel: "noopener", textContent: "Watch the recorded video" }));
 
