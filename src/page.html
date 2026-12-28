@@ -75,7 +75,6 @@
   .stat strong { display:block; margin:.35rem 0 .1rem; font-size:2.3rem; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
   .stat small { display:block; font-size:.9rem; color:var(--soft); }
   .two { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:0 1.25rem; align-items:start; }
-  .two.after { grid-template-columns:minmax(0,1fr) minmax(0,1.9fr); }
   .apps { display:flex; gap:.35rem; border-bottom:1px solid var(--line); }
   .apps button { display:flex; align-items:center; gap:.55rem; min-height:48px; padding:0 1.1rem; border:0; border-bottom:3px solid transparent; margin-bottom:-1px; background:none; font-weight:600; color:var(--soft); }
   .apps button:hover { color:var(--ink); }
@@ -110,6 +109,13 @@
   tr:last-child td { border-bottom:0; } td:last-child, th:last-child { padding-right:0; }
   td img { display:block; max-width:9rem; max-height:7rem; margin-bottom:.4rem; border-radius:8px; }
   td p { margin:0 !important; white-space:pre-line; }
+  /* The filters are in the headings, which stay in view while the messages scroll. */
+  .sifted thead th { position:sticky; top:-.35rem; z-index:1; padding-top:.7rem; background:var(--page); vertical-align:bottom; }
+  .sifted label { display:block; }
+  .sifted select, .sifted input { display:block; width:100%; min-width:6.5rem; min-height:44px; margin-top:.3rem; padding:.45rem .6rem .35rem; border:1px solid #857a68; border-radius:10px; background:var(--box); color:var(--ink); font:inherit; font-weight:500; }
+  .sifted .used { border-color:var(--deep); box-shadow:inset 0 0 0 1px var(--deep); }
+  .sifted th:nth-child(2) { width:36%; }
+  .found { display:flex; flex-wrap:wrap; align-items:center; gap:0 1rem; min-height:44px; } .found p { margin:0; }
   .when { white-space:nowrap; }
   .yes-text { color:var(--ok); font-weight:600; } .no-text { color:var(--soft); }
   .rows { list-style:none; margin:0; padding:0; }
@@ -148,7 +154,7 @@
   .recording { background:#b3261e !important; border-color:#b3261e !important; color:#fff !important; }
   svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
-  @media (max-width:75rem) { .stats { grid-template-columns:repeat(2, minmax(0,1fr)); } .two, .two.after { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:75rem) { .stats { grid-template-columns:repeat(2, minmax(0,1fr)); } .two { grid-template-columns:minmax(0,1fr); } }
   /* With room for it, the columns scroll separately. On a small screen, everything under the heading scrolls together. */
   @media (max-width:75rem), (max-height:42rem) { .two .scrolls { overflow:visible; margin:0; padding:0; } }
   @media (min-width:75.01rem) and (min-height:42.01rem) {
@@ -177,6 +183,9 @@
     td.blank { display:none; }
     td::before { content:attr(data-label); color:var(--soft); font-size:.9rem; }
     .when { white-space:normal; }
+    .sifted thead { display:block; position:static; width:auto; height:auto; overflow:visible; clip-path:none; }
+    .sifted thead tr { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.2rem .8rem; }
+    .sifted thead th { position:static; padding:.3rem 0; border:0; } .sifted thead th:nth-child(2) { grid-column:1 / -1; grid-row:1; width:auto; }
   }
   @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
@@ -276,9 +285,11 @@
     <div class="view" id="news" hidden></div>
     <div class="view" id="messages" hidden>
       <div class="head"><div><h1>Messages</h1><p>Everything your family has shared. The news for each bulletin is picked from here.</p></div></div>
-      <div class="body scrolls fit"><div class="two after">
-      <div class="scrolls"><form class="panel fields" id="send">
+      <div class="apps" id="sorts"><button type="button" data-part="sharedPart">Shared so far</button><button type="button" data-part="sharePart">Share news</button></div>
+      <div class="body scrolls" id="sharedPart"></div>
+      <div class="body scrolls" id="sharePart" hidden><form class="part fields" id="send">
         <h2>Share some news yourself</h2>
+        <p class="soft">Write it, or add a photo or a voice note. It's checked for the next bulletin.</p>
         <textarea id="text" aria-label="Your news" placeholder="Such as: Kavya passed her exam!"></textarea>
         <div class="chips" id="chips"></div>
         <div class="pair">
@@ -288,8 +299,6 @@
         </div>
         <input id="photo" type="file" accept="image/*" hidden>
       </form></div>
-      <div class="scrolls"><section class="panel"><h2>Shared so far</h2><div id="shared"></div></section></div>
-      </div></div>
     </div>
     <div class="view" id="settings" hidden></div>
   </main>
@@ -416,21 +425,66 @@ function draw(id, ...parts) {
   $(id).replaceChildren(...parts);
   places().forEach((node, i) => { node.scrollTop = before[i] ?? 0; });
 }
+const button = (text, onclick, className = "") => {
+  const node = el("button", { type: "button", textContent: text, className });
+  node.onclick = () => onclick(node);
+  return node;
+};
 const titled = (title, ...more) => el("div", { className: "titled" }, el("h2", { textContent: title }), ...more);
 /** Each cell is text or an element. On a phone, every row becomes a small list with the headings beside it. */
 function table(headings, rows) {
   return el("table", {}, el("thead", {}, el("tr", {}, ...headings.map((h) => el("th", { textContent: h, scope: "col" })))),
-    el("tbody", {}, ...rows.map((cells) => el("tr", {}, ...cells.map((cell, i) => {
-      const node = el("td", {}, el("div", {}, cell));
-      node.dataset.label = headings[i];
-      if (cell === "–") node.className = "blank";
-      return node;
-    })))));
+    el("tbody", {}, ...rows.map((cells) => line(headings, cells))));
 }
+const line = (headings, cells) => el("tr", {}, ...cells.map((cell, i) => {
+  const node = el("td", {}, el("div", {}, cell));
+  node.dataset.label = headings[i];
+  if (cell === "–") node.className = "blank";
+  return node;
+}));
 
 const SOURCES = { web: "Shared here", export: "WhatsApp", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" };
+/** What each column of the messages can be filtered by. The message itself is searched, and the others are chosen from what is there. */
+const COLUMNS = {
+  From: (m) => m.from,
+  Message: (m) => `${m.shown ?? ""} ${m.voice ? "voice note" : ""} ${m.photo ? "photo" : ""}`,
+  "Came from": (m) => SOURCES[m.source] ?? "",
+  When: (m) => day(m.at),
+  Status: (m) => (m.bulletinId ? "Checked" : "New"),
+};
+const ANY = { From: "Everyone", "Came from": "Anywhere", When: "Any day", Status: "Any status" };
+// These are made once, so a new message doesn't interrupt someone who is typing or choosing.
+const sifts = Object.fromEntries(Object.keys(COLUMNS).map((name) => [name, name === "Message"
+  ? el("input", { type: "search", placeholder: "Search", autocomplete: "off", oninput: sift }) : el("select", { onchange: sift })]));
+const found = el("p", { className: "soft", role: "status" });
+const clear = button("Clear filters", () => { clearSifts(); sift(); sifts.Message.focus(); }, "link");
+const letters = el("tbody");
+const letterbox = [el("div", { className: "found" }, found, clear),
+  el("table", { className: "sifted" }, el("thead", {}, el("tr", {}, ...Object.entries(sifts).map(([name, node]) => el("th", { scope: "col" }, el("label", { textContent: name }, node))))), letters)];
+let listed = [], listedFor = null;
+
+function clearSifts() { for (const node of Object.values(sifts)) node.value = ""; }
+function sift() {
+  const wanted = Object.entries(sifts).map(([name, node]) => [name, node.value.trim().toLowerCase()]).filter(([, value]) => value);
+  for (const node of Object.values(sifts)) node.classList.toggle("used", Boolean(node.value.trim()));
+  let count = 0;
+  for (const { message, node } of listed) {
+    const fits = wanted.every(([name, value]) => {
+      const has = COLUMNS[name](message).toLowerCase();
+      return name === "Message" ? has.includes(value) : has === value;
+    });
+    node.hidden = !fits;
+    if (fits) count++;
+  }
+  clear.hidden = !wanted.length;
+  found.textContent = !wanted.length ? many(count, "message") : count ? `Showing ${count} of ${many(listed.length, "message")}` : "No messages match these filters.";
+}
+
 function renderMessages() {
-  const rows = state.messages.toReversed().map((m) => {
+  if (listedFor !== family.id) clearSifts();
+  listedFor = family.id;
+  const messages = state.messages.toReversed();
+  listed = messages.map((m) => {
     const what = el("div", {});
     if (m.photo) {
       const img = el("img", { alt: `Photo from ${m.from}` });
@@ -439,12 +493,32 @@ function renderMessages() {
     }
     if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
     if (m.shown) what.append(el("p", { textContent: m.shown }));
-    return [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
-      m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })];
+    return { message: m, node: line(Object.keys(COLUMNS), [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
+      m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })]) };
   });
-  $("shared").replaceChildren(rows.length ? table(["From", "Message", "Came from", "When", "Status"], rows)
-    : el("p", { className: "soft", textContent: "Nothing yet. Share something above, or connect a family group." }));
+  if (!messages.length) return $("sharedPart").replaceChildren(el("section", { className: "part" }, el("p", { className: "soft", textContent: "Nothing yet. Share some news, or connect a family group." })));
+  for (const [name, any] of Object.entries(ANY)) {
+    const node = sifts[name], chosen = node.value;
+    const choices = [...new Set(messages.map(COLUMNS[name]))].filter(Boolean);
+    if (name !== "When") choices.sort((a, b) => a.localeCompare(b));
+    // One that is in use stays, even if nothing has it any more.
+    if (chosen && !choices.includes(chosen)) choices.push(chosen);
+    node.replaceChildren(el("option", { value: "", textContent: any }), ...choices.map((text) => el("option", { value: text, textContent: text })));
+    node.value = chosen;
+  }
+  letters.replaceChildren(...listed.map(({ node }) => node));
+  if (!letterbox[0].isConnected) $("sharedPart").replaceChildren(...letterbox);
+  sift();
 }
+
+function showPart(id) {
+  for (const node of $("sorts").children) {
+    const on = node.dataset.part === id;
+    $(node.dataset.part).hidden = !on;
+    if (on) node.setAttribute("aria-current", "true"); else node.removeAttribute("aria-current");
+  }
+}
+$("sorts").onclick = (event) => { const id = event.target.dataset.part; if (id) showPart(id); };
 
 /** What the open tab of Groups and platforms shows. A link someone is about to use isn't swept away by a new message. */
 const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp]);
@@ -527,6 +601,9 @@ $("send").onsubmit = (event) => {
     $("text").value = ""; $("photo").value = ""; clip = null;
     chips();
     await refresh();
+    clearSifts(); sift();
+    showPart("sharedPart");
+    $("sharedPart").scrollTop = 0;
     return "Shared. It will be checked for the next bulletin.";
   });
 };
@@ -547,11 +624,6 @@ const makeLabel = () => `Make the bulletin (${[state.waiting && `${state.waiting
 
 const row = (...children) => el("li", {}, ...children);
 const list = (items) => el("ul", { className: "rows" }, ...items);
-const button = (text, onclick, className = "") => {
-  const node = el("button", { type: "button", textContent: text, className });
-  node.onclick = () => onclick(node);
-  return node;
-};
 
 function decide(item, allow) {
   return (pressed) => busy(pressed, "Saving…", async () => {
@@ -631,7 +703,7 @@ function renderNews() {
     parts.push(panel);
   }
   if (state.bulletins.length === 0) parts.push(el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
-    el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages")))));
+    el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages", "sharePart")))));
   draw("news", heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, "wide")), body(false, ...parts));
 }
 
@@ -705,7 +777,7 @@ function renderHome() {
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
   parts.push(columns([...left, elders, platforms], [latest, said]));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
-    !SAMPLE && button("Share news", () => showTab("messages"), "quiet"), canMake() && button(makeLabel(), makeBulletin, "wide")), body(true, ...parts));
+    !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, "wide")), body(true, ...parts));
 }
 async function loadHome() {
   const id = family.id;
@@ -1069,7 +1141,7 @@ $("menu").onclick = () => { openMenu(true); document.querySelector(".side [aria-
 $("shade").onclick = () => openMenu(false);
 addEventListener("keydown", (event) => { if (event.key === "Escape" && $("room").classList.contains("menu")) { openMenu(false); $("menu").focus(); } });
 
-/** `which` is the grandparent to edit in People, or the app to open in Groups and platforms. */
+/** `which` is the grandparent to edit in People, the app to open in Groups and platforms, or the part of Messages. */
 function showTab(name, which) {
   const moved = tab !== name;
   tab = name;
@@ -1084,6 +1156,7 @@ function showTab(name, which) {
   if (name === "home") { if (!playing) renderHome(); loadHome().catch(failed); }
   if (name === "folk") loadFolk(which).catch(failed);
   if (name === "connect") { app = which ?? app; loadConnect().catch(failed); }
+  if (name === "messages") showPart(which ?? "sharedPart");
   if (name === "settings") { inAccount = true; renderSettings(); }
 }
 document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
