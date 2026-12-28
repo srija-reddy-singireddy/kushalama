@@ -50,8 +50,8 @@ export interface StoredMessage extends Message {
   bulletinId: string | null;
   /** Where it came from. */
   source: Source | "web";
-  /** A bulletin has been made since, and it wasn't news. */
-  skipped: boolean;
+  /** Waiting for a bulletin, skipped because it wasn't news, or what became of the news it was used for. */
+  status: "new" | "skipped" | FoundNews["status"];
 }
 
 /** Part of a long list, newest first. */
@@ -1064,7 +1064,8 @@ async function messagesIn(query: Query, userId: string, familyId: string, before
   return pageOf(await query<StoredMessage>(
     `select g.id, g.sender as "from", g.text, g.shown, g.voice, g.photo_type as photo, g.at, g.bulletin_id as "bulletinId", g.source,
             coalesce(m.user_id = $2 and g.source = 'web', false) as mine,
-            g.bulletin_id is not null and not exists (select 1 from public.news n where n.family_id = g.family_id and n.message_ids @> array[g.id]) as skipped
+            case when g.bulletin_id is null then 'new' else coalesce((select n.status from public.news n where n.family_id = g.family_id and n.message_ids @> array[g.id]
+              order by n.status = 'read' desc limit 1), 'skipped') end as status
      from public.messages g left join public.members m on m.id = g.member_id
      where g.family_id = $1 and ${OLDER("messages", "g", "$3")} order by g.at desc, g.id desc limit ${MESSAGES + 1}`, [familyId, userId, before]), MESSAGES);
 }

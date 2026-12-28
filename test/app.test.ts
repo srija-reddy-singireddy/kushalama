@@ -23,6 +23,7 @@ import { WhatsApp } from "../src/whatsapp.ts";
 import { secondsOf } from "../src/whatsapp-box.ts";
 import type { ReelFacts } from "../src/reels.ts";
 import { checkKey, sealOldFiles, sealOldRows } from "../src/seal-old.ts";
+import { linkOldFollowups } from "../src/followups.ts";
 import { SealedFiles, Vault } from "../src/vault.ts";
 import { LocalAuth, LocalFiles, localDatabase } from "./local.ts";
 
@@ -383,7 +384,8 @@ test("news that doesn't fit is read next time, and what isn't news is marked as 
     "insert into public.messages (family_id, sender, text, shown, bulletin_id) select $1, 'Suresh', 'Good morning', 'Good morning', id from public.bulletins", [id]));
   let chat = await json(await send("GET", `${at}/chat`));
   assert.deepEqual([chat.waiting, chat.approved], [0, 1]);
-  const skipped = chat.messages.filter((m: any) => m.skipped);
+  const skipped = chat.messages.filter((m: any) => m.status === "skipped");
+  assert.deepEqual(chat.messages.filter((m: any) => m.status !== "skipped").map((m: any) => m.status).sort(), ["approved", "read", "read", "read", "read", "read"]);
   assert.deepEqual(skipped.map((m: any) => m.shown), ["Good morning"]);
   assert.equal("skipped" in chat.bulletins[0], false, "a bulletin doesn't carry the whole chat");
   const want = async (from: { send: typeof send; at: string }, message: string) => (await from.send("POST", `${from.at}/messages/${message}/want`)).status;
@@ -453,6 +455,20 @@ test("nothing people write, say or type can be read in the database or the files
   const sound = await send("GET", `${at}/recordings/${before.bulletins[0].recordings[0].id}/audio`);
   assert.deepEqual(new Uint8Array(await sound.arrayBuffer()), new Uint8Array([1, 2, 3]));
   assert.match((await raw("GET", "/health")).headers.get("strict-transport-security")!, /max-age=\d+/);
+});
+
+test("follow-ups in bulletins from before they were joined are marked as used, once", async () => {
+  const { owner, db } = await setup({ news: [{ id: "1", meaning: "Kavya is buying a new car and has given a downpayment of 24 lakhs.", importance: 2, hold: false }] });
+  const { send, at, id } = await owner("kavya@example.test");
+  await send("POST", `${at}/messages`, form({ text: "I am buying a new car" }));
+  await send("POST", `${at}/bulletins`);
+  for (const [i, [from, text]] of ([["Kavya", "Infact i even gave downpayment"], ["Kavya", "Of 24 Lakhs"], ["Kavya", "I now rank 120"], ["Ravi", "24 is great"]] as const).entries()) await db.system((query) => query(
+    "insert into public.messages (family_id, sender, text, shown, bulletin_id, at) select $1, $2, $3, $3, id, now() + make_interval(secs => $4) from public.bulletins", [id, VAULT.seal(id, from), VAULT.seal(id, text), i]));
+  await checkKey(db, VAULT);
+  assert.deepEqual([await linkOldFollowups(db, VAULT), await linkOldFollowups(db, VAULT)], [2, 0]);
+  const chat = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual(chat.messages.map((m: any) => m.status), ["read", "read", "read", "skipped", "skipped"]);
+  assert.equal(chat.bulletins[0].news[0].messages, 3);
 });
 
 test("the key opens only what it locked, unchanged, and a wrong one stops the site from starting", async () => {
@@ -724,6 +740,23 @@ test("two copies on one Telegram bot say so once, and messages still arrive", as
   const seen: number[] = [];
   await telegram.poll(async (update) => { seen.push(update.update_id); stop.abort(); }, stop.signal, 1);
   assert.deepEqual([seen, warned.mock.callCount(), failed.mock.callCount()], [[8], 1, 0]);
+});
+
+test("a lost Telegram connection is tried again quietly, and only mentioned if it goes on", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {}), failed = t.mock.method(console, "error", () => {});
+  for (const [drops, warnings] of [[2, 0], [7, 1]] as const) {
+    warned.mock.resetCalls();
+    const stop = new AbortController();
+    let asked = 0;
+    const telegram = new Telegram("bot-token", (async (url: string) => {
+      if (url.endsWith("/getMe")) return Response.json({ result: { username: "family_bot", can_read_all_group_messages: true } });
+      if (++asked <= drops) throw new TypeError("fetch failed");
+      return Response.json({ result: [{ update_id: 9 }] });
+    }) as typeof fetch);
+    const seen: number[] = [];
+    await telegram.poll(async (update) => { seen.push(update.update_id); stop.abort(); }, stop.signal, 1);
+    assert.deepEqual([seen, warned.mock.callCount(), failed.mock.callCount()], [[9], warnings, 0]);
+  }
 });
 
 test("a Telegram group feeds the family, hears the reply, and /stop deletes all of it but nothing else", async () => {

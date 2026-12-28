@@ -506,13 +506,14 @@ const line = (headings, cells) => el("tr", {}, ...cells.map((cell, i) => {
 }));
 
 const SOURCES = { web: "Shared here", export: "WhatsApp", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" };
+const STATUS = { new: "New", read: "Used in bulletin", held: "Needs a decision", approved: "In the next bulletin", private: "Kept private", skipped: "Not news" };
 /** What each column of the messages can be filtered by. The message itself is searched, and the others are chosen from what is there. */
 const COLUMNS = {
   From: (m) => m.from,
   Message: (m) => `${m.shown ?? ""} ${m.voice ? "voice note" : ""} ${m.photo ? "photo" : ""}`,
   "Came from": (m) => SOURCES[m.source] ?? "",
   When: (m) => day(m.at),
-  Status: (m) => (m.skipped ? "Not news" : m.bulletinId ? "Checked" : "New"),
+  Status: (m) => STATUS[m.status],
 };
 const ANY = { From: "Everyone", "Came from": "Anywhere", When: "Any day", Status: "Any status" };
 // These are made once, so a new message doesn't interrupt someone who is typing or choosing.
@@ -560,12 +561,12 @@ function renderMessages() {
     if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
     if (m.shown) what.append(el("p", { textContent: m.shown }));
     return { message: m, node: line(Object.keys(COLUMNS), [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
-      m.skipped ? el("div", {}, "Not news", !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
+      m.status === "skipped" ? el("div", {}, el("span", { className: "soft", textContent: STATUS.skipped }), !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
         await post(here(`messages/${m.id}/want`));
         playing?.pause();
         await refresh(true);
         return "It goes into the next bulletin, unless it needs someone to decide.";
-      }), "link")) : m.bulletinId ? "Checked" : el("span", { className: "tag", textContent: "New" })]) };
+      }), "link")) : m.status === "read" ? el("span", { className: "yes-text", textContent: `✓ ${STATUS.read}` }) : m.status === "new" ? el("span", { className: "tag", textContent: STATUS.new }) : STATUS[m.status]]) };
   });
   if (!messages.length) return $("sharedPart").replaceChildren(el("section", { className: "part" }, el("p", { className: "soft", textContent: "Nothing yet. Share some news, or connect a family group." })));
   for (const [name, any] of Object.entries(ANY)) {

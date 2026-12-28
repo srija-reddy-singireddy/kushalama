@@ -3,6 +3,7 @@ import { SupabaseAuth } from "./auth.ts";
 import { connect } from "./db.ts";
 import { callRulesFromEnv, chargingFromEnv, databaseCa, dailyLimits, googleFromEnv, instagramFromEnv, paymentsFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, vaultFromEnv, voicesFromEnv, whatsappFromEnv } from "./env.ts";
 import { SupabaseFiles } from "./files.ts";
+import { linkOldFollowups } from "./followups.ts";
 import { logError } from "./log.ts";
 import { checkKey, sealOldFiles, sealOldRows } from "./seal-old.ts";
 import { productionProblem } from "./settings.ts";
@@ -24,6 +25,9 @@ const vault = vaultFromEnv();
 await checkKey(db, vault);
 const locked = await sealOldRows(db, vault);
 if (locked > 0) console.log(`Locked ${locked} row(s) from before there was a key.`);
+
+const linked = await linkOldFollowups(db, vault);
+if (linked > 0) console.log(`Linked ${linked} older follow-up message(s) to the news that used them.`);
 
 const phone = phoneFromEnv(publicUrl);
 const rules = callRulesFromEnv();

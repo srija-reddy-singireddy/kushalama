@@ -1,4 +1,5 @@
 import { inBatches } from "./batches.ts";
+import { usedToo } from "./followups.ts";
 import { DEFAULT_LANGUAGE } from "./languages.ts";
 import type { Sarvam } from "./sarvam.ts";
 import type { FilterResult, Message, NewsItem } from "./types.ts";
@@ -183,9 +184,14 @@ export async function filterNews(sarvam: Sarvam, messages: Message[]): Promise<F
     // One that was skipped had no say in the news before, so its words are checked now.
     return sorted[i] === "held" || (sorted[i] === "skip" && SENSITIVE_WORDS.test(messages[i]!.text)) || quiet.has(id) || covered.has(i);
   };
-  for (const { best, ids } of together(wanted, reply.items, messages)) {
+  const groups = together(wanted, reply.items, messages);
+  const taken = new Set([...wanted, ...groups.flatMap((g) => g.ids)]);
+  for (const { best, ids } of groups) {
     const asked = ids.filter((id) => wanted.includes(id));
     const detail = answers(best)[0], { from, text } = messages[Number(best) - 1]!;
+    // The model sees the whole chat, and sometimes uses a follow-up without saying so.
+    for (const id of usedToo(detail?.meaning ?? "", ids, chat, (id) => !taken.has(id))) { ids.push(id); taken.add(id); }
+    ids.sort((a, b) => Number(a) - Number(b));
     const item = { messageIds: ids.map((id) => messages[Number(id) - 1]!.id), summary: detail?.meaning.trim() || `${from}: ${text}` };
     // No answer, or two answers, counts as unsure, and unsure is held. One doubtful message holds the whole update.
     const used = [...ids, ...(detail?.with ?? []).filter((id) => messages[Number(id) - 1])];

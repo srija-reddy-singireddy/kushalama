@@ -31,6 +31,9 @@ export class TelegramError extends Error {
   }
 }
 
+/** Lost connections in a row before the log mentions it. */
+const MANY_DROPS = 5;
+
 /** Talks to Telegram as our bot. It asks for new messages, so it works without a public address. */
 export class Telegram {
   readonly #token: string;
@@ -109,20 +112,24 @@ export class Telegram {
         await wait(retryAfter);
       }
     }
-    let offset = 0, shared = false;
+    let offset = 0, shared = false, dropped = 0;
     while (!signal?.aborted) {
       let updates: TelegramUpdate[];
       try {
         updates = await this.#ask("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "my_chat_member", "callback_query"] }, 45);
         if (shared) console.log("Telegram is back to one copy, and reading messages.");
-        shared = false;
+        if (dropped >= MANY_DROPS) console.log("Telegram answers again.");
+        [shared, dropped] = [false, 0];
       } catch (error) {
         // Telegram answers one copy at a time. While a new version starts, the old one runs beside it for a moment.
         const other = error instanceof TelegramError && error.status === 409;
-        if (!other) logError(error);
-        else if (!shared) console.warn("Another copy of Kushalama is using this Telegram bot. That's normal for a minute after a deploy. If it goes on, the same token is running somewhere else.");
+        // fetch throws a TypeError when the connection is lost. That happens now and then, and Telegram keeps the messages for a day.
+        dropped = error instanceof TypeError ? dropped + 1 : 0;
+        if (dropped === MANY_DROPS) console.warn("Telegram's connection keeps dropping. It will be tried again until it works.");
+        if (!other && !dropped) logError(error);
+        if (other && !shared) console.warn("Another copy of Kushalama is using this Telegram bot. That's normal for a minute after a deploy. If it goes on, the same token is running somewhere else.");
         shared = other;
-        await wait(Math.min(5_000, retryAfter));
+        await wait(Math.min(dropped === 1 ? 1_000 : 5_000, retryAfter));
         continue;
       }
       for (const update of updates) {

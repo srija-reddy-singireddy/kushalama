@@ -135,6 +135,17 @@ test("follow-ups are joined into one update, but never another person's, and one
   assert.deepEqual([result.news, idsOf(result.held)], [[], ["x0", "x1"]]);
 });
 
+test("a follow-up counts as used when the news says what it said, even if the model doesn't mention it", async () => {
+  const told = { ...detail("1"), meaning: "Asha is buying a new car and has given a downpayment of 24 lakhs." };
+  const ask = async (...said: string[]) => {
+    const { sarvam } = fakeSarvam(sorted("news"), ...said.map(() => sorted("other")), chat({ quiet: [], items: [told] }));
+    const { news, held } = await filterNews(sarvam, ["I am buying a new car", ...said].map((text, i) => ({ id: `x${i}`, from: "Asha", text })));
+    return [idsOf(news), idsOf(held)];
+  };
+  assert.deepEqual(await ask("Infact i even gave downpayment", "Of 24 Lakhs", "Good morning", "New one"), [["x0", "x1", "x2"], []]);
+  assert.deepEqual(await ask("24 lakhs for the hospital"), [[], ["x0", "x1"]], "and its words are checked too");
+});
+
 test("a chat with only greetings never reaches the chat model", async () => {
   const { sarvam, requests } = fakeSarvam(sorted("other"));
   assert.deepEqual(await filterNews(sarvam, texts("Good morning")), { news: [], held: [] });
