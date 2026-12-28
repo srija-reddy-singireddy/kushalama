@@ -185,6 +185,7 @@
   .pick:hover { border-color:var(--deep); } .pick[aria-current] { border-color:var(--deep); background:var(--tint); }
   .pick strong, .pick span { display:block; } .pick .gist { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--soft); line-height:1.35; }
   .pick .tag { display:inline-block; margin:.3rem .3rem 0 0; } .pick[aria-current] .tag { background:var(--card); }
+  .heard { margin-bottom:1rem; } .heard .rows li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem 1rem; } .heard .pair { margin:0; }
   .bulletin .titled { flex-wrap:wrap; margin-bottom:.8rem; } .bulletin .titled .pair { margin:0; }
   .halves { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap:1rem 2rem; align-items:start; }
   .halves h3:first-child { margin-top:0; } .halves .script { margin:.2rem 0 0; font-size:1rem; line-height:1.6; }
@@ -731,29 +732,29 @@ async function makeBulletin(button) {
     playing?.pause();
     await refresh();
     // The new one, whatever the list was narrowed to.
-    openId = null; seek.value = onDay.value = "";
+    openId = null; seek.value = onDay.value = forWho.value = "";
     showTab("news", "all");
     return "The bulletin is ready.";
   });
 }
 /** People who are called by themselves, and really will be. */
 const autos = () => (canCall ? state.callable.filter((l) => l.autoCall && l.rings) : []);
-/** The next time someone is called by themselves, in India's time like the call times are. */
-function nextCall() {
+/** Each person's next call by itself, soonest first, in India's time like the call times are. */
+function nextCalls() {
   const now = new Date(Date.now() + 5.5 * 3_600_000), clock = now.toISOString().slice(11, 16), today = now.getUTCDay() || 7;
   const all = autos().map((l) => {
     const wait = Array.from({ length: 8 }, (_, i) => i).find((i) => l.callDays.includes(((today - 1 + i) % 7) + 1) && (i > 0 || l.callTime > clock));
     return { ...l, wait, when: wait === 0 ? "today" : wait === 1 ? "tomorrow" : `on ${new Date(now.getTime() + wait * 86_400_000).toLocaleDateString([], { weekday: "long", timeZone: "UTC" })}` };
   });
-  return all.sort((a, b) => a.wait - b.wait || a.callTime.localeCompare(b.callTime))[0];
+  return all.sort((a, b) => a.wait - b.wait || a.callTime.localeCompare(b.callTime));
 }
 /** What happens next without anyone pressing anything, or why nothing will. */
-function plans() {
+function plans(short = false) {
   if (SAMPLE || !canCall || !state.callable.length) return [];
-  const next = nextCall(), byHand = state.callable.filter((l) => !l.autoCall), out = state.callable.filter((l) => l.autoCall && !l.rings);
+  const next = nextCalls(), byHand = state.callable.filter((l) => !l.autoCall), out = state.callable.filter((l) => l.autoCall && !l.rings);
   const names = (list) => list.map((l) => l.name).join(" and ");
   return [
-    next && el("p", { className: "next", textContent: `Next call: ${next.name}, ${next.when} at ${clockTime(next.callTime)}. If there's news, the bulletin is made by itself half an hour before. News they were already called about isn't read again.` }),
+    next.length > 0 && el("p", { className: "next", textContent: `Next ${next.length > 1 ? "calls" : "call"}: ${next.slice(0, 3).map((l) => `${l.name}, ${l.when} at ${clockTime(l.callTime)}`).join("; ")}${next.length > 3 ? `; and ${next.length - 3} more` : ""}.${short ? "" : ` If there's news, the bulletin is made by itself half an hour before${next.length > 1 ? " each call" : ""}. News they were already called about isn't read again.`}` }),
     byHand.length > 0 && el("div", { className: "alert" }, el("span", { textContent: `${names(byHand)} won't be called unless someone presses Call, because no days are chosen.` }), isOwner() && button("Choose days", () => { showTab("folk"); }, "quiet")),
     out.length > 0 && el("p", { className: "next", textContent: `Calls only ring our own test phones for now, so ${names(out)} won't be called yet.` }),
   ].filter(Boolean);
@@ -788,6 +789,17 @@ function heldRow(item) {
 const told = () => [...state.bulletins, ...(state.checkIns ?? []).map(({ id, at, listenerId, name, status, replies }) => (
   { id, at, checkIn: name, news: [], recordings: [], missing: [], calls: [{ listenerId, name, at, status, byHand: false }], replies }))].sort((a, b) => new Date(b.at) - new Date(a.at));
 
+/** Everyone who can be called, and anyone who was before. */
+const people = () => {
+  const before = told().flatMap((b) => b.calls).filter((c) => c.listenerId && !state.callable.some((l) => l.id === c.listenerId));
+  return [...state.callable, ...new Map(before.map((c) => [c.listenerId, { id: c.listenerId, name: c.name }])).values()];
+};
+/** Who a bulletin is for: anyone it can be read to, and anyone it was. */
+const heardBy = (b) => people().filter((p) => reaches(b, p) || b.calls.some((c) => c.listenerId === p.id));
+/** A bulletin with only one grandparent's language, calls and replies. */
+const only = (b, p) => ({ ...b, recordings: b.recordings.filter((r) => reaches({ recordings: [r] }, p)), calls: b.calls.filter((c) => c.listenerId === p.id),
+  replies: b.replies.filter((r) => r.from === p.name), missing: (b.missing ?? []).filter((code) => code === p.language) });
+
 /** What a list of bulletins can be narrowed to. */
 const undecidedIn = (b) => b.news.filter((n) => n.status === "held" && n.canDecide).length;
 const KINDS = {
@@ -801,9 +813,10 @@ const KINDS = {
 let kind = "all", openId = null, reading = false, newsOf = null;
 // Made once, so a new message doesn't interrupt someone who is typing.
 const seek = el("input", { type: "search", placeholder: "Search bulletins", ariaLabel: "Search bulletins", autocomplete: "off", oninput: () => { reading = false; showNews(); } });
+const forWho = el("select", { ariaLabel: "Grandparent", onchange: () => { reading = false; playing?.pause(); showNews(); } });
 const onDay = el("select", { ariaLabel: "Day", onchange: () => { reading = false; showNews(); } });
 const newsHead = el("div"), pills = el("div", { className: "pills" });
-const newsTools = el("div", { className: "tools" }, pills, onDay, seek);
+const newsTools = el("div", { className: "tools" }, pills, forWho, onDay, seek);
 const newsList = el("div", { className: "scrolls list" }), newsOpen = el("div", { className: "scrolls open" });
 const mail = el("div", { className: "body mail" }, newsList, newsOpen);
 const words = (b) => [...b.news.map((n) => n.summary), ...b.recordings.map((r) => r.script), ...b.replies.flatMap((r) => [r.from, r.text, r.english])].join(" ").toLowerCase();
@@ -813,9 +826,9 @@ function renderNews() {
   const waiting = bulletins.reduce((sum, b) => sum + undecidedIn(b), 0);
   $("todo").hidden = waiting === 0;
   $("todo").textContent = waiting;
-  if (newsOf !== family.id) { kind = "all"; openId = null; reading = false; seek.value = onDay.value = ""; }
+  if (newsOf !== family.id) { kind = "all"; openId = null; reading = false; seek.value = onDay.value = forWho.value = ""; }
   newsOf = family.id;
-  newsHead.replaceChildren(heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), ...plans().filter((node) => node.className === "next"));
+  newsHead.replaceChildren(heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), ...plans(true).filter((node) => node.className === "next"));
   if (!bulletins.length) {
     return $("news").replaceChildren(newsHead, body(false, el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
       el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages", "sharePart"))))));
@@ -823,12 +836,17 @@ function renderNews() {
   const chosen = onDay.value, days = [...new Set(bulletins.map((b) => day(b.at)))];
   onDay.replaceChildren(el("option", { value: "", textContent: "Any day" }), ...days.map((d) => el("option", { value: d, textContent: d })));
   onDay.value = days.includes(chosen) ? chosen : "";
+  const who = forWho.value, all = people();
+  forWho.replaceChildren(el("option", { value: "", textContent: "All grandparents" }), ...all.map((p) => el("option", { value: p.id, textContent: p.name })));
+  forWho.value = all.some((p) => p.id === who) ? who : "";
+  forWho.hidden = all.length < 2;
   if (!mail.isConnected) $("news").replaceChildren(newsHead, newsTools, mail);
   showNews();
 }
 
 function showNews() {
-  const bulletins = told();
+  const who = people().find((p) => p.id === forWho.value);
+  const bulletins = who ? told().filter((b) => heardBy(b).some((p) => p.id === who.id)).map((b) => only(b, who)) : told();
   pills.replaceChildren(...Object.entries(KINDS).flatMap(([id, [name, fits]]) => {
     const count = bulletins.filter(fits).length;
     if (!count && id !== kind) return [];
@@ -842,9 +860,9 @@ function showNews() {
   const shown = found.find((b) => b.id === openId) ?? found[0];
   const same = newsOpen.dataset.id === shown?.id, at = [newsList.scrollTop, same ? newsOpen.scrollTop : 0];
   newsList.replaceChildren(...(found.length ? found.map((b) => pickOf(b, b === shown)) : [el("p", { className: "soft", role: "status", textContent: "No bulletins match." }),
-    button("Clear filters", () => { kind = "all"; seek.value = onDay.value = ""; showNews(); seek.focus(); }, "link")]),
+    button("Clear filters", () => { kind = "all"; seek.value = onDay.value = forWho.value = ""; showNews(); seek.focus(); }, "link")]),
     ...(state.more.bulletins || state.more.checkIns ? [olderButton("Load older bulletins", "bulletins", "checkIns")] : []));
-  newsOpen.replaceChildren(...(shown ? [button("← All bulletins", () => { playing?.pause(); reading = false; mail.classList.remove("reading"); }, "link toList"), bulletin(shown)] : []));
+  newsOpen.replaceChildren(...(shown ? [button("← All bulletins", () => { playing?.pause(); reading = false; mail.classList.remove("reading"); }, "link toList"), bulletin(shown, who)] : []));
   newsOpen.dataset.id = shown?.id ?? "";
   mail.classList.toggle("reading", reading && Boolean(shown));
   [newsList.scrollTop, newsOpen.scrollTop] = at;
@@ -853,11 +871,13 @@ function showNews() {
 /** One bulletin in the list: when, the gist, and what stands out. */
 function pickOf(b, current) {
   const read = b.news.filter((n) => n.status === "read").map((n) => n.summary), undecided = undecidedIn(b), lastCall = b.calls.at(-1);
+  // With several people, one call's time would look like everyone's.
+  const everyone = !forWho.value && !b.checkIn && canCall ? heardBy(b) : [], reached = everyone.filter((p) => b.calls.some((c) => c.listenerId === p.id)).length;
   const node = button("", () => { playing?.pause(); openId = b.id; reading = true; showNews(); document.querySelector(".page").scrollTop = 0; newsList.querySelector("[aria-current]")?.focus(); }, "pick");
   const tag = (text) => el("span", { className: "tag", textContent: text });
   node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
     el("span", { className: "gist", textContent: b.checkIn ? `Check-in call to ${b.checkIn}` : read.join(" ") || "Nothing to read out" }),
-    ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), lastCall && tag(`${lastCall.status === "missed" ? "No answer, called" : "Called"}${how(lastCall)}, ${day(lastCall.at)}, ${time(lastCall.at)}`)].filter(Boolean));
+    ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), everyone.length > 1 ? tag(`${reached} of ${everyone.length} called`) : lastCall && tag(`${lastCall.status === "missed" ? "No answer, called" : "Called"}${how(lastCall)}, ${day(lastCall.at)}, ${time(lastCall.at)}`)].filter(Boolean));
   if (current) node.setAttribute("aria-current", "true");
   return node;
 }
@@ -889,20 +909,30 @@ function callNowBox() {
     ready.length > open.length && el("p", { className: "soft", textContent: `${ready.filter((l) => !l.openNow).map((l) => l.name).join(" and ")} can be called from 9 AM to 9 PM, India time.` }),
     !ready.length && el("p", { className: "soft", textContent: "Calls only ring phones on our own test list for now, and nobody here is on it yet. To hear one on your own phone, add yourself under People, then send us your number from Settings, under Support." }));
 }
-function callButtons(b) {
-  const reached = canCall && b.recordings.length ? state.callable.filter((l) => reaches(b, l)) : [];
+function callButtons(b, who) {
+  const reached = canCall && b.recordings.length ? state.callable.filter((l) => reaches(b, l) && (!who || l.id === who.id)) : [];
   return el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
       await post(here(`bulletins/${b.id}/call`), { listener: l.id });
       await refresh(true);
       return `${l.name}'s phone should ring in a few seconds.`;
     }), "yes")), canCall && b.recordings.length > 0 && !state.callable.length && button("Add someone to call", () => showTab("folk")));
 }
+/** A row for each grandparent: their language, whether they were called, and a button to call them. */
+function whoHeard(b, all) {
+  return el("div", { className: "heard" }, el("h3", { textContent: "Grandparents" }), list(all.map((p) => {
+    const calls = b.calls.filter((c) => c.listenerId === p.id), c = calls.at(-1);
+    const status = !c ? "Not called yet" : `${{ placed: "", answered: "Answered. ", missed: "No answer. " }[c.status]}Called${how(c)}, ${day(c.at)}, ${time(c.at)}${calls.length > 1 ? ` (${calls.length} calls)` : ""}`;
+    return row(el("div", {}, el("strong", { textContent: p.name }), p.language && el("span", { className: "soft", textContent: ` ${LANGUAGES[p.language] ?? p.language}` }), el("div", { className: "soft", textContent: status })), callButtons(b, p));
+  })));
+}
 
-function bulletin(b) {
+function bulletin(b, who) {
   const some = (status) => b.news.filter((n) => n.status === status);
+  const all = who || b.checkIn || !canCall ? [] : heardBy(b);
   /** Follow-ups are told as one update, and this says so. */
   const told = (n) => el("div", {}, n.summary, n.messages > 1 && el("div", { className: "soft", textContent: `Put together from ${n.messages} messages` }));
-  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`, callButtons(b)));
+  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`, all.length < 2 && callButtons(b, who)));
+  if (all.length > 1) panel.append(whoHeard(b, all));
   if (b.missing?.length) {
     const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
     panel.append(el("div", { className: "alert" }, el("span", { textContent: `This isn't in ${names} yet. It was made before someone here chose it.` }),
@@ -918,7 +948,7 @@ function bulletin(b) {
   for (const r of b.recordings) listen.append(...recording(r, b), el("details", { open: b.recordings.length === 1 }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
   if (b.checkIn) listen.append(el("p", { textContent: "A check-in call. It asked how they are, and if they want to say anything." }));
   else if (!b.recordings.length) listen.append(el("p", { className: "soft", textContent: some("read").length ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
-  for (const c of b.calls) listen.append(el("p", { className: "soft", textContent: called(c) }));
+  for (const c of b.calls) if (all.length < 2 || !c.listenerId) listen.append(el("p", { className: "soft", textContent: called(c) }));
   for (const r of b.replies) {
     listen.append(el("h3", { textContent: replyTitle(r) + (SAMPLE ? " (made up)" : "") }), player(here(`replies/${r.id}/audio`), "the reply"),
       ...(r.text ? [el("p", { lang: r.language, textContent: r.text })] : []),
