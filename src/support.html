@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3e6cb">
+{{theme}}
 <meta name="description" content="Get help, report a problem or suggest a feature.">
 <link rel="icon" href="/app-icon.svg">
 <title>Support: kushalama</title>
 <style>
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
-  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; }
+  :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; --night:#1f1b16; --link:#a8330b; --box:#fff; }
+  :root[data-theme=dark] { color-scheme:dark; --cream:#1c1814; --ink:#f3e6cb; --paper:#292219; --soft:#bdae94; --link:#ff9166; --box:#1c1814; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:1.125rem/1.6 "Anek Telugu", system-ui, sans-serif; overflow-wrap:break-word; }
   h1, h2 { font-family:"Baloo", system-ui, sans-serif; line-height:1.1; margin:0; text-wrap:balance; }
@@ -25,6 +27,7 @@
   header { background:var(--cream); padding:1.2rem 0 clamp(2rem, 6vw, 3.5rem); }
   header nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:clamp(2rem, 6vw, 3.5rem); }
   header img { display:block; width:9.5rem; }
+  header .theme { margin-left:auto; margin-right:.6rem; }
   header nav a:last-child { font-weight:600; padding:.7rem 0; }
   main { padding-bottom:5rem; }
   .soft { color:var(--soft); }
@@ -36,11 +39,11 @@
   .kinds { display:grid; gap:.6rem; margin-top:.6rem; grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr)); }
   .kinds label { display:flex; align-items:center; gap:.6rem; min-height:54px; padding:.5rem 1rem; border:2px solid transparent; border-radius:1rem; background:var(--paper); font-weight:600; cursor:pointer; }
   .kinds label:has(:checked) { border-color:var(--orange); } .kinds label:has(:focus-visible) { outline:3px solid var(--ink); outline-offset:2px; }
-  .kinds input { width:1.2rem; height:1.2rem; accent-color:#a8330b; }
-  form input:not([type=radio]), textarea { display:block; width:100%; margin-top:.4rem; padding:.8rem .9rem .65rem; border:1px solid #857a68; border-radius:.9rem; background:#fff; color:inherit; font:inherit; }
+  .kinds input { width:1.2rem; height:1.2rem; accent-color:var(--link); }
+  form input:not([type=radio]), textarea { display:block; width:100%; margin-top:.4rem; padding:.8rem .9rem .65rem; border:1px solid #857a68; border-radius:.9rem; background:var(--box); color:inherit; font:inherit; }
   textarea { min-height:10rem; resize:vertical; }
   .hp { position:absolute; left:-999rem; }
-  form button { justify-self:start; min-height:56px; padding:.7rem 1.8rem .5rem; border:0; border-radius:99px; background:var(--orange); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+  form button { justify-self:start; min-height:56px; padding:.7rem 1.8rem .5rem; border:0; border-radius:99px; background:var(--orange); color:var(--night); font:inherit; font-weight:700; cursor:pointer; }
   form button:hover { background:var(--ink); color:var(--cream); } form button:disabled { opacity:.55; }
   [role=status]:empty { display:none; } [role=status] { margin:0; font-weight:600; }
   .done { margin-top:2.5rem; padding:clamp(1.3rem, 5vw, 2.2rem); border-radius:1.6rem; background:var(--cream); } .done h2 { margin:0; font-size:2.2rem; }
@@ -49,7 +52,7 @@
 <body>
 <header>
   <div class="wrap">
-    <nav><a href="/"><img src="/wordmark.svg" alt="kushalama"></a><a href="/app">Sign in</a></nav>
+    <nav><a href="/"><img class="on-light" src="/wordmark.svg" alt="kushalama"><img class="on-dark" src="/wordmark-on-dark.svg" alt="kushalama"></a><button class="theme" type="button" aria-label="Dark mode" title="Dark mode"></button><a href="/app">Sign in</a></nav>
     <h1>How can we help?</h1>
     <p>Ask a question, tell us what broke, or suggest something new. You'll get a ticket number now and an answer by email.</p>
   </div>

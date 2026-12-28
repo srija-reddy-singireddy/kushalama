@@ -10,8 +10,8 @@ const TYPES: Record<string, string> = {
 };
 
 const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-/** The footer is the same on every public page. */
-const page = (name: string) => read(name).replace("{{footer}}", () => read("footer.html"));
+/** The footer is the same on every public page, and dark mode works the same way on all of them. */
+const page = (name: string) => read(name).replace("{{footer}}", () => read("footer.html")).replace("{{theme}}", () => read("theme.html"));
 /** `contact` is where people write about their privacy. */
 export const readPages = (contact = "") => ({
   site: page("site.html"), app: page("page.html"),

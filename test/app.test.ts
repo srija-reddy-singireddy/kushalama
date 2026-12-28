@@ -439,7 +439,8 @@ test("the website, the family page and the sample open without signing in", asyn
   assert.equal(await (await raw("GET", "/")).text(), "<p>site</p>");
   assert.equal(await (await raw("GET", "/sample")).text(), "<p>app</p>");
   assert.equal(await (await raw("GET", "/privacy")).text(), "<p>privacy</p>");
-  assert.ok(Object.values(readPages("a@b.test")).every((html) => !/\{\{\w+\}\}/.test(html)), "the contact address and footer are filled in everywhere");
+  assert.ok(Object.values(readPages("a@b.test")).every((html) => !/\{\{\w+\}\}/.test(html)), "the contact address, footer and dark mode are filled in everywhere");
+  assert.ok(Object.values(readPages()).every((html) => html.includes("dataset.theme") && html.includes('class="theme"')), "every page can be switched to dark");
   assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
 });
 

@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1f1b16">
+{{theme}}
 <link rel="icon" href="/app-icon.svg">
 <title>kushalama</title>
 <style>
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; unicode-range:U+0951-0952,U+0964-0965,U+0C00-0C7F,U+200C-200D,U+25CC; }
-  :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --page:#faf6ee; --card:#fffdf9; --tint:#fde9df; --ok:#1d6b3f; --go:#f04e1b; --deep:#a8330b; --line:#e6dcc8; --holdbg:#fbe2a0; }
+  :root { color-scheme:light; --ink:#1f1b16; --soft:#685c4c; --cream:#f3e6cb; --page:#faf6ee; --card:#fffdf9; --tint:#fde9df; --ok:#1d6b3f; --go:#f04e1b; --deep:#a8330b; --line:#e6dcc8; --holdbg:#fbe2a0; --box:#fff; --paper:#fffaf0; --stage:#1f1b16;
+    /* These stay as they are on orange and on the black panel, in both modes. */
+    --night:#1f1b16; --day:#f3e6cb; }
+  :root[data-theme=dark] { color-scheme:dark; --ink:#f1e7d3; --soft:#b8aa92; --cream:#1c1814; --page:#16130f; --card:#1f1a15; --tint:#43261a; --ok:#7fd0a0; --deep:#ff9166; --line:#3a3229; --holdbg:#4a3a14; --box:#231e18; --paper:#292219; --stage:#110e0b; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.5 "Anek Telugu", system-ui, "Noto Sans Telugu", sans-serif; }
   h1, h2, h3 { line-height:1.25; font-weight:700; }
@@ -26,20 +30,21 @@
   .which { min-width:0; padding-left:1rem; border-left:1px solid var(--line); font-weight:600; }
   .which span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .which select { max-width:100%; min-height:44px; border:0; background:none; font:inherit; color:inherit; }
-  .account { display:flex; align-items:center; gap:.9rem; margin-left:auto; min-width:0; font-size:.92rem; }
+  .top .theme { margin-left:auto; }
+  .account { display:flex; align-items:center; gap:.9rem; min-width:0; font-size:.92rem; }
   .account .who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); }
   .side { grid-area:side; display:flex; flex-direction:column; overflow-y:auto; padding:1rem .75rem; background:var(--card); border-right:1px solid var(--line); }
   .side button[data-tab] { display:flex; align-items:center; gap:.75rem; width:100%; min-height:46px; margin-bottom:.15rem; padding:0 .8rem; border:0; border-radius:10px; background:none; text-align:left; font-weight:500; }
   .side button[data-tab]:hover { background:var(--page); }
   .side button[aria-current] { background:var(--tint); color:var(--deep); font-weight:700; }
   .side svg { flex:none; width:20px; height:20px; }
-  .side i { margin-left:auto; min-width:1.5rem; padding:.1rem .4rem 0; border-radius:99px; background:var(--deep); color:#fff; font-style:normal; font-size:.8rem; font-weight:700; text-align:center; }
+  .side i { margin-left:auto; min-width:1.5rem; padding:.1rem .4rem 0; border-radius:99px; background:var(--deep); color:var(--card); font-style:normal; font-size:.8rem; font-weight:700; text-align:center; }
   .side .account { display:none; }
   #menu, #shade { display:none; }
   .page { grid-area:page; overflow-y:auto; padding:1.75rem 2rem 5rem; }
   .sample { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; margin-bottom:1.5rem; padding:.7rem 1rem; border-radius:10px; background:var(--holdbg); }
   .sample a { font-weight:700; color:inherit; }
-  #status { position:fixed; z-index:5; left:50%; bottom:1.5rem; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 2rem); border-radius:10px; background:var(--ink); color:#fff; box-shadow:0 6px 24px #0003; }
+  #status { position:fixed; z-index:5; left:50%; bottom:1.5rem; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 2rem); border-radius:10px; background:var(--ink); color:var(--page); box-shadow:0 6px 24px #0003; }
   #status:not(:empty) { padding:.75rem 1.2rem .65rem; }
 
   .head { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; margin-bottom:1.5rem; }
@@ -49,13 +54,14 @@
   .view h2 { margin:0 0 .9rem; font-size:1.2rem; }
   .view h3 { margin:1.2rem 0 .4rem; font-size:1.02rem; }
   .view p { margin:0 0 .7rem; }
-  .panel { min-width:0; margin-bottom:1.25rem; padding:1.35rem 1.5rem; border:1px solid var(--line); border-radius:14px; background:#fff; }
+  .panel { min-width:0; margin-bottom:1.25rem; padding:1.35rem 1.5rem; border:1px solid var(--line); border-radius:14px; background:var(--box); }
   .panel > :first-child { margin-top:0; } .panel > :last-child { margin-bottom:0; }
+  .panel a:not([class]) { color:var(--deep); }
   .panel > form { margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--line); }
   .titled { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.6rem; }
   .titled h2 { margin:0; }
   .stats { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1.25rem; margin-bottom:1.25rem; }
-  .stat { display:block; width:100%; padding:1.2rem 1.4rem; border:1px solid var(--line); border-radius:14px; background:#fff; text-align:left; }
+  .stat { display:block; width:100%; padding:1.2rem 1.4rem; border:1px solid var(--line); border-radius:14px; background:var(--box); text-align:left; }
   .stat:hover { border-color:var(--deep); }
   .stat span { display:block; font-weight:600; }
   .stat strong { display:block; margin:.35rem 0 .1rem; font-size:2.3rem; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
@@ -80,10 +86,10 @@
   .rows li:first-child { border-top:0; }
   .hold { background:var(--holdbg); border-radius:12px; padding:.8rem 1rem !important; border:0 !important; margin-bottom:.5rem; }
   .pair { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
-  .pair button, .quiet { min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:#fff; font-weight:600; }
+  .pair button, .quiet { min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; }
   .pair button:hover, .quiet:hover { background:var(--page); }
-  .pair .yes { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .wide { display:inline-block; min-height:46px; padding:.45rem 1.3rem .3rem; border:0; border-radius:10px; background:var(--go); color:var(--ink); font-weight:700; }
+  .pair .yes, .pair .yes:hover { background:var(--ink); border-color:var(--ink); color:var(--page); }
+  .wide { display:inline-block; min-height:46px; padding:.45rem 1.3rem .3rem; border:0; border-radius:10px; background:var(--go); color:var(--night); font-weight:700; }
   .panel > .wide { margin:.4rem 0 .9rem; }
   .tag { display:inline-block; padding:.15rem .6rem 0; border-radius:99px; background:var(--tint); color:var(--deep); font-size:.84rem; font-weight:600; white-space:nowrap; }
   .code { font-size:1.35rem; font-weight:700; letter-spacing:.08em; user-select:all; }
@@ -92,7 +98,7 @@
   .titled .link { min-height:44px; }
   summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; text-decoration:underline; }
   .fields label { display:block; max-width:32rem; font-weight:600; margin-bottom:.9rem; }
-  .fields input:not([type=checkbox]), .fields select, .fields textarea { display:block; width:100%; min-height:46px; margin-top:.25rem; padding:.6rem .75rem .5rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .fields input:not([type=checkbox]), .fields select, .fields textarea { display:block; width:100%; min-height:46px; margin-top:.25rem; padding:.6rem .75rem .5rem; border:1px solid #857a68; border-radius:10px; background:var(--box); }
   .fields textarea { min-height:6.5rem; resize:vertical; }
   .fields .tick { display:flex; gap:.7rem; font-weight:500; }
   .tick input { flex:none; width:24px; height:24px; accent-color:var(--ink); }
@@ -102,8 +108,8 @@
   .tongue { margin-top:.7rem; font-weight:700; }
   .script { font-size:1.06rem; line-height:1.7; max-width:48rem; }
   .player { display:flex; align-items:center; gap:.8rem; max-width:34rem; margin:.5rem 0; }
-  .player button { flex:none; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--go); color:var(--ink); }
-  .track { flex:1; height:5px; border-radius:9px; background:#0002; overflow:hidden; }
+  .player button { flex:none; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--go); color:var(--night); }
+  .track { flex:1; height:5px; border-radius:9px; background:var(--line); overflow:hidden; }
   .track i { display:block; height:100%; width:0; background:var(--go); }
   .player span { font-size:.84rem; color:var(--soft); min-width:2.6rem; text-align:right; font-variant-numeric:tabular-nums; }
   .chips { display:flex; gap:.4rem; flex-wrap:wrap; }
@@ -136,7 +142,7 @@
   @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
   #door { min-height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr); background:var(--cream); }
-  .hello { position:relative; display:grid; align-content:center; justify-items:start; gap:.4rem; padding:2.6rem 1.5rem; background:var(--ink); color:var(--cream); overflow:hidden; }
+  .hello { position:relative; display:grid; align-content:center; justify-items:start; gap:.4rem; padding:2.6rem 1.5rem; background:var(--stage); color:var(--day); overflow:hidden; }
   .hello > * { position:relative; z-index:1; }
   .hello a img { display:block; width:9rem; margin-bottom:1.4rem; }
   .hello strong { font-size:clamp(3rem, 8vw, 6.4rem); line-height:1.15; font-weight:700; color:var(--go); }
@@ -145,10 +151,10 @@
   .hello i + i { animation-delay:1.5s; } .hello i + i + i { animation-delay:3s; }
   @keyframes ring { 0% { transform:scale(.4); opacity:.8; } 100% { transform:scale(2.1); opacity:0; } }
   .enter { display:grid; place-content:center; justify-items:center; padding:2rem 1rem 3rem; }
-  .card { width:min(25rem, 100vw - 2rem); background:#fffaf0; padding:2rem 1.8rem; border-radius:26px; box-shadow:0 24px 60px #5b3a141f; animation:arrive .7s cubic-bezier(.2,.8,.2,1); }
+  .card { width:min(25rem, 100vw - 2rem); background:var(--paper); padding:2rem 1.8rem; border-radius:26px; box-shadow:0 24px 60px #5b3a141f; animation:arrive .7s cubic-bezier(.2,.8,.2,1); }
   @keyframes arrive { from { opacity:0; transform:translateY(1.6rem); } }
   .card h1 { margin:0 0 .5rem; font:700 2.2rem/1.05 "Baloo", "Anek Telugu", system-ui, sans-serif; letter-spacing:-.02em; }
-  .google { display:flex; align-items:center; justify-content:center; gap:.8rem; min-height:56px; margin:.4rem 0 1.2rem; padding:0 1.2rem; border:1.5px solid #857a68; border-radius:99px; background:#fff; color:var(--ink); font-weight:700; font-size:1.08rem; text-decoration:none; transition:transform .25s, box-shadow .25s; }
+  .google { display:flex; align-items:center; justify-content:center; gap:.8rem; min-height:56px; margin:.4rem 0 1.2rem; padding:0 1.2rem; border:1.5px solid #857a68; border-radius:99px; background:var(--box); color:var(--ink); font-weight:700; font-size:1.08rem; text-decoration:none; transition:transform .25s, box-shadow .25s; }
   .google:hover { transform:translateY(-2px); box-shadow:0 10px 24px #5b3a1426; }
   .google svg { flex:none; width:22px; height:22px; stroke:none; }
   .google span { padding-top:.2rem; }
@@ -156,11 +162,11 @@
   @media (prefers-reduced-motion:reduce) { .hello i, .card { animation:none; } .google { transition:none; } }
   .card p { margin:0 0 1rem; } .card a { color:inherit; } .card p:last-of-type { margin-bottom:0; }
   .card label { display:block; font-weight:600; margin-bottom:.9rem; }
-  .card input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #857a68; border-radius:10px; background:#fff; }
+  .card input { width:100%; margin-top:.3rem; padding:.7rem; border:1px solid #857a68; border-radius:10px; background:var(--box); }
   .card .wide { width:100%; margin:.3rem 0; }
   .plain { display:grid; place-items:center; text-decoration:none; background:none; border:1.5px solid var(--ink); color:inherit; }
   .card [role=status]:not(:empty) { margin:.8rem 0 0; }
-  .small { font-size:.88rem; color:#5f5545; }
+  .small { font-size:.88rem; color:var(--soft); }
   .signedInAs { margin:1rem 0 0; }
   .signedInAs .who { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .signedInAs button { min-height:44px; padding:0; border:0; background:none; color:var(--ink); font-weight:700; text-decoration:underline; }
@@ -208,8 +214,9 @@
 <div id="room" hidden>
   <header class="top">
     <button id="menu" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-    <a class="logo" href="/"><img src="/wordmark.svg" alt="kushalama home"></a>
+    <a class="logo" href="/"><img class="on-light" src="/wordmark.svg" alt="kushalama home"><img class="on-dark" src="/wordmark-on-dark.svg" alt="kushalama home"></a>
     <div class="which" id="which"></div>
+    <button class="theme" type="button" aria-label="Dark mode" title="Dark mode"></button>
     <div class="account"><span class="who"></span><button class="signOut quiet" type="button">Sign out</button></div>
   </header>
   <div id="shade"></div>

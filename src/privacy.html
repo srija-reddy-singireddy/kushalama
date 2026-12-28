@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3e6cb">
+{{theme}}
 <meta name="description" content="What Kushalama keeps, who else handles it, and how to delete it.">
 <link rel="icon" href="/app-icon.svg">
 <title>Privacy: kushalama</title>
@@ -12,6 +13,7 @@
   @font-face { font-family:"Anek Telugu"; src:url(/anek-telugu-latin-wght-normal.woff2) format("woff2"); font-weight:100 800; font-display:swap; }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
   :root { color-scheme:light; --cream:#f3e6cb; --ink:#1f1b16; --orange:#f04e1b; --paper:#fffaf0; --soft:#665a49; }
+  :root[data-theme=dark] { color-scheme:dark; --cream:#1c1814; --ink:#f3e6cb; --paper:#292219; --soft:#bdae94; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--paper); color:var(--ink); font:1.125rem/1.6 "Anek Telugu", system-ui, sans-serif; overflow-wrap:break-word; }
   h1, h2 { font-family:"Baloo", system-ui, sans-serif; line-height:1.1; margin:0; text-wrap:balance; }
@@ -25,6 +27,7 @@
   header { background:var(--cream); padding:1.2rem 0 clamp(2rem, 6vw, 3.5rem); }
   header nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:clamp(2rem, 6vw, 3.5rem); }
   header img { display:block; width:9.5rem; }
+  header .theme { margin-left:auto; margin-right:.6rem; }
   header nav a:last-child { font-weight:600; padding:.7rem 0; }
   main { padding-bottom:5rem; }
   .soft { color:var(--soft); }
@@ -35,7 +38,7 @@
 <body>
 <header>
   <div class="wrap">
-    <nav><a href="/"><img src="/wordmark.svg" alt="kushalama"></a><a href="/app">Sign in</a></nav>
+    <nav><a href="/"><img class="on-light" src="/wordmark.svg" alt="kushalama"><img class="on-dark" src="/wordmark-on-dark.svg" alt="kushalama"></a><button class="theme" type="button" aria-label="Dark mode" title="Dark mode"></button><a href="/app">Sign in</a></nav>
     <h1>Privacy</h1>
     <p>What Kushalama keeps, who else handles it, and how to delete it.</p>
     <p class="soft">Last changed on 27 December 2026.</p>
