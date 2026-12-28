@@ -75,12 +75,15 @@ export class WhatsApp {
   }
 
   /** The messages in a signed request, and Meta's error codes for any of ours that didn't arrive. Null if the signature is wrong. */
-  open(body: Uint8Array, signature: string): { messages: WhatsAppMessage[]; undelivered: number[] } | null {
+  open(body: Uint8Array, signature: string): { messages: WhatsAppMessage[]; undelivered: number[]; otherNumber: boolean } | null {
     const sent = openSigned<Delivery>(body, signature, this.#options.appSecret);
     if (!sent) return null;
-    const ours = (sent.entry ?? []).flatMap((e) => e.changes ?? []).flatMap(({ value }) => (value?.metadata?.phone_number_id === this.#options.numberId ? [value] : []));
+    const all = (sent.entry ?? []).flatMap((e) => e.changes ?? []);
+    const ours = all.flatMap(({ value }) => (value?.metadata?.phone_number_id === this.#options.numberId ? [value] : []));
     return {
       messages: ours.flatMap((v) => v.messages ?? []),
+      // Most likely the wrong ID in the settings, which would otherwise look as if nobody had written.
+      otherNumber: all.some(({ value }) => Boolean(value?.messages?.length) && value?.metadata?.phone_number_id !== this.#options.numberId),
       undelivered: ours.flatMap((v) => v.statuses ?? []).filter((s) => s.status === "failed").map((s) => s.errors?.[0]?.code ?? 0),
     };
   }

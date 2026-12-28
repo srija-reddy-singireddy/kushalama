@@ -1725,3 +1725,13 @@ test("the pages have every phrase in all ten languages, with the same gaps to fi
     assert.ok(readAssets().has(`/words-${code}.json`), `${code} can be fetched by the page`);
   }
 });
+
+test("a WhatsApp message to a number that isn't ours is noticed, not just dropped", () => {
+  const box = new WhatsApp({ numberId: "us", number: "15550001111", accessToken: "t", appSecret: "s", verifyToken: "v" });
+  const opened = (id: string) => {
+    const body = new TextEncoder().encode(JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: id }, messages: [{ id: "1" }] } }] }] }));
+    return box.open(body, `sha256=${createHmac("sha256", "s").update(body).digest("hex")}`)!;
+  };
+  assert.deepEqual([opened("us").messages.length, opened("us").otherNumber], [1, false]);
+  assert.deepEqual([opened("the account").messages.length, opened("the account").otherNumber], [0, true]);
+});

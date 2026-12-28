@@ -838,3 +838,5 @@ Thursday
 Friday
 Saturday
 Sunday
+Connect chat
+Upload chat

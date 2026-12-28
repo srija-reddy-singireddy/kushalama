@@ -102,6 +102,9 @@
   .linked strong { display:block; font-size:1.1rem; overflow-wrap:anywhere; }
   .linked p { margin:0; }
   .linked .pair { grid-column:1 / -1; }
+  .ways { display:flex; flex-wrap:wrap; gap:.5rem; padding:1rem 0 0; } .ways button { display:flex; align-items:center; gap:.5rem; min-height:var(--tap); padding:0 1.1rem; border:1px solid var(--line); border-radius:99px; background:none; font-weight:600; color:var(--soft); }
+  .ways button:hover { color:var(--ink); } .ways button[aria-current] { color:var(--ink); border-color:var(--go); }
+  .ways svg { flex:none; width:16px; height:16px; color:var(--ok); stroke-width:3; }
   .part { max-width:48rem; padding:1.1rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
   /* Settings: what it is on the left, what can be done about it on the right. */
@@ -992,7 +995,7 @@ function renderHome() {
   const parts = [], left = [];
 
   const undecided = bulletins.flatMap((b) => b.news).filter((n) => n.status === "held" && n.canDecide).length;
-  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, { connect: "WhatsApp", news: "held", settings: "plan" }[to]), "quiet"));
+  const alert = (text, action, to) => el("div", { className: "alert" }, el("span", { textContent: text }), button(action, () => showTab(to, { connect: "upload", news: "held", settings: "plan" }[to]), "quiet"));
   if (undecided) parts.push(alert(`${many(undecided, "piece")} of private news ${undecided === 1 ? "needs" : "need"} your decision before anyone hears ${undecided === 1 ? "it" : "them"}.`, "Decide", "news"));
   if (me.charging) {
     const { credits, open } = state.wallet;
@@ -1033,8 +1036,8 @@ function renderHome() {
   const linked = () => el("span", { className: "yes-text", textContent: "✓ Connected" });
   const platforms = el("section", { className: "panel" }, titled("Groups and platforms", go("Manage")), table(["Platform", "Group", "Added by", "Messages", "Last update", "Status"], [
     uploaded ? [name("WhatsApp"), "Family group chat", reporter.name, String(reporter.messages), day(reporter.exportedAt), el("span", { className: "yes-text", textContent: "✓ Uploaded by hand" })]
-      : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat", "WhatsApp") : none()],
-    ...(me.whatsapp ? [[name("WhatsApp"), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect", "WhatsApp")]] : []),
+      : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat", "upload") : none()],
+    ...(me.whatsapp ? [[name("WhatsApp"), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect", "chat")]] : []),
     ...(groups.length ? groups.map((g) => [name("Telegram"), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
       : me.telegram ? [[name("Telegram"), "Family group", "–", "–", "–", go("Connect", "Telegram")]] : []),
     ...(me.telegram ? [[name("Telegram"), "Messages you send us", state.telegram ? family.me.name : "–", "–", "–", state.telegram ? linked() : go("Connect", "Telegram")]] : []),
@@ -1265,11 +1268,21 @@ const notHere = (app) => el("p", { className: "soft", textContent: SAMPLE ? `Thi
 
 /** Each app has its own tab, whose link icon is green once it is linked. */
 const APPS = {
-  WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => [me.whatsapp && whatsappChat(), whatsapp()] },
+  WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => (me.whatsapp ? [ways(), way === "chat" ? whatsappChat() : whatsapp()] : [whatsapp()]) },
   Telegram: { linked: () => Boolean(state.groups.length || state.telegram), show: () => [telegram(), telegramChat()] },
   Instagram: { linked: () => state.instagram, show: () => [instagram()] },
 };
 let app = "WhatsApp";
+
+/** The two ways to bring WhatsApp in: chatting with us, or uploading the family's group. */
+const WAYS = { chat: ["Connect chat", () => state.whatsapp], upload: ["Upload chat", () => state.reporter.exportedAt] };
+let way = "chat";
+const ways = () => el("div", { className: "ways" }, ...Object.entries(WAYS).map(([id, [name, done]]) => {
+  const node = button(name, () => { way = id; renderConnect(); $("connect").querySelector(".ways [aria-current]").focus(); });
+  if (done()) { node.prepend(linkIcon()); node.title = `${name}, linked`; }
+  if (id === way) node.setAttribute("aria-current", "true");
+  return node;
+}));
 
 function renderConnect() {
   const tabs = el("div", { className: "apps" }, ...Object.entries(APPS).map(([name, { linked }]) => {
@@ -1610,7 +1623,7 @@ $("menu").onclick = () => { openMenu(true); document.querySelector(".side [aria-
 $("shade").onclick = () => openMenu(false);
 addEventListener("keydown", (event) => { if (event.key === "Escape" && $("room").classList.contains("menu")) { openMenu(false); $("menu").focus(); } });
 
-/** `which` is the grandparent to edit in People, the app in Groups and platforms, the filter in Bulletins, or the part of Messages or Settings. */
+/** `which` is the grandparent to edit in People, the app or the way into WhatsApp in Groups and platforms, the filter in Bulletins, or the part of Messages or Settings. */
 function showTab(name, which) {
   const moved = tab !== name;
   if (moved) document.querySelector(".page").scrollTop = 0;
@@ -1625,7 +1638,7 @@ function showTab(name, which) {
   const failed = (e) => say(e.message);
   if (name === "home") { if (!playing) renderHome(); loadHome().catch(failed); }
   if (name === "folk") loadFolk(which).catch(failed);
-  if (name === "connect") { app = which ?? app; loadConnect().catch(failed); }
+  if (name === "connect") { if (WAYS[which]) { app = "WhatsApp"; way = which; } else app = which ?? app; loadConnect().catch(failed); }
   if (name === "messages") showPart(which ?? "sharedPart");
   if (name === "news") { if (which) { kind = which; } reading = false; renderNews(); }
   if (name === "settings") openSection(which ?? "account");
