@@ -16,7 +16,7 @@ const CHAT: Array<{ from: string; text: string; photo?: string }> = [
   { from: "Lakshmi", text: "Meena won first prize in drawing!", photo: "sample-certificate.png" },
   { from: "Kavya", text: "Super Meena! 👏" },
   { from: "Anil", text: "Naaku kotha job vachindi! Hyderabad lo, January lo join avtunna" },
-  { from: "Padma", text: "Naa BP konchem ekkuva undi, amma ki cheppakandi" },
+  { from: "Varun", text: "Naa BP konchem ekkuva undi, amma ki cheppakandi" },
   { from: "Ramesh", text: "మేము ఈ ఆదివారం తిరుపతి వెళ్తున్నాం. టికెట్లు దొరికాయి." },
   { from: "Kavya", text: "wifi password enti" },
 ];
@@ -66,7 +66,7 @@ writeFileSync(new URL("sample-reply.mp3", folder), replyAudio);
 const bulletinId = randomUUID();
 const item = (summary: string, status: string) => ({ id: randomUUID(), summary, status, canDecide: status !== "read" });
 const inNews = new Set([...news, ...held].flatMap((n) => n.messageIds));
-const members = ["Lakshmi", "Suresh", "Anil", "Padma", "Kavya", "Ramesh"].map((name, i) => (
+const members = ["Lakshmi", "Suresh", "Anil", "Varun", "Kavya", "Ramesh"].map((name, i) => (
   { id: randomUUID(), name, role: i === 0 ? "owner" : "member", me: i === 0 }));
 writeFileSync(new URL("sample-family.json", folder), JSON.stringify({
   chat: {

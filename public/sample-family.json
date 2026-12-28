@@ -58,7 +58,7 @@
    },
    {
     "id": "b956ddf6-8c58-4b35-aefb-32b8066baf86",
-    "from": "Padma",
+    "from": "Varun",
     "shown": "Naa BP konchem ekkuva undi, amma ki cheppakandi",
     "photo": null,
     "voice": false,
@@ -126,7 +126,7 @@
      },
      {
       "id": "8db27a0d-5e66-4e84-ae6f-53529492169d",
-      "summary": "Padma has slightly high blood pressure and asked not to tell her mother.",
+      "summary": "Varun has slightly high blood pressure and asked not to tell his mother.",
       "status": "held",
       "canDecide": true
      }
@@ -205,7 +205,7 @@
    },
    {
     "id": "b5654c92-1816-4eb6-b49d-28df60b0964e",
-    "name": "Padma",
+    "name": "Varun",
     "role": "member",
     "me": false
    },
