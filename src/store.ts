@@ -7,8 +7,8 @@ import type { Incoming } from "./incoming.ts";
 import type { Message, NewsItem } from "./types.ts";
 import type { WhatsAppPerson } from "./whatsapp.ts";
 
-/** A linked member writing to our WhatsApp number. */
-export interface WhatsAppSender extends WhatsAppPerson {
+/** A linked member writing to us in a private chat. */
+export interface Sender {
   familyId: string;
   memberId: string;
   userId: string;
@@ -18,6 +18,7 @@ export interface WhatsAppSender extends WhatsAppPerson {
   /** What the first listener speaks, for reading cards and certificates. */
   language: string;
 }
+export type WhatsAppSender = Sender & WhatsAppPerson;
 
 export interface Family {
   id: string;
@@ -211,7 +212,7 @@ export class Store {
   }
 
   /** `waiting` is what the next bulletin would cover: new messages, and held news that has been approved. */
-  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; bulletins: Bulletin[] }> {
+  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
     return this.#db.as(userId, async (query) => {
       const messages = await query<StoredMessage>(
         `select g.id, g.sender as "from", g.text, g.shown, g.voice, g.photo_type as photo, g.at, g.bulletin_id as "bulletinId", g.source,
@@ -254,9 +255,11 @@ export class Store {
       const linked = await query("select 1 from public.instagram_links i join public.members m on m.id = i.member_id where i.family_id = $1 and m.user_id = $2", [familyId, userId]);
       const [whatsapp] = await query<{ askAt: string | null }>(
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.whatsapp_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
+      const [telegram] = await query<{ askAt: string | null }>(
+        `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.telegram_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
       const callable = await query<Callable>(
         `select l.id, l.name, l.language from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
-      return { messages: messages.reverse(), ...count!, reporter: reporter!, callable, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, bulletins };
+      return { messages: messages.reverse(), ...count!, reporter: reporter!, callable, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null, bulletins };
     });
   }
 
@@ -301,7 +304,7 @@ export class Store {
   }
 
   /** A one-time code that lasts 15 minutes. Only its hash is kept. */
-  async newLinkCode(familyId: string, memberId: string, kind: "telegram" | "instagram" | "whatsapp"): Promise<string> {
+  async newLinkCode(familyId: string, memberId: string, kind: "telegram" | "telegram-chat" | "instagram" | "whatsapp"): Promise<string> {
     const code = randomBytes(5).toString("hex").toUpperCase();
     await this.#db.system(async (query) => {
       await query("delete from public.link_codes where expires_at < now() or (member_id = $1 and kind = $2)", [memberId, kind]);
@@ -467,8 +470,9 @@ export class Store {
   }
 
   /** Null turns the daily question off. False if they aren't linked. */
-  async setQuestionTime(memberId: string, time: string | null): Promise<boolean> {
-    return (await this.#db.system((query) => query("update public.whatsapp_links set ask_at = $2 where member_id = $1 returning 1", [memberId, time]))).length > 0;
+  async setQuestionTime(app: "whatsapp" | "telegram", memberId: string, time: string | null): Promise<boolean> {
+    const links = app === "whatsapp" ? "whatsapp_links" : "telegram_links";
+    return (await this.#db.system((query) => query(`update public.${links} set ask_at = $2 where member_id = $1 returning 1`, [memberId, time]))).length > 0;
   }
 
   /**
@@ -494,6 +498,63 @@ export class Store {
       `select w.sender_id as id, w.phone from public.whatsapp_links w where w.family_id = $2 and ${OPEN("$3")}
          and exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
                      where n.bulletin_id = $1 and n.status = 'read' and g.member_id = w.member_id)`, [call.bulletinId, call.familyId, now]));
+  }
+
+  /** Who is writing to the Telegram bot in private, noting that they wrote just now. Null if they aren't linked. */
+  async telegramSender(chatId: number, now: Date): Promise<Sender | null> {
+    const [row] = await this.#db.system((query) => query<Sender>(
+      `update public.telegram_links w set last_at = $2 from public.members m where w.chat_id = $1 and m.id = w.member_id
+       returning w.family_id as "familyId", w.member_id as "memberId", m.user_id as "userId", m.name, ${LISTENERS} as listeners,
+                 coalesce((select l.language from public.listeners l where l.family_id = w.family_id order by l.created_at limit 1), $3) as language`, [chatId, now, DEFAULT_LANGUAGE]));
+    return row ?? null;
+  }
+
+  /** The family's name and its listeners' names, or null if the code is wrong, old or used. */
+  linkTelegram(code: string, chatId: number, now: Date): Promise<{ family: string; listeners: string } | null> {
+    return this.#db.system(async (query) => {
+      const owner = await useCode(query, code, "telegram-chat");
+      if (!owner) return null;
+      await query("delete from public.telegram_links where member_id = $1 or chat_id = $2", [owner.memberId, chatId]);
+      const [row] = await query<{ family: string; listeners: string }>(
+        `insert into public.telegram_links as w (chat_id, family_id, member_id, last_at) values ($1, $2, $3, $4)
+         returning (select name from public.families where id = w.family_id) as family, ${LISTENERS} as listeners`, [chatId, owner.familyId, owner.memberId, now]);
+      return row!;
+    });
+  }
+
+  addTelegramMessage(person: Sender, message: Received): Promise<void> {
+    return this.#addReceived("telegram", person.familyId, person.memberId, null, message);
+  }
+
+  async unlinkTelegram(memberId: string): Promise<void> {
+    await this.#db.system((query) => query("delete from public.telegram_links where member_id = $1", [memberId]));
+  }
+
+  /** They blocked the bot, so it can't write to them. */
+  async telegramBlocked(chatId: number): Promise<void> {
+    await this.#db.system((query) => query("delete from public.telegram_links where chat_id = $1", [chatId]));
+  }
+
+  /** Like dueQuestions. Messages from a group don't count as theirs, because the group belongs to whoever linked it. */
+  dueTelegramQuestions(now: Date): Promise<Array<{ chatId: string; listeners: string }>> {
+    return this.#db.system((query) => query(
+      `update public.telegram_links w set asked_on = ($1::timestamptz at time zone 'Asia/Kolkata')::date
+       where $2::time - w.ask_at between interval '0' and interval '${LATE}'
+         and w.asked_on is distinct from ($1::timestamptz at time zone 'Asia/Kolkata')::date
+         and w.last_at > $1::timestamptz - interval '7 days'
+         and exists (select 1 from public.listeners l where l.family_id = w.family_id)
+         and not exists (select 1 from public.messages g where g.member_id = w.member_id and g.source = 'telegram' and g.group_id is null
+           and (g.at at time zone 'Asia/Kolkata')::date = ($1::timestamptz at time zone 'Asia/Kolkata')::date)
+       returning w.chat_id::text as "chatId", ${LISTENERS} as listeners`, [now, indiaClock(now)]));
+  }
+
+  /** The private chats whose news a call read out. */
+  async telegramHeard(call: Call): Promise<string[]> {
+    const rows = await this.#db.system((query) => query<{ id: string }>(
+      `select w.chat_id::text as id from public.telegram_links w where w.family_id = $2
+         and exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
+                     where n.bulletin_id = $1 and n.status = 'read' and g.member_id = w.member_id and g.source = 'telegram' and g.group_id is null)`, [call.bulletinId, call.familyId]));
+    return rows.map((r) => r.id);
   }
 
   /** If the rows can't be saved, their files go too. Otherwise nothing would point to them, and nobody could delete them. */
@@ -823,7 +884,7 @@ const THEIRS = "v.language = l.language and (v.listener_id is null or v.listener
 /** The newest answer is the one that counts. For a listener called `l`. */
 const AGREED = `(select c.agreed from public.consents c where c.listener_id = l.id and c.kind = 'calls' order by c.number desc limit 1)`;
 
-/** The names of the people a family's calls go to, as someone would say them. For a query where `w` is a WhatsApp link. */
+/** The names of the people a family's calls go to, as someone would say them. For a query where `w` is a link to someone's private chat. */
 const LISTENERS = `coalesce((select case when count(*) > 3 then 'your grandparents' else string_agg(l.name, ' and ' order by l.created_at) end from public.listeners l where l.family_id = w.family_id having count(*) > 0), 'your family')`;
 /** WhatsApp closes the chat to us 24 hours after their last message. The spare minutes are for sending. */
 const OPEN = (now: string) => `w.last_at > ${now}::timestamptz - interval '23 hours 50 minutes'`;

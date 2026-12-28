@@ -4,7 +4,7 @@ import { inBatches } from "./batches.ts";
 import { type CallRules, isQuiet, replyFor } from "./calling.ts";
 import { parseChatExport } from "./chat-export.ts";
 import { filterNews } from "./filter.ts";
-import { groupBot } from "./groups.ts";
+import { telegramBot } from "./groups.ts";
 import type { Instagram } from "./instagram.ts";
 import { newMessages } from "./incoming.ts";
 import { LANGUAGES } from "./languages.ts";
@@ -97,7 +97,7 @@ export interface App {
   fetch: (request: Request, visitor?: string) => Promise<Response>;
   /** Calls everyone whose usual time has come. Run it every minute. */
   callDue: () => Promise<void>;
-  /** Asks for news on WhatsApp, for everyone whose chosen time has come. Run it every minute. */
+  /** Asks for news on WhatsApp and Telegram, for everyone whose chosen time has come. Run it every minute. */
   askDue: () => Promise<void>;
   /** Something that happened in a Telegram group. */
   onTelegram: (update: TelegramUpdate) => Promise<void>;
@@ -414,6 +414,14 @@ export function createApp(options: AppOptions): App {
       const code = await store.newLinkCode(family.id, family.me.id, "telegram");
       return Response.json({ url: `https://t.me/${telegram.username}?startgroup=${code}` });
     }
+    if (request.method === "POST" && rest === "telegram/chat") {
+      if (!telegram?.username) throw new UserError("Telegram isn't switched on here yet.", 503);
+      return Response.json({ url: `https://t.me/${telegram.username}?start=${await store.newLinkCode(family.id, family.me.id, "telegram-chat")}` });
+    }
+    if (request.method === "DELETE" && rest === "telegram/chat") {
+      await store.unlinkTelegram(family.me.id);
+      return Response.json({ ok: true });
+    }
     if (request.method === "POST" && rest === "instagram") {
       if (!instagram) throw new UserError("Instagram isn't switched on here yet.", 503);
       return Response.json({ code: await store.newLinkCode(family.id, family.me.id, "instagram"), account: instagram.api.username });
@@ -426,10 +434,11 @@ export function createApp(options: AppOptions): App {
       if (!whatsapp) throw new UserError("WhatsApp messages aren't switched on here yet.", 503);
       return Response.json({ url: whatsapp.link(`Join kushalama ${await store.newLinkCode(family.id, family.me.id, "whatsapp")}`) });
     }
-    if (request.method === "POST" && rest === "whatsapp/ask") {
+    if (request.method === "POST" && (rest === "whatsapp/ask" || rest === "telegram/ask")) {
       const time = String((await request.formData()).get("time") ?? "");
       if (time && !/^(09|1\d|20):(00|30)$/.test(time)) throw new UserError("Choose one of the times in the list.");
-      if (!(await store.setQuestionTime(family.me.id, time || null))) throw new UserError("Connect WhatsApp first.", 409);
+      const [app, name] = rest === "whatsapp/ask" ? ["whatsapp", "WhatsApp"] as const : ["telegram", "Telegram"] as const;
+      if (!(await store.setQuestionTime(app, family.me.id, time || null))) throw new UserError(`Connect ${name} first.`, 409);
       return Response.json({ ok: true });
     }
     if (request.method === "DELETE" && rest === "whatsapp") {
@@ -471,7 +480,11 @@ export function createApp(options: AppOptions): App {
   }
 
   async function askDue() {
-    if (!whatsapp || isQuiet(now())) return;
+    if (isQuiet(now())) return;
+    for (const { chatId, listeners } of telegram?.username ? await store.dueTelegramQuestions(now()) : []) {
+      await telegram!.say(chatId, `Any news for ${listeners} today? Send a text, a photo or a voice note. Send /quiet to end these.`).catch(logError);
+    }
+    if (!whatsapp) return;
     for (const { listeners, open, ...person } of await store.dueQuestions(now(), whatsapp.canAskAnytime)) {
       await (open
         ? whatsapp.say(person, `Any news for ${listeners} today? Send a text, a photo or a voice note. Send STOP to end these.`)
@@ -493,8 +506,8 @@ export function createApp(options: AppOptions): App {
     const { sharers, members, listener } = await store.namesFor(call);
     const forNames = replyFor(english || (language === "en-IN" ? text : ""), sharers, members);
     await store.saveReply(call, audio, { text, english: english || "", language, forNames });
-    // Families who shared their news in a group hear the answer there too.
-    for (const chatId of telegram ? await store.groupsHeard(call) : []) {
+    // Families who shared their news in a group or a private chat hear the answer there too.
+    for (const chatId of telegram ? [...await store.groupsHeard(call), ...await store.telegramHeard(call)] : []) {
       await telegram!.sendVoice(chatId, audio, [`${listener}'s reply${forNames.length > 0 ? `, for ${forNames.join(", ")}` : ""}`, english && `Automatic English translation: ${english}`]
         .filter(Boolean).join("\n")).catch(logError);
     }
@@ -660,7 +673,7 @@ export function createApp(options: AppOptions): App {
     const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram?.username), instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
         families: user ? await store.families(user) : [],
       });
     }
@@ -757,5 +770,5 @@ export function createApp(options: AppOptions): App {
     return response;
   };
 
-  return { fetch, callDue, askDue, onTelegram: telegram ? groupBot(telegram, store, sarvamFor) : async () => {} };
+  return { fetch, callDue, askDue, onTelegram: telegram ? telegramBot(telegram, store, sarvamFor, (person) => orTell(callFromChat(person.userId, person.familyId)), now) : async () => {} };
 }

@@ -110,7 +110,7 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
       return whatsapp.say(sender, "Done. You're disconnected, and I won't write to you again. What you already sent is still on your family's page.");
     }
     if (command === "ask") {
-      await store.setQuestionTime(person.memberId, "19:00");
+      await store.setQuestionTime("whatsapp", person.memberId, "19:00");
       return whatsapp.say(sender, "I'll ask you for news every evening at 7. You can change the time or turn it off in kushalama, under Groups and platforms.");
     }
     if (message.interactive?.button_reply?.id === CALL.id) {

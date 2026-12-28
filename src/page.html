@@ -521,14 +521,14 @@ function showPart(id) {
 $("sorts").onclick = (event) => { const id = event.target.dataset.part; if (id) showPart(id); };
 
 /** What the open tab of Groups and platforms shows. A link someone is about to use isn't swept away by a new message. */
-const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp]);
+const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp, state?.telegram]);
 
 async function refresh() {
   const id = family.id;
   const fresh = await (await api(here("chat"))).json();
   const now = JSON.stringify([fresh, id]);
   if (now === last || playing || family?.id !== id) return;
-  const before = links(), known = state?.groups.map((g) => g.id);
+  const before = links(), known = state?.groups.map((g) => g.id), chatting = !state || state.telegram;
   state = fresh;
   last = now;
   renderNews();
@@ -538,6 +538,7 @@ async function refresh() {
   if (tab === "connect" && folk && links() !== before) renderConnect();
   const joined = known && state.groups.find((g) => !known.includes(g.id));
   if (joined) say(`Connected to ${joined.title || "your group"}.`);
+  else if (!chatting && state.telegram) say("Your Telegram chat is connected.");
 }
 
 // Shrink photos so they upload quickly on mobile data.
@@ -715,7 +716,7 @@ function renderHome() {
   const uploaded = Boolean(reporter.exportedAt);
   const agreed = folk.listeners.filter((l) => l.agreed).length;
   const groupCount = groups.length + (uploaded ? 1 : 0);
-  const on = [(uploaded || state.whatsapp) && "WhatsApp", groups.length > 0 && "Telegram", state.instagram && "Instagram"].filter(Boolean);
+  const on = [(uploaded || state.whatsapp) && "WhatsApp", (groups.length > 0 || state.telegram) && "Telegram", state.instagram && "Instagram"].filter(Boolean);
   const stat = (title, number, note, to) => {
     const node = button("", () => showTab(to), "stat");
     node.append(el("span", { textContent: title }), el("strong", { textContent: number }), el("small", { textContent: note }));
@@ -762,7 +763,8 @@ function renderHome() {
       : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat", "WhatsApp") : none()],
     ...(me.whatsapp ? [[name("WhatsApp"), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect", "WhatsApp")]] : []),
     ...(groups.length ? groups.map((g) => [name("Telegram"), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
-      : me.telegram ? [[name("Telegram"), "–", "–", "–", "–", go("Connect", "Telegram")]] : []),
+      : me.telegram ? [[name("Telegram"), "Family group", "–", "–", "–", go("Connect", "Telegram")]] : []),
+    ...(me.telegram ? [[name("Telegram"), "Messages you send us", state.telegram ? family.me.name : "–", "–", "–", state.telegram ? linked() : go("Connect", "Telegram")]] : []),
     ...(me.instagram ? [[name("Instagram"), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : go("Connect", "Instagram")]] : []),
   ]));
 
@@ -812,6 +814,26 @@ const linkIcon = () => document.querySelector("[data-tab=connect] svg").cloneNod
 const linkedTo = (title, detail, undo) => el("div", { className: "linked" }, linkIcon(),
   el("div", {}, el("strong", { textContent: title }), detail && el("p", { className: "soft", textContent: detail })), undo && el("div", { className: "pair" }, undo));
 
+/** Chooses when an app asks someone for news each day. */
+function askMe(path, name, askAt) {
+  const half = (i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
+  const when = el("select", { name: "time" }, el("option", { value: "", textContent: "Don't ask me" }),
+    ...Array.from({ length: 24 }, (_, i) => el("option", { value: half(i), textContent: `Every day at ${clockTime(half(i))}` })));
+  when.value = askAt ?? "";
+  const save = el("button", { className: "quiet", textContent: "Save" });
+  const form = el("form", { className: "fields" }, el("label", { textContent: "Ask me for news (India time)" }, when), save);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    busy(save, "Saving…", async () => {
+      await post(here(`${path}/ask`), { time: when.value });
+      await refresh();
+      renderConnect();
+      return when.value ? `Saved. We'll message you on ${name}.` : "Saved. We won't ask.";
+    });
+  };
+  return form;
+}
+
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
     el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }));
@@ -823,28 +845,13 @@ function whatsappChat() {
     }), "wide"));
     return panel;
   }
-  const half = (i) => `${String(9 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`;
-  const when = el("select", { name: "time" }, el("option", { value: "", textContent: "Don't ask me" }),
-    ...Array.from({ length: 24 }, (_, i) => el("option", { value: half(i), textContent: `Every day at ${clockTime(half(i))}` })));
-  when.value = state.whatsapp.askAt ?? "";
-  const save = el("button", { className: "quiet", textContent: "Save" });
-  const form = el("form", { className: "fields" }, el("label", { textContent: "Ask me for news (India time)" }, when), save);
-  form.onsubmit = (event) => {
-    event.preventDefault();
-    busy(save, "Saving…", async () => {
-      await post(here("whatsapp/ask"), { time: when.value });
-      await refresh();
-      renderConnect();
-      return when.value ? "Saved. We'll message you on WhatsApp." : "Saved. We won't ask.";
-    });
-  };
   panel.append(linkedTo("Your WhatsApp is connected", "You can send your exported family chat there too. Send STOP any time to disconnect.",
     twice("Disconnect", "Tap again to disconnect", (pressed) => busy(pressed, "Disconnecting…", async () => {
       await api(here("whatsapp"), { method: "DELETE" });
       await refresh();
       renderConnect();
       return "Disconnected.";
-    }))), form);
+    }))), askMe("whatsapp", "WhatsApp", state.whatsapp.askAt));
   return panel;
 }
 
@@ -903,6 +910,28 @@ function whatsapp() {
   return panel;
 }
 
+function telegramChat() {
+  const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Chat with our bot on Telegram" }),
+    el("p", { textContent: "Send your own news in a private chat: a text, a photo or a voice note. The bot can also ask you for news each day. It goes in the next call, and the spoken reply comes back to your chat." }));
+  if (!me.telegram) { panel.append(notHere("Telegram")); return panel; }
+  if (!state.telegram) {
+    panel.append(button("Chat with our bot", (pressed) => busy(pressed, "Getting a link…", async () => {
+      const { url } = await (await post(here("telegram/chat"))).json();
+      pressed.replaceWith(el("a", { className: "wide plain", href: url, target: "_blank", rel: "noopener", textContent: "Open Telegram and press Start" }),
+        el("p", { className: "soft", textContent: "This link works once, for 15 minutes, and only for you. Everyone in the family gets their own here." }));
+    }), "wide"));
+    return panel;
+  }
+  panel.append(linkedTo("Your Telegram chat is connected", `Send your news to @${me.telegram} any time. Send /stop there to disconnect.`,
+    twice("Disconnect", "Tap again to disconnect", (pressed) => busy(pressed, "Disconnecting…", async () => {
+      await api(here("telegram/chat"), { method: "DELETE" });
+      await refresh();
+      renderConnect();
+      return "Disconnected.";
+    }))), askMe("telegram", "Telegram", state.telegram.askAt));
+  return panel;
+}
+
 function telegram() {
   const panel = el("section", { className: "part" }, el("h2", { textContent: "Telegram family group" }),
     el("p", { textContent: "Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read." }));
@@ -953,7 +982,7 @@ const notHere = (app) => el("p", { className: "soft", textContent: SAMPLE ? `Thi
 /** Each app has its own tab, whose link icon is green once it is linked. */
 const APPS = {
   WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => [me.whatsapp && whatsappChat(), whatsapp()] },
-  Telegram: { linked: () => state.groups.length > 0, show: () => [telegram()] },
+  Telegram: { linked: () => Boolean(state.groups.length || state.telegram), show: () => [telegram(), telegramChat()] },
   Instagram: { linked: () => state.instagram, show: () => [instagram()] },
 };
 let app = "WhatsApp";

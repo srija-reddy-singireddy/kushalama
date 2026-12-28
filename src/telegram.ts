@@ -10,12 +10,16 @@ export interface TelegramMessage {
   caption?: string;
   photo?: Array<{ file_id: string; file_size?: number }>;
   voice?: { file_id: string; duration: number; mime_type?: string };
+  /** Something that happened in the chat, such as a pinned message, and not something anyone wrote. */
+  pinned_message?: object;
   migrate_to_chat_id?: number;
 }
 
 export interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
+  /** Someone tapped a button under one of our messages. */
+  callback_query?: { id: string; data?: string; message?: { chat: { id: number; type: string } } };
   my_chat_member?: { chat: { id: number }; new_chat_member: { status: string } };
 }
 
@@ -60,8 +64,14 @@ export class Telegram {
     return ((await res.json()) as { result: T }).result;
   }
 
-  async say(chatId: number | string, text: string): Promise<void> {
-    await this.#ask("sendMessage", { chat_id: chatId, text });
+  /** A button's id comes back in a callback_query when it is tapped. */
+  async say(chatId: number | string, text: string, button?: { id: string; title: string }): Promise<void> {
+    await this.#ask("sendMessage", { chat_id: chatId, text, ...(button ? { reply_markup: { inline_keyboard: [[{ text: button.title, callback_data: button.id }]] } } : {}) });
+  }
+
+  /** Stops the button from looking busy. */
+  async tapped(queryId: string): Promise<void> {
+    await this.#ask("answerCallbackQuery", { callback_query_id: queryId });
   }
 
   async sendVoice(chatId: number | string, audio: Uint8Array<ArrayBuffer>, caption: string): Promise<void> {
@@ -103,7 +113,7 @@ export class Telegram {
     while (!signal?.aborted) {
       let updates: TelegramUpdate[];
       try {
-        updates = await this.#ask("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "my_chat_member"] }, 45);
+        updates = await this.#ask("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "my_chat_member", "callback_query"] }, 45);
         if (shared) console.log("Telegram is back to one copy, and reading messages.");
         shared = false;
       } catch (error) {

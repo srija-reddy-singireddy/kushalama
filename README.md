@@ -31,6 +31,7 @@ Every feature has a label that says how far it has got.
 | Telegram groups            | **Working**      | Reads a real group. Sending spoken replies back is not tried yet       |
 | Spoken replies             | Built            | Not tried on a real call yet                                           |
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
+| Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
 | Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
 | Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
 
@@ -134,4 +135,4 @@ All the families, names and messages in this repo are made up.
 
 - Hear a real reply on a real call.
 - Ask native speakers to listen to every language.
-- Try Instagram and WhatsApp messages with real accounts, and send a spoken reply back to a Telegram group.
+- Try Instagram, WhatsApp messages and private Telegram chats with real accounts, and send a spoken reply back to a Telegram group.

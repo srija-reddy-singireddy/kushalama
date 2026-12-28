@@ -701,6 +701,87 @@ test("a Telegram group feeds the family, hears the reply, and /stop deletes all 
   assert.equal(bot.at(-1)![0], "leaveChat");
 });
 
+test("news sent to the Telegram bot in private goes into a call, the reply comes back, and it asks once a day", async () => {
+  const app = await setup();
+  const { raw, dials, bot, onTelegram, db, clock } = app;
+  const family = await app.owner("kavya@example.test");
+  const { send, at } = family;
+  const chat = async (as = send) => json(await as("GET", `${at}/chat`));
+  const count = async (table: string) => (await db.system((query) => query(`select 1 from public.${table}`))).length;
+  const last = () => bot.at(-1)![1];
+  let next = 1;
+  const dm = (message: Partial<TelegramMessage>, id = 501) => onTelegram({ update_id: next, message: {
+    message_id: next++, date: Math.floor(clock.now.getTime() / 1000), chat: { id, type: "private" }, from: { is_bot: false, first_name: "K" }, ...message } });
+  const link = async (as = send) => new URL((await json(await as("POST", `${at}/telegram/chat`))).url).searchParams.get("start")!;
+
+  await dm({ text: "I won!" });
+  assert.match(last().text, /tap Chat with our bot/);
+  await dm({ text: "/start ABCDEF0123" });
+  assert.match(last().text, /too old or was already used/);
+  assert.deepEqual([await count("messages"), await count("telegram_links")], [0, 0], "strangers leave no trace");
+
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  const code = await link();
+  await dm({ text: `/start ${code}` });
+  assert.match(last().text, /connected to Home[^]*call to Ammamma[^]*every evening at 7/);
+  await dm({ text: `/start ${code}` }, 502);
+  assert.match(last().text, /already used/);
+  assert.deepEqual((await chat()).telegram, { askAt: "19:00" });
+
+  await dm({ message_id: 1, text: "I won!" });
+  assert.match(last().text, /Got it.*Ammamma/);
+  assert.equal(last().reply_markup.inline_keyboard[0][0].callback_data, "call");
+  const before = bot.length;
+  await dm({ message_id: 1, text: "I won!" });
+  await dm({ caption: "My certificate", photo: [{ file_id: "big" }] });
+  await dm({ voice: { file_id: "v", duration: 5 } });
+  assert.equal(bot.length, before, "only the first of several is answered");
+  await dm({ voice: { file_id: "v", duration: 45 } });
+  assert.match(last().text, /too long/);
+  await dm({});
+  assert.match(last().text, /can't open that/);
+  assert.deepEqual((await chat()).messages.map((m: any) => [m.from, m.shown, m.source, m.voice, m.photo]), [
+    ["Kavya", "I won!", "telegram", false, null], ["Kavya", "My certificate", "telegram", false, "image/jpeg"], ["Kavya", "I got a job.", "telegram", true, null]]);
+
+  await onTelegram({ update_id: next++, callback_query: { id: "q", data: "call", message: { chat: { id: 501, type: "private" } } } });
+  for (let i = 0; i < 200 && !/Calling/.test(last().text ?? ""); i++) await new Promise((done) => setTimeout(done, 20));
+  assert.match(last().text, /Calling Ammamma now/);
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  assert.deepEqual([bot.at(-1)![0], last().chat_id], ["sendVoice", "501"]);
+  assert.match(last().caption, /Ammamma's reply, for Kavya/);
+
+  // It asks at the chosen time, once, and not on a day they already wrote.
+  const other = await app.relative("ravi@example.test", "Ravi", family);
+  assert.equal((await chat(other)).telegram, null, "a link is only shown to its owner");
+  const asked = async (now: Date) => { clock.now = now; const from = bot.length; await app.askDue(); return bot.slice(from).map(([, m]) => String(m.chat_id)); };
+  const today = clock.now, evening = (days: number) => {
+    const day = new Date(today.getTime() + 5.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+    return new Date(`${day}T19:00:30+05:30`);
+  };
+  assert.deepEqual(await asked(evening(0)), [], "they wrote today");
+  assert.deepEqual(await asked(evening(1)), ["501"]);
+  assert.match(last().text, /Any news for Ammamma today/);
+  assert.deepEqual(await asked(evening(1)), [], "only once a day");
+  assert.deepEqual(await asked(evening(9)), [], "not after a week of silence");
+  await dm({ text: "/quiet" });
+  assert.deepEqual((await chat()).telegram, { askAt: null });
+  assert.deepEqual(await asked(evening(10)), []);
+  assert.equal((await send("POST", `${at}/telegram/ask`, form({ time: "20:30" }))).status, 200);
+  assert.deepEqual((await chat()).telegram, { askAt: "20:30" });
+  assert.equal((await other("POST", `${at}/telegram/ask`, form({ time: "20:30" }))).status, 409);
+
+  const kept = (await chat()).messages.length;
+  await dm({ text: "Stop." });
+  assert.deepEqual([(await chat()).telegram, (await chat()).messages.length], [null, kept]);
+  await dm({ text: `/start ${await link(other)}` }, 502);
+  await onTelegram({ update_id: next++, my_chat_member: { chat: { id: 502 }, new_chat_member: { status: "kicked" } } });
+  assert.equal((await chat(other)).telegram, null, "blocking the bot disconnects them");
+  await dm({ text: `/start ${await link()}` });
+  assert.equal((await send("DELETE", `${at}/telegram/chat`)).status, 200);
+  assert.equal(await count("telegram_links"), 0);
+});
+
 test("a linked member's reel is described for the listener they choose, and strangers leave no trace", async () => {
   const { raw, owner, db, sent, reel, dials } = await setup();
   const family = await owner("anil@example.test", "Anil");

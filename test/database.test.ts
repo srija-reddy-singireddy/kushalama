@@ -8,7 +8,7 @@ import { Store } from "../src/store.ts";
 import { localDatabase } from "./local.ts";
 
 const noFiles = { save: async () => {}, read: async () => new Uint8Array(), remove: async () => {}, empty: async () => {} };
-const TABLES = ["families", "members", "listeners", "consents", "messages", "news", "bulletins", "recordings", "calls", "replies", "telegram_groups", "instagram_links"];
+const TABLES = ["families", "members", "listeners", "consents", "messages", "news", "bulletins", "recordings", "calls", "replies", "telegram_groups", "instagram_links", "telegram_links"];
 
 let phones = 0;
 
@@ -38,6 +38,7 @@ async function fill(db: Db, name: string) {
   await store.saveReply((await store.call(started.id))!, new Uint8Array([1]), { text: "reply", english: "reply", language: "te-IN", forNames: [name] });
   await store.linkGroup(await store.newLinkCode(family, member, "telegram"), phones, name);
   await store.linkInstagram(await store.newLinkCode(family, member, "instagram"), String(phones));
+  await store.linkTelegram(await store.newLinkCode(family, member, "telegram-chat"), phones, new Date());
   await store.spend(user, 5, { person: 100, site: 1000 });
   return { user, family, member, listener, message: message.id, bulletin };
 }
