@@ -4,7 +4,7 @@ export interface CallRules {
   perDay: number;
   /** The most calls in a day from the whole site, across all families. */
   sitePerDay: number;
-  /** Calls are still being tested, so these are the only numbers that may be rung. */
+  /** The only numbers that may be rung for now. */
   onlyTo: string[];
   /** Our own phones, which someone may ring at any hour to show how it works. Calls by themselves still keep to the day. */
   anytime?: string[];

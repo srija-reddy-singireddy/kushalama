@@ -673,17 +673,17 @@ function renderHome() {
       el("span", { className: l.agreed ? "yes-text" : "no-text", textContent: l.agreed ? "✓ Yes" : "Not yet" }), heard(l)]))
       : el("p", { className: "soft", textContent: isOwner() ? "Nobody yet. Add a grandparent to choose their language and call time." : "Nobody yet. The person who created the family can add them." }));
 
-  const name = (text, testing) => el("span", {}, el("strong", { textContent: text }), testing && " ", testing && el("span", { className: "tag", textContent: "Being tested" }));
+  const name = (text) => el("strong", { textContent: text });
   const go = (text, app) => button(text, () => showTab("connect", app), "link");
   const none = () => el("span", { className: "no-text", textContent: "Not connected" });
   const linked = () => el("span", { className: "yes-text", textContent: "✓ Connected" });
   const platforms = el("section", { className: "panel" }, titled("Groups and platforms", go("Manage")), table(["Platform", "Group", "Added by", "Messages", "Last update", "Status"], [
     uploaded ? [name("WhatsApp"), "Family group chat", reporter.name, String(reporter.messages), day(reporter.exportedAt), el("span", { className: "yes-text", textContent: "✓ Uploaded by hand" })]
       : [name("WhatsApp"), "–", "–", "–", "–", reporter.me ? go("Upload a chat", "WhatsApp") : none()],
-    ...(me.whatsapp ? [[name("WhatsApp", true), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect", "WhatsApp")]] : []),
-    ...(groups.length ? groups.map((g) => [name("Telegram", true), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
-      : me.telegram ? [[name("Telegram", true), "–", "–", "–", "–", go("Connect", "Telegram")]] : []),
-    ...(me.instagram ? [[name("Instagram", true), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : go("Connect", "Instagram")]] : []),
+    ...(me.whatsapp ? [[name("WhatsApp"), "Messages you send us", state.whatsapp ? family.me.name : "–", "–", "–", state.whatsapp ? linked() : go("Connect", "WhatsApp")]] : []),
+    ...(groups.length ? groups.map((g) => [name("Telegram"), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
+      : me.telegram ? [[name("Telegram"), "–", "–", "–", "–", go("Connect", "Telegram")]] : []),
+    ...(me.instagram ? [[name("Instagram"), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : go("Connect", "Instagram")]] : []),
   ]));
 
   const b = bulletins[0];
@@ -734,8 +734,7 @@ const linkedTo = (title, detail, undo) => el("div", { className: "linked" }, lin
 
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
-    el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }),
-    el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
+    el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }));
   if (!state.whatsapp) {
     panel.append(button("Connect WhatsApp", (pressed) => busy(pressed, "Getting a link…", async () => {
       const { url } = await (await post(here("whatsapp"))).json();
@@ -827,7 +826,6 @@ function whatsapp() {
 function telegram() {
   const panel = el("section", { className: "part" }, el("h2", { textContent: "Telegram family group" }),
     el("p", { textContent: "Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read." }));
-  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
   for (const g of state.groups) {
     panel.append(linkedTo(`Connected to ${g.title || "your group"}`,
       `${g.by ? `Linked by ${g.by}. ` : ""}${g.messages ? `${many(g.messages, "message")} read, the last one on ${day(g.lastAt)} at ${time(g.lastAt)}.` : "Waiting for the first message in the group."}`,
@@ -851,7 +849,6 @@ function telegram() {
 function instagram() {
   const panel = el("section", { className: "part" }, el("h2", { textContent: "Instagram reels" }),
     el("p", { textContent: "Share a reel with our account in a direct message, and it's described in the next bulletin. The video isn't kept. We never ask for your Instagram password." }));
-  panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
   if (!me.instagram) { panel.append(notHere("Instagram")); return panel; }
   panel.append(el("p", { className: "soft", textContent: "For now it only works for accounts we've added as testers." }));
   if (state.instagram) {

@@ -28,22 +28,22 @@ Every feature has a label that says how far it has got.
 | Sample family              | **Working**      | Open `/sample`. No sign-in needed                                      |
 | WhatsApp chat upload       | **Working**      | Tried with sample chats, not yet with a real family's                  |
 | Phone calls                | **Working**      | A real phone has rung and played a bulletin. Test numbers only for now |
-| Spoken replies             | **Being tested** | Built, but not tried on a real call yet                                |
-| Voice notes                | **Being tested** | Built, but not tried with a real family's voice notes yet              |
-| Telegram groups            | **Being tested** | Built, but not tried in a real group yet                               |
-| Instagram reels            | **Being tested** | Built, but not tried with a real account yet                           |
-| Texting us on WhatsApp     | **Being tested** | Built, but not tried with a real number yet                            |
+| Spoken replies             | Built            | Not tried on a real call yet                                           |
+| Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
+| Telegram groups            | Built            | Linked to a real group. Sending replies back is not tried yet          |
+| Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
+| Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
 
-**Spoken replies, Telegram, Instagram and texting on WhatsApp have not been tested for real yet.**
+**Spoken replies, voice notes, Instagram and texting on WhatsApp have not been used for real yet.**
 
 ## How it works
 
-1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(Being tested)_
+1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(Texting is not switched on yet)_
 2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped. Illness, death and "don't tell her" wait for someone in the family to decide.
 3. **It writes a short script** in the listener's language, the way people talk at home. The script is translated back and compared with the original news, so that a changed name or number is caught.
 4. **It reads the script aloud,** slowly. Every bulletin starts by saying that a computer is speaking.
 5. **The phone rings.** The listener hears the bulletin, then talks after the beep.
-6. **The family hears the reply,** with the words written out and an English translation. _(Being tested)_
+6. **The family hears the reply,** with the words written out and an English translation. _(Not tried on a real call yet)_
 
 ## Sarvam in each step
 
