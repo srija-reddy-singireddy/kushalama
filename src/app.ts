@@ -554,8 +554,27 @@ export function createApp(options: AppOptions): App {
     }
   }
 
+  /** Makes the bulletin for calls that are coming up, so nobody has to press anything. */
+  async function makeDue() {
+    for (const { familyId, userId } of await store.dueBulletins(now(), callRules.onlyTo)) {
+      const family = (await store.families(userId)).find((f) => f.id === familyId);
+      if (family) await makeBulletin(userId, family).catch((error) => { if (!(error instanceof UserError || error instanceof SpendingLimitError)) logError(error); });
+    }
+  }
+
+  // Making a bulletin takes longer than a minute sometimes. Until it is done, nobody must be told there is no news.
+  let busyCalling = false;
   async function callDue() {
-    if (!phone || isQuiet(now())) return;
+    if (!phone || busyCalling) return;
+    busyCalling = true;
+    try {
+      await makeDue();
+      await ringDue();
+    } finally { busyCalling = false; }
+  }
+
+  async function ringDue() {
+    if (isQuiet(now())) return;
     // One family's problem must not stop the next family's call.
     const quietly = (call: Promise<void>) => call.catch((error) => { if (!(error instanceof UserError)) logError(error); });
     for (const due of await store.dueCalls(now())) await quietly(placeCall(due.userId, due.familyId, due.bulletinId, due.listenerId));
@@ -781,7 +800,11 @@ export function createApp(options: AppOptions): App {
     if (!inFamily || !family) throw notFound();
     const rest = inFamily[2]!;
     const get = request.method === "GET";
-    if (get && rest === "chat") return Response.json(await store.chat(user, family.id));
+    if (get && rest === "chat") {
+      const chat = await store.chat(user, family.id);
+      // For now only some phones are rung, and the page has to say so rather than promise a call.
+      return Response.json({ ...chat, callable: chat.callable.map(({ phone, ...l }) => ({ ...l, rings: callRules.onlyTo.includes(phone) })) });
+    }
     if (get && (rest === "messages" || rest === "bulletins" || rest === "check-ins")) {
       const before = new URL(request.url).searchParams.get("before");
       if (before && !new RegExp(`^${ID}$`).test(before)) throw notFound();

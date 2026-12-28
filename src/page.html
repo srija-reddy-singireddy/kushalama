@@ -113,6 +113,7 @@
   .setting a, .danger { display:inline-flex; align-items:center; min-height:var(--tap); padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; text-decoration:none; }
   .setting a { color:inherit; } .setting a:hover { background:var(--page); }
   .danger { border-color:#b3261e; background:#b3261e; color:#fff; } .danger:hover:enabled { background:#8f1d17; }
+  .next { margin:0 0 .9rem; color:var(--soft); } .head + .next, .head + .alert { margin-top:0; }
   .part > .wide { margin:.4rem 0 .9rem; }
   .steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1.25rem; margin:0; padding:0; list-style:none; }
   .steps li { padding:0; } .steps p { color:var(--soft); }
@@ -733,8 +734,30 @@ async function makeBulletin(button) {
     return "The bulletin is ready.";
   });
 }
+/** People who are called by themselves, and really will be. */
+const autos = () => (canCall ? state.callable.filter((l) => l.autoCall && l.rings) : []);
+/** The next time someone is called by themselves, in India's time like the call times are. */
+function nextCall() {
+  const now = new Date(Date.now() + 5.5 * 3_600_000), clock = now.toISOString().slice(11, 16), today = now.getUTCDay() || 7;
+  const all = autos().map((l) => {
+    const wait = Array.from({ length: 8 }, (_, i) => i).find((i) => l.callDays.includes(((today - 1 + i) % 7) + 1) && (i > 0 || l.callTime > clock));
+    return { ...l, wait, when: wait === 0 ? "today" : wait === 1 ? "tomorrow" : `on ${new Date(now.getTime() + wait * 86_400_000).toLocaleDateString([], { weekday: "long", timeZone: "UTC" })}` };
+  });
+  return all.sort((a, b) => a.wait - b.wait || a.callTime.localeCompare(b.callTime))[0];
+}
+/** What happens next without anyone pressing anything, or why nothing will. */
+function plans() {
+  if (SAMPLE || !canCall || !state.callable.length) return [];
+  const next = nextCall(), byHand = state.callable.filter((l) => !l.autoCall), out = state.callable.filter((l) => l.autoCall && !l.rings);
+  const names = (list) => list.map((l) => l.name).join(" and ");
+  return [
+    next && el("p", { className: "next", textContent: `Next call: ${next.name}, ${next.when} at ${clockTime(next.callTime)}. If there's news, the bulletin is made by itself half an hour before.` }),
+    byHand.length > 0 && el("div", { className: "alert" }, el("span", { textContent: `${names(byHand)} won't be called unless someone presses Call, because no days are chosen.` }), isOwner() && button("Choose days", () => { showTab("folk"); }, "quiet")),
+    out.length > 0 && el("p", { className: "next", textContent: `Calls only ring our own test phones for now, so ${names(out)} won't be called yet.` }),
+  ].filter(Boolean);
+}
 const canMake = () => !SAMPLE && state.waiting + state.approved > 0;
-const makeLabel = () => `Make the bulletin (${[state.waiting && `${state.waiting} new`, state.approved && `${state.approved} approved`].filter(Boolean).join(", ")})`;
+const makeLabel = () => `${autos().length ? "Make it now" : "Make the bulletin"} (${[state.waiting && `${state.waiting} new`, state.approved && `${state.approved} approved`].filter(Boolean).join(", ")})`;
 
 // ---- News ----
 
@@ -790,7 +813,7 @@ function renderNews() {
   $("todo").textContent = waiting;
   if (newsOf !== family.id) { kind = "all"; openId = null; reading = false; seek.value = onDay.value = ""; }
   newsOf = family.id;
-  newsHead.replaceChildren(heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, "wide")));
+  newsHead.replaceChildren(heading("Bulletins", "What was read out, what needs a decision, and what they said back.", canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), ...plans().filter((node) => node.className === "next"));
   if (!bulletins.length) {
     return $("news").replaceChildren(newsHead, body(false, el("section", { className: "panel" }, el("h2", { textContent: "No bulletins yet" }),
       el("p", { textContent: "Connect a family group or share some news, then make the first one." }), el("div", { className: "pair" }, button("Connect a group", () => showTab("connect")), button("Share news", () => showTab("messages", "sharePart"))))));
@@ -926,7 +949,7 @@ function renderHome() {
     left.push(el("section", { className: "panel" }, el("h2", { textContent: "Set up your family" }), el("ol", { className: "steps" },
       step(folk.listeners.length > 0, "Add a grandparent", "Their name, phone number and language.", isOwner() && "Add a grandparent", () => { showTab("folk", "new"); }),
       step(on.length > 0, "Connect where your news comes from", "Upload an exported WhatsApp chat, or link an app your family uses.", "Connect", () => showTab("connect")),
-      step(bulletins.length > 0, "Make the first bulletin", "The family's news, read out in their language.", canMake() && makeLabel(), makeBulletin))));
+      step(bulletins.length > 0, "Make the first bulletin", autos().length ? "It's made by itself before each call. You can also make it now." : "The family's news, read out in their language.", canMake() && makeLabel(), makeBulletin))));
   }
 
   const heard = (l) => {
@@ -936,7 +959,7 @@ function renderHome() {
   };
   const elders = el("section", { className: "panel" }, titled("Grandparents", button(isOwner() ? "Manage" : "See all", () => showTab("folk"), "link")),
     folk.listeners.length ? table(["Name", "Phone", "Language", "Call time", "Agreed to calls", "Last contact"], folk.listeners.map((l) => [
-      el("strong", { textContent: l.name }), l.phone, LANGUAGES[l.language] ?? l.language, clockTime(l.callTime),
+      el("strong", { textContent: l.name }), l.phone, LANGUAGES[l.language] ?? l.language, l.autoCall ? `${clockTime(l.callTime)}, ${daysOf(l)}` : "Only by hand",
       el("span", { className: l.agreed ? "yes-text" : "no-text", textContent: l.agreed ? "✓ Yes" : "Not yet" }), heard(l)]))
       : el("p", { className: "soft", textContent: isOwner() ? "Nobody yet. Add a grandparent to choose their language and call time." : "Nobody yet. The person who created the family can add them." }));
 
@@ -965,7 +988,7 @@ function renderHome() {
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." })]));
   parts.push(columns([...left, elders, platforms], [latest, said]));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
-    !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, "wide")), body(true, ...parts));
+    !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), body(true, ...plans(), ...parts));
 }
 async function loadHome() {
   const id = family.id;
@@ -1053,7 +1076,7 @@ function whatsapp() {
       playing?.pause();
       await refresh();
       renderConnect();
-      return `${added === 0 ? "Nothing new since last time." : `${added} new message${added === 1 ? "" : "s"} added. Make the bulletin from the Overview.`}`
+      return `${added === 0 ? "Nothing new since last time." : `${added} new message${added === 1 ? "" : "s"} added. ${autos().length ? "They go into the next bulletin." : "Make the bulletin from the Overview."}`}`
         + (leftOut ? ` ${leftOut} older ones were left out, because there were too many.` : "");
     } finally { file.value = ""; }
   });
@@ -1252,8 +1275,8 @@ function listenerForm(l) {
     el("label", { textContent: "Language" }, language),
     field("Best time to call, between 9 AM and 9 PM India time", { name: "callTime", type: "time", min: "09:00", max: "20:59", value: l?.callTime ?? "18:00" }),
     el("fieldset", {}, el("legend", { textContent: `Call by itself on these days${canCall ? "" : ", once phone calls are ready"}` }),
-      el("div", { className: "days" }, ...DAYS.map((name, i) => el("label", {}, el("input", { type: "checkbox", name: "day", value: i + 1, checked: Boolean(l?.autoCall && l.callDays.includes(i + 1)) }), name))),
-      el("p", { className: "soft", textContent: "It reads out the newest bulletin they haven't heard. Leave them all empty to only call by hand." })),
+      el("div", { className: "days" }, ...DAYS.map((name, i) => el("label", {}, el("input", { type: "checkbox", name: "day", value: i + 1, checked: !l || Boolean(l.autoCall && l.callDays.includes(i + 1)) }), name))),
+      el("p", { className: "soft", textContent: "If there's news, the bulletin is made by itself half an hour before the call. Leave them all empty to only call by hand." })),
     el("label", { className: "tick" }, checkIn,
       el("span", { textContent: "On those days, if there's no new bulletin, call anyway to ask how they are and if they want to say anything (being tested)" })),
     el("label", { className: "tick" }, agreed,

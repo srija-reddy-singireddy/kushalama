@@ -32,7 +32,7 @@ Every feature has a label that says how far it has got.
 | Spoken replies             | Built            | Not tried on a real call yet                                           |
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
 | Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
-| Calls on chosen days       | Built            | Each person has their own days and time. Not tried on a real call yet   |
+| Calls on chosen days       | Built            | Makes the bulletin and calls by itself. Not tried on a real call yet   |
 | Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
 | Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
 | Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |

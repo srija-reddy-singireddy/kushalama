@@ -643,6 +643,56 @@ test("the reporter's uploads only add what is new, even from another phone after
   assert.equal((await db.system((query) => query("select 1 from public.messages"))).length, 0);
 });
 
+test("on a chosen day the bulletin is made and read out with nobody pressing anything", async () => {
+  const rules: CallRules = { perDay: 3, sitePerDay: 100, onlyTo: [] };
+  const { owner, dials, clock, callDue } = await setup({ callRules: rules });
+  const { send, at } = await owner("kavya@example.test");
+  const day = clock.now.toISOString().slice(0, 10);
+  const setTime = (india: string) => { clock.now = new Date(`${day}T${india}:00+05:30`); };
+  const made = async () => (await json(await send("GET", `${at}/chat`))).bulletins.length;
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:00", agreed: "yes", autoCall: "yes", checkIn: "yes" }));
+  setTime("17:30");
+  await callDue();
+  assert.equal(await made(), 0, "no news yet");
+  await send("POST", `${at}/messages`, form({ text: "I won!" }));
+  await callDue();
+  assert.equal(await made(), 0, "their phone can't be rung for now, so nothing is spent");
+  rules.onlyTo = ["+919876543210"];
+  setTime("17:29");
+  await callDue();
+  assert.equal(await made(), 0, "too early");
+  setTime("17:31");
+  await Promise.all([callDue(), callDue()]);
+  assert.deepEqual([await made(), dials.length], [1, 0]);
+  await send("POST", `${at}/messages`, form({ text: "One more thing" }));
+  setTime("17:50");
+  await callDue();
+  assert.equal(await made(), 1, "the first one still has to be heard");
+  setTime("18:00");
+  await callDue();
+  setTime("18:05");
+  await callDue();
+  assert.deepEqual(dials.map((d) => d.to), ["+919876543210"], "one call, and no check-in after it");
+  const { callable } = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([callable[0].rings, callable[0].callTime, "phone" in callable[0]], [true, "18:00", false]);
+});
+
+test("a bulletin that can't be made by itself is not tried again every minute", async () => {
+  const { owner, clock, callDue, db } = await setup({ limits: { person: 0, site: 0 } });
+  const { send, at, id } = await owner("kavya@example.test");
+  const day = clock.now.toISOString().slice(0, 10);
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:00", agreed: "yes", autoCall: "yes" }));
+  await db.system((query) => query("insert into public.messages (family_id, sender, text, shown) values ($1, 'Ravi', 'I won', 'I won')", [id]));
+  const tried = [];
+  for (const time of ["17:35", "17:36", "17:49", "17:50"]) {
+    clock.now = new Date(`${day}T${time}:00+05:30`);
+    await callDue();
+    const [row] = await db.system((query) => query<{ at: Date }>("select auto_tried_at as at from public.families"));
+    tried.push(row!.at.toISOString().slice(11, 16));
+  }
+  assert.deepEqual(tried, ["12:05", "12:05", "12:05", "12:20"]);
+});
+
 test("calls keep to the hours, the daily limit and the test phone, however they are started", async () => {
   const rules: CallRules = { perDay: 2, sitePerDay: 100, onlyTo: ["+919876543210"] };
   const { raw, owner, dials, clock, callDue } = await setup({ callRules: rules });

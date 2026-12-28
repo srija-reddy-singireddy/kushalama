@@ -164,7 +164,7 @@ export interface Group {
 export type CallRefusal = "not agreed" | "abroad" | "testing" | "quiet" | "no recording" | "too soon" | "too many" | "site full" | Unpaid;
 
 /** Someone who has agreed to be called. */
-export type Callable = Pick<Listener, "id" | "name" | "language">;
+export type Callable = Pick<Listener, "id" | "name" | "language" | "phone" | "callTime" | "autoCall" | "callDays">;
 
 export interface ListenerDetails extends Omit<Listener, "id"> {}
 
@@ -211,6 +211,10 @@ export interface Call {
 const MIN_GAP = "2 minutes";
 /** How long after their usual time someone can still be called, if the server was busy or restarting. */
 const LATE = "30 minutes";
+/** How long before a call its bulletin is made, so there is time to listen to it first. */
+const AHEAD = "30 minutes";
+/** If making one fails, how long until it is tried again. Every try costs something. */
+const RETRY = "15 minutes";
 const MAX_WAITING = 200;
 
 /**
@@ -300,7 +304,7 @@ export class Store {
       const [telegram] = await query<{ askAt: string | null }>(
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.telegram_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
       const callable = await query<Callable>(
-        `select l.id, l.name, l.language from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
+        `select l.id, l.name, l.language, l.phone, to_char(l.call_time, 'HH24:MI') as "callTime", l.auto_call as "autoCall", l.call_days as "callDays" from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
       const checkIns = await checkInsIn(query, familyId, null);
       const wallet = await walletOf(query, familyId);
       return {
@@ -819,6 +823,27 @@ export class Store {
     });
   }
 
+  /**
+   * Families with news waiting and a call coming up that has nothing to read out yet. Only for phones that can
+   * really be rung, because making a bulletin costs money. News that comes around the call waits for the next one,
+   * so nobody is rung twice in a row. Each is noted as tried. `userId` is the owner.
+   */
+  dueBulletins(now: Date, onlyTo: string[]): Promise<Array<{ familyId: string; userId: string }>> {
+    return this.#db.system(async (query) => {
+      const rows = await query<{ familyId: string; userId: string; phone: string }>(
+        `select l.family_id as "familyId", o.user_id as "userId", l.phone from public.listeners l
+         join public.families f on f.id = l.family_id join public.members o on o.family_id = f.id and o.role = 'owner'
+         where ${DUE(AHEAD)} and (f.auto_tried_at is null or f.auto_tried_at <= $1::timestamptz - interval '${RETRY}')
+           and (exists (select 1 from public.messages g where g.family_id = f.id and g.bulletin_id is null)
+             or exists (select 1 from public.news n where n.family_id = f.id and n.status = 'approved'))
+           and not exists (select 1 from public.calls c where c.listener_id = l.id and c.status <> 'failed' and c.at > $1::timestamptz - interval '1 hour')
+           and not exists (${UNHEARD})`, [now, indiaClock(now)]);
+      const due = [...new Map(rows.filter((r) => onlyTo.includes(r.phone)).map(({ familyId, userId }) => [familyId, { familyId, userId }])).values()];
+      await query("update public.families set auto_tried_at = $2 where id = any($1::uuid[])", [due.map((d) => d.familyId), now]);
+      return due;
+    });
+  }
+
   /** Listeners whose usual time has come, with the newest bulletin in their language that they haven't been called about. */
   dueCalls(now: Date): Promise<Array<{ familyId: string; bulletinId: string; listenerId: string; userId: string | null }>> {
     return this.#db.system((query) => query(
@@ -826,7 +851,7 @@ export class Store {
        from public.listeners l
        join lateral (select b.id, b.created_by from public.bulletins b join public.recordings v on v.bulletin_id = b.id and ${THEIRS}
                      where b.family_id = l.family_id and b.at > $1::timestamptz - interval '3 days' order by b.at desc limit 1) b on true
-       where ${DUE}
+       where ${DUE()}
          and not exists (select 1 from public.calls c where c.bulletin_id = b.id and c.listener_id = l.id)`, [now, indiaClock(now)]));
   }
 
@@ -837,12 +862,10 @@ export class Store {
   dueCheckIns(now: Date): Promise<Array<{ familyId: string; listenerId: string; language: string }>> {
     return this.#db.system((query) => query(
       `select l.family_id as "familyId", l.id as "listenerId", l.language from public.listeners l
-       where l.check_in and ${DUE}
+       where l.check_in and ${DUE()}
          and not exists (select 1 from public.calls c where c.listener_id = l.id
            and (c.at at time zone 'Asia/Kolkata')::date = ($1::timestamptz at time zone 'Asia/Kolkata')::date)
-         and not exists (select 1 from public.bulletins b join public.recordings v on v.bulletin_id = b.id and ${THEIRS}
-           where b.family_id = l.family_id and b.at > $1::timestamptz - interval '3 days'
-             and not exists (select 1 from public.calls c where c.bulletin_id = b.id and c.listener_id = l.id))`, [now, indiaClock(now)]));
+         and not exists (${UNHEARD})`, [now, indiaClock(now)]));
   }
 
   /** The question of a check-in call, which is recorded once for each language and says nothing about any family. */
@@ -1105,9 +1128,14 @@ const THEIRS = "v.language = l.language and (v.listener_id is null or v.listener
 /** The newest answer is the one that counts. For a listener called `l`. */
 const AGREED = `(select c.agreed from public.consents c where c.listener_id = l.id and c.kind = 'calls' order by c.number desc limit 1)`;
 
-/** It is one of listener `l`'s days, and their time. For a query where $1 is now, and $2 the clock in India. */
-const DUE = `l.auto_call and ${AGREED} and extract(isodow from $1::timestamptz at time zone 'Asia/Kolkata')::int = any (l.call_days)
-         and $2::time - l.call_time between interval '0' and interval '${LATE}'`;
+/** A recent bulletin that listener `l` hasn't been called about. $1 is now. */
+const UNHEARD = `select 1 from public.bulletins b join public.recordings v on v.bulletin_id = b.id and ${THEIRS}
+           where b.family_id = l.family_id and b.at > $1::timestamptz - interval '3 days'
+             and not exists (select 1 from public.calls c where c.bulletin_id = b.id and c.listener_id = l.id)`;
+
+/** It is one of listener `l`'s days, and their time, or up to this long before it. For a query where $1 is now, and $2 the clock in India. */
+const DUE = (ahead = "0") => `l.auto_call and ${AGREED} and extract(isodow from $1::timestamptz at time zone 'Asia/Kolkata')::int = any (l.call_days)
+         and $2::time - l.call_time between -interval '${ahead}' and interval '${LATE}'`;
 
 /** The phone services are told to hang up long before this. */
 const MOST_MINUTES = 10;
