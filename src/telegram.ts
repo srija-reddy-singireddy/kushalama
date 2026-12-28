@@ -99,14 +99,20 @@ export class Telegram {
         await wait(retryAfter);
       }
     }
-    let offset = 0;
+    let offset = 0, shared = false;
     while (!signal?.aborted) {
       let updates: TelegramUpdate[];
       try {
         updates = await this.#ask("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "my_chat_member"] }, 45);
+        if (shared) console.log("Telegram is back to one copy, and reading messages.");
+        shared = false;
       } catch (error) {
-        logError(error);
-        await wait(5_000);
+        // Telegram answers one copy at a time. While a new version starts, the old one runs beside it for a moment.
+        const other = error instanceof TelegramError && error.status === 409;
+        if (!other) logError(error);
+        else if (!shared) console.warn("Another copy of Kushalama is using this Telegram bot. That's normal for a minute after a deploy. If it goes on, the same token is running somewhere else.");
+        shared = other;
+        await wait(Math.min(5_000, retryAfter));
         continue;
       }
       for (const update of updates) {

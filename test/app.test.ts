@@ -616,6 +616,19 @@ test("the Telegram bot comes on by itself after a bad start", async () => {
   assert.deepEqual([asked, telegram.username, seen], [3, "family_bot", [7]]);
 });
 
+test("two copies on one Telegram bot say so once, and messages still arrive", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {}), failed = t.mock.method(console, "error", () => {});
+  const stop = new AbortController();
+  let asked = 0;
+  const telegram = new Telegram("bot-token", (async (url: string) => {
+    if (url.endsWith("/getMe")) return Response.json({ result: { username: "family_bot", can_read_all_group_messages: true } });
+    return ++asked < 3 ? new Response(null, { status: 409 }) : Response.json({ result: [{ update_id: 8 }] });
+  }) as typeof fetch);
+  const seen: number[] = [];
+  await telegram.poll(async (update) => { seen.push(update.update_id); stop.abort(); }, stop.signal, 1);
+  assert.deepEqual([seen, warned.mock.callCount(), failed.mock.callCount()], [[8], 1, 0]);
+});
+
 test("a Telegram group feeds the family, hears the reply, and /stop deletes all of it but nothing else", async () => {
   const { raw, owner, dials, bot, onTelegram, db, folder } = await setup({ news: [
     { id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }, { id: "2", meaning: "Anil got a job.", importance: 2, hold: false }] });
