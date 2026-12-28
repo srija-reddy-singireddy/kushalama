@@ -388,9 +388,9 @@ function player(path, label) {
   return el("div", { className: "player" }, button, el("div", { className: "track" }, fill), clock);
 }
 
-/** The player, and the language when there is more than one to choose from. */
+/** The player, and the language it is in. */
 const recording = (r, b) => [
-  b.recordings.length > 1 && el("div", { className: "tongue", textContent: LANGUAGES[r.language] + (r.listener ? `, for ${r.listener}` : "") }),
+  el("div", { className: "tongue", textContent: LANGUAGES[r.language] + (r.listener ? `, for ${r.listener}` : "") }),
   player(here(`recordings/${r.id}/audio`), `the ${LANGUAGES[r.language]} bulletin`),
 ].filter(Boolean);
 
@@ -576,6 +576,16 @@ function renderNews() {
       panel.append(...recording(r, b), el("details", { open: b === state.bulletins[0] }, el("summary", { textContent: "What it says" }), el("p", { className: "script", lang: r.language, textContent: r.script })));
     }
     if (!b.recordings.length) panel.append(el("p", { textContent: b.news.some((n) => n.status === "read") ? "The recording was deleted when a group was disconnected." : "There was nothing to read out this time." }));
+    if (b.missing?.length) {
+      const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
+      panel.append(el("div", { className: "alert" }, el("span", { textContent: `This was made before someone here had ${names} chosen, so it isn't in ${names} yet.` }),
+        button(`Record it in ${names}`, (pressed) => busy(pressed, `Recording it in ${names}…`, async () => {
+          const { leftOut } = await (await post(here(`bulletins/${b.id}/languages`))).json();
+          playing?.pause();
+          await refresh();
+          return `It's ready in ${names}.${leftOut ? ` ${many(leftOut, "piece")} of news couldn't be said safely, so ${leftOut === 1 ? "it was" : "they were"} left out.` : ""}`;
+        }), "quiet")));
+    }
     if (canCall && b.recordings.length) {
       const reached = state.callable.filter((l) => b.recordings.some((r) => r.language === l.language && (!r.listenerId || r.listenerId === l.id)));
       panel.append(el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
@@ -930,7 +940,8 @@ function listenerForm(l) {
     busy(save, "Saving…", async () => {
       await post(here(`listeners${l ? `/${l.id}` : ""}`), Object.fromEntries(new FormData(form)));
       await loadFolk();
-      return "Saved.";
+      await refresh();
+      return state.bulletins[0]?.missing?.includes(language.value) ? `Saved. New bulletins will be in ${LANGUAGES[language.value]}. To hear the last one in it too, go to Bulletins.` : "Saved.";
     });
   };
   return form;

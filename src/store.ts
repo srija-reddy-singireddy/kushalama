@@ -76,6 +76,8 @@ export interface Bulletin {
   skipped: Array<{ id: string; from: string; shown: string }>;
   /** One for each language. Empty when there was nothing to read out. */
   recordings: Array<{ id: string; language: string; script: string; listenerId: string | null; listener: string | null }>;
+  /** Languages someone here speaks that it was never recorded in, because they were added or changed later. */
+  missing: string[];
   calls: Array<{ listenerId: string | null; name: string; at: string; status: "placed" | "answered" | "missed" }>;
   replies: Reply[];
 }
@@ -221,8 +223,12 @@ export class Store {
                 (select count(*)::int from public.news where family_id = $1 and status = 'approved') as approved`, [familyId]);
       const bulletins = await query<Bulletin>(
         `select b.id, b.at,
-           (select coalesce(json_agg(json_build_object('id', v.id, 'language', v.language, 'script', v.script, 'listenerId', v.listener_id, 'listener', l.name) order by v.language <> $2, v.language, l.name), '[]')
+           (select coalesce(json_agg(json_build_object('id', v.id, 'language', v.language, 'script', v.script, 'listenerId', v.listener_id, 'listener', l.name)
+                     order by not exists (select 1 from public.listeners s where s.family_id = b.family_id and s.language = v.language), v.language <> $2, v.language, l.name), '[]')
               from public.recordings v left join public.listeners l on l.id = v.listener_id where v.bulletin_id = b.id) as recordings,
+           (select coalesce(json_agg(distinct l.language), '[]') from public.listeners l
+              where l.family_id = b.family_id and exists (select 1 from public.recordings v where v.bulletin_id = b.id)
+                and not exists (select 1 from public.recordings v where v.bulletin_id = b.id and ${THEIRS})) as missing,
            (select coalesce(json_agg(json_build_object('id', n.id, 'summary', n.summary, 'status', n.status,
                      'canDecide', n.status <> 'read' and app.can_decide(n)) order by n.position), '[]')
               from public.news n where n.bulletin_id = b.id) as news,
@@ -531,6 +537,36 @@ export class Store {
       `select n.id, n.message_ids as "messageIds", n.summary, n.listener_id as "listenerId"
        from public.news n join public.bulletins b on b.id = n.bulletin_id
        where n.family_id = $1 and n.status = 'approved' order by b.at, n.position`, [familyId]));
+  }
+
+  /** What a bulletin read out, and who has no recording of it that they would understand. */
+  readOut(userId: string, familyId: string, bulletinId: string): Promise<{ news: Array<NewsItem & { id: string }>; without: string[] }> {
+    return this.#db.as(userId, async (query) => ({
+      news: await query<NewsItem & { id: string }>(
+        `select id, message_ids as "messageIds", summary, listener_id as "listenerId" from public.news
+         where family_id = $1 and bulletin_id = $2 and status = 'read' order by position`, [familyId, bulletinId]),
+      without: (await query<{ id: string }>(
+        `select l.id from public.listeners l where l.family_id = $1
+           and exists (select 1 from public.recordings v where v.bulletin_id = $2 and v.family_id = $1)
+           and not exists (select 1 from public.recordings v where v.bulletin_id = $2 and ${THEIRS})`, [familyId, bulletinId])).map((l) => l.id),
+    }));
+  }
+
+  /** Adds recordings to a bulletin that was made earlier. `read` is the news they tell. */
+  async addRecordings(familyId: string, bulletinId: string, read: string[], recordings: Array<{ language: string; script: string; listenerId: string | null; audio: Uint8Array }>): Promise<void> {
+    const made = recordings.map((r) => ({ ...r, id: randomUUID() }));
+    const files = made.map((r) => path(familyId, "bulletin", r.id));
+    const saving = async () => {
+      for (const [i, { audio }] of made.entries()) await this.#files.save(files[i]!, audio, "audio/mpeg");
+      await this.#db.system(async (query) => {
+        const still = await query("select 1 from public.news where family_id = $1 and bulletin_id = $2 and status = 'read' and id = any($3::uuid[]) for share", [familyId, bulletinId, read]);
+        // A group was disconnected meanwhile, and what it said must not be read out.
+        if (still.length < read.length) throw new ChangedError();
+        for (const r of made) await query(
+          "insert into public.recordings (id, family_id, bulletin_id, language, script, listener_id) values ($1, $2, $3, $4, $5, $6)", [r.id, familyId, bulletinId, r.language, r.script, r.listenerId]);
+      });
+    };
+    await this.#orRemove(files, saving());
   }
 
   /** False if it isn't theirs to decide. */

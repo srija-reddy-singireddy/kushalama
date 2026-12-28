@@ -457,6 +457,13 @@ test("each listener hears their own language, and a reply in another one is stil
   const wrong = await send("POST", `${at}/bulletins/${early.id}/call`, form({ listener: await dadi() }));
   assert.equal(wrong.status, 409, "Dadi must never be played a bulletin in Telugu");
   assert.match((await json(wrong)).error, /their language/);
+  const first = async () => (await json(await send("GET", `${at}/chat`))).bulletins.find((b: any) => b.id === early.id);
+  assert.deepEqual((await first()).missing, ["hi-IN"]);
+  assert.deepEqual(await json(await send("POST", `${at}/bulletins/${early.id}/languages`)), { leftOut: 0 });
+  assert.deepEqual([(await first()).missing, (await first()).recordings.map((r: any) => r.language)], [[], ["te-IN", "hi-IN"]]);
+  assert.equal((await send("POST", `${at}/bulletins/${early.id}/languages`)).status, 409, "nothing is recorded or paid for twice");
+  const stranger = await owner("stranger@example.test");
+  assert.equal((await stranger.send("POST", `${stranger.at}/bulletins/${early.id}/languages`)).status, 409, "another family's bulletin can't be recorded");
 
   await send("POST", `${at}/messages`, form({ text: "I won again!" }));
   const { id } = await json(await send("POST", `${at}/bulletins`));

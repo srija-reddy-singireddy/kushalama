@@ -86,7 +86,7 @@ const REFUSALS: Record<CallRefusal, string> = {
   abroad: "Only Indian numbers can be called for now.",
   testing: "For now, only phones on our own list can be called.",
   quiet: "It's too late or too early to call. Calls go out from 9 AM to 9 PM, India time.",
-  "no recording": "This bulletin isn't in their language. Make a new one, and it will be.",
+  "no recording": "This bulletin isn't in their language yet. Add it in Bulletins first.",
   "too soon": "They were called in the last two minutes. Wait a little first.",
   "too many": "That's all the calls for today. You can call again tomorrow.",
   "site full": "Kushalama has made all the calls it can today. You can call again tomorrow.",
@@ -290,8 +290,9 @@ export function createApp(options: AppOptions): App {
   }
 
   /** One script for each language, and one more for each listener who has something meant only for them. */
-  async function writeForListeners(sarvam: Sarvam, userId: string, family: Family, news: Array<NewsItem & { id?: string }>) {
-    const { listeners } = await store.people(userId, family.id);
+  async function writeForListeners(sarvam: Sarvam, userId: string, family: Family, news: Array<NewsItem & { id?: string }>, only?: string[]) {
+    const everyone = (await store.people(userId, family.id)).listeners;
+    const listeners = only ? everyone.filter((l) => only.includes(l.id)) : everyone;
     const forAll = news.filter((n) => !n.listenerId);
     const chosen = listeners.filter((l) => news.some((n) => n.listenerId === l.id));
     const others = listeners.filter((l) => !chosen.includes(l)).map((l) => l.language);
@@ -327,6 +328,26 @@ export function createApp(options: AppOptions): App {
       return { id };
     } catch (error) {
       if (error instanceof ChangedError) throw new UserError("Someone changed or deleted news while this was being made. Make it again.", 409);
+      throw error;
+    } finally {
+      await store.stopMaking(family.id);
+    }
+  }
+
+  /** Records a bulletin again for anyone who was added, or changed language, after it was made. */
+  async function addLanguages(userId: string, family: Family, bulletinId: string) {
+    const sarvam = sarvamFor(userId);
+    if (!(await store.startMaking(family.id))) throw new UserError("A bulletin is already being made.", 409);
+    try {
+      const { news, without } = await store.readOut(userId, family.id, bulletinId);
+      if (news.length === 0 || without.length === 0) throw new UserError("This bulletin is already in everyone's language.", 409);
+      const { scripts, read } = await writeForListeners(sarvam, userId, family, news, without);
+      if (scripts.length === 0) throw new UserError("This news couldn't be put into their language safely. You could tell them yourself.", 409);
+      const recordings = await inBatches(scripts, 3, async (s) => ({ ...s, audio: await voiceFor(family.id).speak(sarvam, s.script, s.language) }));
+      await store.addRecordings(family.id, bulletinId, read.map((n) => n.id!), recordings);
+      return { leftOut: news.filter((n) => !n.listenerId || without.includes(n.listenerId)).length - read.length };
+    } catch (error) {
+      if (error instanceof ChangedError) throw new UserError("Someone deleted news while this was being made. Try again.", 409);
       throw error;
     } finally {
       await store.stopMaking(family.id);
@@ -669,6 +690,9 @@ export function createApp(options: AppOptions): App {
     if (post && rest === "export") return Response.json(await readExport(user, family, await request.formData()), { status: 201 });
     if (post && rest === "reporter") return Response.json(await changeReporter(user, family, await request.formData()));
     if (post && rest === "bulletins") return Response.json(await makeBulletin(user, family), { status: 201 });
+
+    const again = post && new RegExp(`^bulletins/(${ID})/languages$`).exec(rest);
+    if (again) return Response.json(await addLanguages(user, family, again[1]!), { status: 201 });
 
     const managed = (await managePeople(request, user, family, rest)) ?? (await manageLinks(request, user, family, rest));
     if (managed) return managed;
