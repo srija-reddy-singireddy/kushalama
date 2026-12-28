@@ -1,7 +1,7 @@
 import { createApp } from "./app.ts";
 import { SupabaseAuth } from "./auth.ts";
 import { connect } from "./db.ts";
-import { callRulesFromEnv, chargingFromEnv, databaseCa, dailyLimits, googleFromEnv, instagramFromEnv, paymentsFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, vaultFromEnv, voicesFromEnv, whatsappFromEnv } from "./env.ts";
+import { callRulesFromEnv, chargingFromEnv, databaseCa, dailyLimits, demoFromEnv, googleFromEnv, instagramFromEnv, paymentsFromEnv, phoneFromEnv, required, sarvamFromEnv, telegramFromEnv, vaultFromEnv, voicesFromEnv, whatsappFromEnv } from "./env.ts";
 import { SupabaseFiles } from "./files.ts";
 import { linkOldFollowups } from "./followups.ts";
 import { logError } from "./log.ts";
@@ -37,6 +37,7 @@ const app = createApp({
   ...bot,
   ...instagramFromEnv(),
   ...whatsappFromEnv(),
+  ...demoFromEnv(),
   ...paymentsFromEnv(),
   sarvam: sarvamFromEnv(),
   store: new Store(db, files, vault, chargingFromEnv()),

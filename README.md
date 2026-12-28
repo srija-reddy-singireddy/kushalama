@@ -39,9 +39,9 @@ Every feature has a label that says how far it has got.
 | Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
 | Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |
 | Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
-| Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
+| Texting us on WhatsApp     | Built            | Takes news in. Can't answer until Meta verifies the business           |
 
-**Spoken replies, voice notes, Instagram and texting on WhatsApp have not been used for real yet.**
+**Spoken replies, voice notes and Instagram have not been used for real yet.** Texting us on WhatsApp has only been tried with one number.
 
 ## For hackathon judges
 

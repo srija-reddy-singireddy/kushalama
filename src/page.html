@@ -105,6 +105,10 @@
   .ways { display:flex; flex-wrap:wrap; gap:.5rem; padding:1rem 0 0; } .ways button { display:flex; align-items:center; gap:.5rem; min-height:var(--tap); padding:0 1.1rem; border:1px solid var(--line); border-radius:99px; background:none; font-weight:600; color:var(--soft); }
   .ways button:hover { color:var(--ink); } .ways button[aria-current] { color:var(--ink); border-color:var(--go); }
   .ways svg { flex:none; width:16px; height:16px; color:var(--ok); stroke-width:3; }
+  .bot { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.8rem; align-items:start; margin:.2rem 0 1.2rem; }
+  .bot > svg { width:44px; height:44px; padding:8px; border-radius:50%; background:var(--go); color:#1f1b16; }
+  .bot > div { padding:.8rem 1.1rem; border:1px solid var(--line); border-radius:4px 16px 16px 16px; background:var(--card); }
+  .bot strong { display:block; font-size:1.05rem; } .bot p { margin:.35rem 0 0; } .bot a { display:inline-flex; align-items:center; min-height:var(--tap); margin-top:.3rem; color:var(--deep); font-weight:600; }
   .part { max-width:48rem; padding:1.1rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
   /* Settings: what it is on the left, what can be done about it on the right. */
@@ -373,6 +377,7 @@
   </main>
   <div id="status" role="status"></div>
 </div>
+<template id="bot-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7V3.5M2.5 13v3M21.5 13v3M9 13v1.5M15 13v1.5"/><rect x="5" y="7" width="14" height="12" rx="3.5"/></svg></template>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const forms = ["askEmail", "askCode", "askFamily"];
@@ -1119,9 +1124,19 @@ const sendHere = (path, other) => linkedTo(`Your chat sends to ${other} now`, `O
     return `Your chat now sends to ${family.name}.`;
   })));
 
+/** Says what WhatsApp will do once Meta has verified the business, and what already works. */
+function botNote() {
+  const words = el("div", {}, el("strong", { textContent: "Hi! I'm the Kushalama bot." }),
+    el("p", { textContent: "This is the vision: you text me here, and I answer, ask for your news each day and send back the spoken reply. WhatsApp needs a verified business for that, so sadly I can't show it to you yet." }),
+    el("p", { textContent: "But you can always send me a message. It goes in the next call, and the reply comes to this website." }));
+  if (me.demoVideo) words.append(el("a", { href: me.demoVideo, target: "_blank", rel: "noopener", textContent: "Watch the recorded video" }));
+  return el("div", { className: "bot" }, $("bot-face").content.firstElementChild.cloneNode(true), words);
+}
+
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
     el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }));
+  if (!me.whatsappAnswers) panel.append(botNote());
   if (!state.whatsapp && state.elsewhere?.whatsapp) { panel.append(sendHere("whatsapp/here", state.elsewhere.whatsapp)); return panel; }
   if (!state.whatsapp) {
     panel.append(button("Connect WhatsApp", (pressed) => busy(pressed, "Getting a link…", async () => {

@@ -37,6 +37,10 @@ export interface AppOptions {
   instagram?: { api: Instagram; watch: WatchReel };
   /** Leave out to run without texting on WhatsApp. */
   whatsapp?: WhatsApp;
+  /** Whether Meta lets us answer on WhatsApp, which takes a verified business. Until then the page says that it can't. */
+  whatsappAnswers?: boolean;
+  /** A recording of the parts that can't be shown live yet. */
+  demoVideo?: string;
   /** Leave out to run without taking payments. */
   payments?: Razorpay;
   /** How one family's bulletins open, and the voice that reads them. */
@@ -111,7 +115,7 @@ export interface App {
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, whatsappAnswers = false, demoVideo, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
@@ -781,7 +785,7 @@ export function createApp(options: AppOptions): App {
     const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp), whatsappAnswers, demoVideo,
         families: user ? await store.families(user) : [],
       });
     }

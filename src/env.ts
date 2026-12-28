@@ -80,6 +80,13 @@ export function whatsappFromEnv(): { whatsapp?: WhatsApp } {
   return { whatsapp: new WhatsApp({ numberId, number: number.replace(/\D/g, ""), accessToken, appSecret, verifyToken, ...(questionTemplate ? { questionTemplate } : {}) }) };
 }
 
+/** What the website says about the parts that can't be shown live yet. */
+export function demoFromEnv(): { whatsappAnswers: boolean; demoVideo?: string } {
+  const video = process.env.DEMO_VIDEO_URL;
+  if (video && !/^https:\/\//.test(video)) throw new Error("DEMO_VIDEO_URL must start with https://");
+  return { whatsappAnswers: process.env.WHATSAPP_VERIFIED === "yes", ...(video ? { demoVideo: video } : {}) };
+}
+
 /** Rupees in the settings, paise in the code. */
 export function dailyLimits(): { person: number; site: number } {
   const paise = (name: string, rupees: number) => {

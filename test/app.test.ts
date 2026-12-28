@@ -1748,3 +1748,9 @@ test("a WhatsApp answer that couldn't be sent is tried again with the next messa
   texts.refused = false;
   assert.match((await text(say("And I got a job"), { answers: 2 })).said[1]!, /Got it/);
 });
+
+test("the website says that WhatsApp can't answer, until it can", async () => {
+  const { raw } = await setup();
+  const me = await json(await raw("GET", "/api/me"));
+  assert.deepEqual([me.whatsapp, me.whatsappAnswers], [true, false]);
+});
