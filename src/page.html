@@ -1078,7 +1078,7 @@ function renderHome() {
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." }),
-        ...(me.repliesRecorded ? [] : [judges("Recording a call needs a paid phone plan, which was too expensive for me during this hackathon. So these two replies are made-up examples.", VISION), ...GRANDMAS.map(exampleReply)])]));
+        ...(me.repliesRecorded ? [] : [judges("Recording a call needs a paid phone service, so it wasn't possible during this hackathon. These two replies are made-up examples.", VISION), ...GRANDMAS.map(exampleReply)])]));
   parts.push(columns([...left, elders, platforms], [callNowBox(), latest, said].filter(Boolean)));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
     !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), body(true, ...plans(), ...parts));
@@ -1172,7 +1172,7 @@ function vision(name) {
         ...GRANDMAS.map(({ who, lang, said, english, long }) => el("div", {}, el("b", { textContent: `${who} replied:` }), wave(long), el("span", { lang, textContent: said }), el("small", { lang: "en", textContent: english }))))));
 }
 const beside = (name, ...parts) => el("div", { className: "beside" }, el("div", {}, ...parts, name === "Telegram"
-    ? judges("The bot is real: it takes in your news and answers. Only the spoken replies here are made up, because recording a call needs a paid phone plan that was too expensive for me during this hackathon.", VISION)
+    ? judges("The bot is real: it takes in your news and answers. Only the spoken replies here are made up, because recording a call needs a paid phone service, which wasn't possible during this hackathon.", VISION)
     : judges("WhatsApp only lets a verified business send messages, and I couldn't get that during this hackathon. So this chat is a made-up example.", VISION, "You can still text us on WhatsApp, and your news is saved here.")), vision(name));
 
 function whatsappChat() {
