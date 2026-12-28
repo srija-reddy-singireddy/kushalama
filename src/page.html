@@ -89,8 +89,16 @@
   .linked .pair { grid-column:1 / -1; }
   .part { max-width:48rem; padding:1.35rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
+  /* Settings: what it is on the left, what can be done about it on the right. */
+  .setting { display:flex; align-items:center; justify-content:space-between; gap:.6rem 1.5rem; padding:1.1rem 0; border-top:1px solid var(--line); }
+  .setting:first-child { border-top:0; }
+  .setting > div:first-child { min-width:0; overflow-wrap:anywhere; }
+  .setting h2 { margin:0; font-size:1.02rem; } .setting p { margin:.1rem 0 0; color:var(--soft); }
+  .setting .pair { flex:none; margin:0; }
+  .setting a, .danger { display:inline-flex; align-items:center; min-height:44px; padding:.35rem 1rem .2rem; border:1px solid #857a68; border-radius:10px; background:var(--box); font-weight:600; text-decoration:none; }
+  .setting a { color:inherit; } .setting a:hover { background:var(--page); }
+  .danger { border-color:#b3261e; background:#b3261e; color:#fff; } .danger:hover:enabled { background:#8f1d17; }
   .part > .wide { margin:.4rem 0 .9rem; }
-  .three { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap:0 1.25rem; align-items:start; }
   .steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1.25rem; margin:0; padding:0; list-style:none; }
   .steps li { padding:0; } .steps p { color:var(--soft); }
   .steps .done { color:var(--ok); }
@@ -158,7 +166,7 @@
     .menu #shade { display:block; position:fixed; z-index:3; inset:0; background:#0006; }
     .side .account:not([hidden]) { display:block; margin:auto 0 0; padding:1rem .8rem 0; border-top:1px solid var(--line); }
     .side .account .who { display:block; margin-bottom:.5rem; }
-    .page { padding:1.25rem 1rem 0; } .head { margin-bottom:1rem; } .apps button { flex:1; justify-content:center; padding:0 .3rem; } .steps { grid-template-columns:minmax(0,1fr); }
+    .page { padding:1.25rem 1rem 0; } .head { margin-bottom:1rem; } .apps button { flex:1; justify-content:center; padding:0 .3rem; } .setting { flex-direction:column; align-items:flex-start; } .steps { grid-template-columns:minmax(0,1fr); }
   }
   @media (max-width:40rem) {
     .stats { gap:.75rem; } .stat { padding:.9rem 1rem; } .stat strong { font-size:1.9rem; } .panel { padding:1.1rem; }
@@ -1003,35 +1011,54 @@ async function loadFolk(editing) {
 
 // ---- Settings ----
 
-function renderSettings() {
+/** One line of settings, with its buttons or links at the end. */
+const setting = (title, text, ...actions) => el("div", { className: "setting" }, el("div", {}, el("h2", { textContent: title }), el("p", { textContent: text })),
+  actions.some(Boolean) && el("div", { className: "pair" }, ...actions));
+
+function account() {
   const others = families.filter((f) => f.id !== family.id);
-  const you = el("section", { className: "panel" }, el("h3", { textContent: "You" }), el("p", { textContent: `You are ${family.me.name} in ${family.name}.${me.account ? ` Signed in as ${me.account}.` : ""}` }),
-    ...others.map((f) => button(`Open ${f.name}`, () => open(f).catch((e) => say(e.message)), "link")),
-    !SAMPLE && button("Create or join another family", () => { $("askFamily").reset(); askFamily(true); }, "link"),
-    !SAMPLE && button("Sign out", signOut, "link"),
-    el("div", { className: "pair" }, el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
+  return el("section", { className: "part" },
+    setting("Your name", `${family.me.name}, in ${family.name}`),
+    me.account && setting("Signed in as", me.account, !SAMPLE && button("Sign out", signOut)),
+    ...others.map((f) => setting(f.name, "You're in this family too.", button("Open", () => open(f).catch((e) => say(e.message))))),
+    !SAMPLE && setting("Another family", "Start a new one, or join one with an invite code.", button("Create or join", () => { $("askFamily").reset(); askFamily(true); })),
+    setting("Help and privacy", "Ask us something, or read what we keep.", el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
+}
+
+function leaving() {
   const gone = async (text) => { localStorage.removeItem("family"); await start(); return text; };
-  let end;
-  if (isOwner()) {
-    const typed = el("input", { name: "name", autocomplete: "off", required: true });
-    const go = el("button", { className: "quiet", textContent: "Delete everything" });
-    end = el("form", { className: "panel fields" }, el("h3", { textContent: `Delete ${family.name}` }),
-      el("p", { textContent: "This deletes every message, photo, voice note, bulletin, reply and phone number, for everyone in the family. It can't be undone. Your sign-in stays." }),
-      el("label", { textContent: `To confirm, type ${family.name}` }, typed), go);
-    end.onsubmit = (event) => {
-      event.preventDefault();
-      busy(go, "Deleting everything…", async () => { await post(here("delete"), { name: typed.value }); return gone("Everything was deleted."); });
-    };
-  } else {
-    end = el("section", { className: "panel" }, el("h3", { textContent: `Leave ${family.name}` }),
-      el("p", { textContent: "What you've shared stays with the family. The person who created it can delete everything." }),
-      twice("Leave", "Tap again to leave", (pressed) => busy(pressed, "Leaving…", async () => {
-        await api(here(`members/${family.me.id}`), { method: "DELETE" });
-        return gone("You've left the family.");
-      })));
-    end.lastChild.className = "quiet";
+  if (!isOwner()) {
+    const leave = twice("Leave", "Tap again to leave", (pressed) => busy(pressed, "Leaving…", async () => {
+      await api(here(`members/${family.me.id}`), { method: "DELETE" });
+      return gone("You've left the family.");
+    }));
+    leave.className = "danger";
+    return el("section", { className: "part" }, el("h2", { textContent: `Leave ${family.name}` }),
+      el("p", { textContent: "What you've shared stays with the family. The person who created it can delete everything." }), leave);
   }
-  draw("settings", heading("Settings", "Your account and this family."), body(false, el("div", { className: "three" }, you, end)));
+  const typed = el("input", { name: "name", autocomplete: "off", required: true });
+  const go = el("button", { className: "danger", textContent: "Delete everything", disabled: true });
+  typed.oninput = () => { go.disabled = typed.value.trim() !== family.name; };
+  const form = el("form", { className: "part fields" }, el("h2", { textContent: `Delete ${family.name}` }),
+    el("p", { textContent: "This can't be undone. For everyone in the family, it deletes:" }),
+    el("ul", {}, ...["Messages, photos and voice notes", "Bulletins and their recordings", "Replies", "Grandparents and their phone numbers"].map((text) => el("li", { textContent: text }))),
+    el("p", { className: "soft", textContent: "You can still sign in and start a new family." }),
+    el("label", { textContent: `To confirm, type ${family.name}` }, typed), go);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    busy(go, "Deleting everything…", async () => { await post(here("delete"), { name: typed.value }); return gone("Everything was deleted."); });
+  };
+  return form;
+}
+
+let inAccount = true;
+function renderSettings() {
+  const tabs = el("div", { className: "apps" }, ...[["Your account", true], [isOwner() ? "Delete family" : "Leave family", false]].map(([name, mine]) => {
+    const node = button(name, () => { inAccount = mine; renderSettings(); $("settings").querySelector("[aria-current]").focus(); });
+    if (mine === inAccount) node.setAttribute("aria-current", "true");
+    return node;
+  }));
+  draw("settings", heading("Settings", "Your account and this family."), tabs, body(false, inAccount ? account() : leaving()));
 }
 
 function openMenu(yes) {
@@ -1057,7 +1084,7 @@ function showTab(name, which) {
   if (name === "home") { if (!playing) renderHome(); loadHome().catch(failed); }
   if (name === "folk") loadFolk(which).catch(failed);
   if (name === "connect") { app = which ?? app; loadConnect().catch(failed); }
-  if (name === "settings") renderSettings();
+  if (name === "settings") { inAccount = true; renderSettings(); }
 }
 document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
 
