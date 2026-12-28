@@ -96,7 +96,9 @@ export class WhatsApp {
     if (res.ok) return res;
     // Only the code is kept, because Meta's own words can include the person's number.
     const { error } = (await res.json().catch(() => ({}))) as { error?: { code?: number } };
-    throw new Error(`WhatsApp refused a request (${res.status}, code ${Number(error?.code) || "unknown"})`);
+    const code = Number(error?.code) || "unknown";
+    // The log leaves out an error's own words, but keeps these two.
+    throw Object.assign(new Error(`WhatsApp refused a request (${res.status}, code ${code})`), { name: "WhatsAppError", status: res.status, code });
   }
 
   async #send(message: object): Promise<void> {

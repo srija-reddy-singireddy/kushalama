@@ -712,8 +712,8 @@ export function createApp(options: AppOptions): App {
     }
     const sent = request.method === "POST" && whatsapp.open(new Uint8Array(await request.arrayBuffer()), request.headers.get("x-hub-signature-256") ?? "");
     if (!sent) return badSignature("WHATSAPP_APP_SECRET");
-    if (sent.otherNumber) logError(new Error("A WhatsApp message came to a number other than ours. Check WHATSAPP_NUMBER_ID, which is the phone number ID and not the account ID"));
-    for (const code of sent.undelivered) logError(new Error(`A WhatsApp message didn't arrive (code ${code})`));
+    if (sent.otherNumber) console.error("A WhatsApp message came to a number other than ours. Check WHATSAPP_NUMBER_ID, which is the phone number ID and not the account ID.");
+    for (const code of sent.undelivered) console.error(`A WhatsApp message didn't arrive (Meta's code ${Number(code) || "unknown"})`);
     void (async () => {
       for (const message of sent.messages) await onWhatsApp(message).catch((error) => { if (!(error instanceof UserError)) logError(error); });
     })();
