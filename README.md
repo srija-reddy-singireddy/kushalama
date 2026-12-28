@@ -28,9 +28,9 @@ Every feature has a label that says how far it has got.
 | Sample family              | **Working**      | Open `/sample`. No sign-in needed                                      |
 | WhatsApp chat upload       | **Working**      | Tried with sample chats, not yet with a real family's                  |
 | Phone calls                | **Working**      | A real phone has rung and played a bulletin. Test numbers only for now |
+| Telegram groups            | **Working**      | Reads a real group. Sending spoken replies back is not tried yet       |
 | Spoken replies             | Built            | Not tried on a real call yet                                           |
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
-| Telegram groups            | Built            | Linked to a real group. Sending replies back is not tried yet          |
 | Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
 | Texting us on WhatsApp     | Built            | Not switched on yet, because it needs a Meta account                   |
 
@@ -134,4 +134,4 @@ All the families, names and messages in this repo are made up.
 
 - Hear a real reply on a real call.
 - Ask native speakers to listen to every language.
-- Try Telegram, Instagram and WhatsApp messages with real accounts.
+- Try Instagram and WhatsApp messages with real accounts, and send a spoken reply back to a Telegram group.
