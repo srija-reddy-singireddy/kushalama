@@ -46,9 +46,9 @@ export function googleFromEnv(): GoogleClient | undefined {
   return id && secret ? { id, secret } : undefined;
 }
 
-/** Off until there is a token from @BotFather. */
-export const telegramFromEnv = async (): Promise<{ telegram?: Telegram }> =>
-  process.env.TELEGRAM_BOT_TOKEN ? { telegram: await Telegram.connect(process.env.TELEGRAM_BOT_TOKEN) } : {};
+/** Off until there is a token from @BotFather. It connects when it is asked to, or when it starts polling. */
+export const telegramFromEnv = (): { telegram?: Telegram } =>
+  process.env.TELEGRAM_BOT_TOKEN ? { telegram: new Telegram(process.env.TELEGRAM_BOT_TOKEN) } : {};
 
 /** Off until every setting is filled in. Meta only delivers messages from tester accounts until it has reviewed the app. */
 export function instagramFromEnv() {

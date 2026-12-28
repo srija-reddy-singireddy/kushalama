@@ -389,7 +389,7 @@ export function createApp(options: AppOptions): App {
 
   async function manageLinks(request: Request, user: string, family: Family, rest: string): Promise<Response | null> {
     if (request.method === "POST" && rest === "telegram") {
-      if (!telegram) throw new UserError("Telegram isn't switched on here yet.", 503);
+      if (!telegram?.username) throw new UserError("Telegram isn't switched on here yet.", 503);
       const code = await store.newLinkCode(family.id, family.me.id, "telegram");
       return Response.json({ url: `https://t.me/${telegram.username}?startgroup=${code}` });
     }
@@ -639,7 +639,7 @@ export function createApp(options: AppOptions): App {
     const user = person?.id;
     if (key === "GET /api/me") {
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram), instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
+        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), telegram: Boolean(telegram?.username), instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp),
         families: user ? await store.families(user) : [],
       });
     }

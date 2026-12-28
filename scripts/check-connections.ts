@@ -14,8 +14,8 @@ const missing = (...names: string[]) => {
 async function telegram(): Promise<string> {
   if (!process.env.TELEGRAM_BOT_TOKEN) return missing("TELEGRAM_BOT_TOKEN");
   try {
-    const { telegram: bot } = await telegramFromEnv();
-    return bot!.seesGroups ? `ready, as @${bot!.username}.` : `@${bot!.username} works, but can't see group messages. In @BotFather, use /setprivacy and choose Disable.`;
+    const bot = await telegramFromEnv().telegram!.connect();
+    return bot.seesGroups ? `ready, as @${bot.username}.` : `@${bot.username} works, but can't see group messages. In @BotFather, use /setprivacy and choose Disable.`;
   } catch (error) {
     const { status } = error as { status?: number };
     return status ? `Telegram didn't accept TELEGRAM_BOT_TOKEN (${status}).` : "couldn't reach Telegram. Check the internet and try again.";

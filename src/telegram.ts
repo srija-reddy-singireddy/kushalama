@@ -31,20 +31,22 @@ export class TelegramError extends Error {
 export class Telegram {
   readonly #token: string;
   readonly #fetch: typeof fetch;
-  readonly username: string;
+  /** Empty until Telegram has answered once. */
+  username = "";
   /** False until /setprivacy is set to Disable in @BotFather. */
-  readonly seesGroups: boolean;
+  seesGroups = false;
 
-  private constructor(token: string, fetchImpl: typeof fetch, username: string, seesGroups: boolean) {
+  constructor(token: string, fetchImpl: typeof fetch = fetch) {
     this.#token = token;
     this.#fetch = fetchImpl;
-    this.username = username;
-    this.seesGroups = seesGroups;
   }
 
-  static async connect(token: string, fetchImpl: typeof fetch = fetch): Promise<Telegram> {
-    const me = await new Telegram(token, fetchImpl, "", false).#ask<{ username: string; can_read_all_group_messages?: boolean }>("getMe", {});
-    return new Telegram(token, fetchImpl, me.username, me.can_read_all_group_messages === true);
+  /** Finds out who the bot is, which also shows that the token works. */
+  async connect(): Promise<this> {
+    const me = await this.#ask<{ username: string; can_read_all_group_messages?: boolean }>("getMe", {});
+    this.seesGroups = me.can_read_all_group_messages === true;
+    this.username = me.username;
+    return this;
   }
 
   async #ask<T>(method: string, body: object | FormData, seconds = 20): Promise<T> {
@@ -81,8 +83,22 @@ export class Telegram {
     return new File([await res.arrayBuffer()], name, { type });
   }
 
-  /** Passes on each update, in order, until `signal` stops it. Telegram keeps them for a day if this server is off. */
-  async poll(handle: (update: TelegramUpdate) => Promise<void>, signal?: AbortSignal): Promise<void> {
+  /**
+   * Passes on each update, in order, until `signal` stops it. Telegram keeps them for a day if this server is off.
+   * If Telegram can't be reached at the start, it keeps trying, so one bad moment doesn't leave the bot off.
+   */
+  async poll(handle: (update: TelegramUpdate) => Promise<void>, signal?: AbortSignal, retryAfter = 15_000): Promise<void> {
+    while (!this.username && !signal?.aborted) {
+      try {
+        await this.connect();
+        console.log("Telegram is on.");
+        if (!this.seesGroups) console.warn("The Telegram bot can't see group messages. In @BotFather, use /setprivacy and choose Disable.");
+      } catch (error) {
+        const refused = error instanceof TelegramError && [401, 404].includes(error.status);
+        console.error(refused ? "Telegram is off. It didn't accept TELEGRAM_BOT_TOKEN, so copy it again from @BotFather." : "Telegram is off for now. It couldn't be reached, and will be tried again.");
+        await wait(retryAfter);
+      }
+    }
     let offset = 0;
     while (!signal?.aborted) {
       let updates: TelegramUpdate[];

@@ -65,7 +65,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
 
   /** Everything the bot sent, as [method, what]. */
   const bot: Array<[string, any]> = [];
-  const telegram = await Telegram.connect("bot-token", (async (url: string, init: RequestInit) => {
+  const telegram = await new Telegram("bot-token", (async (url: string, init: RequestInit) => {
     assert.ok(url.startsWith("https://api.telegram.org/"));
     if (url.includes("/file/")) return new Response(new Uint8Array([7, 7]));
     const method = url.split("/").at(-1)!;
@@ -73,7 +73,7 @@ async function setup({ documentStatus = "completed", news = [{ id: "1", meaning:
     if (method === "getFile") return Response.json({ result: { file_path: "photos/1.jpg" } });
     bot.push([method, init.body instanceof FormData ? Object.fromEntries(init.body) : JSON.parse(String(init.body))]);
     return Response.json({ result: true });
-  }) as typeof fetch);
+  }) as typeof fetch).connect();
   /** What our Instagram account sent, and what is in the next reel. */
   const sent: any[] = [];
   const reel: ReelFacts & { suitable: boolean } = { caption: "Diya", speech: "", pictures: ["A girl lights a lamp."], suitable: true };
@@ -592,6 +592,21 @@ test("a reply goes to whoever it names, or else to those whose news was read", (
   assert.deepEqual(replyFor("Anil, call me on Sunday.", ["Kavya", "Anil Kumar"], ["Ravi"]), ["Anil Kumar"]);
   assert.deepEqual(replyFor("I am very happy!", ["Kavya", "Someone"], ["Ravi"]), ["Kavya"]);
   assert.deepEqual(replyFor("Tell Ravi to eat.", ["Kavya"], ["Ravi"]), ["Ravi"]);
+});
+
+test("the Telegram bot comes on by itself after a bad start", async () => {
+  const stop = new AbortController();
+  let asked = 0;
+  const telegram = new Telegram("bot-token", (async (url: string) => {
+    if (url.endsWith("/getMe")) {
+      if (++asked === 1) throw new TypeError("no network");
+      return asked === 2 ? new Response(null, { status: 502 }) : Response.json({ result: { username: "family_bot", can_read_all_group_messages: true } });
+    }
+    return Response.json({ result: [{ update_id: 7 }] });
+  }) as typeof fetch);
+  const seen: number[] = [];
+  await telegram.poll(async (update) => { seen.push(update.update_id); stop.abort(); }, stop.signal, 1);
+  assert.deepEqual([asked, telegram.username, seen], [3, "family_bot", [7]]);
 });
 
 test("a Telegram group feeds the family, hears the reply, and /stop deletes all of it but nothing else", async () => {

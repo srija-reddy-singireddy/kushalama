@@ -13,7 +13,7 @@ const publicUrl = `http://localhost:${port}`;
 mkdirSync("private/dev", { recursive: true });
 const { db } = await localDatabase("private/dev/database");
 
-const bot = await telegramFromEnv();
+const bot = telegramFromEnv();
 const app = createApp({
   ...bot,
   sarvam: sarvamFromEnv(),

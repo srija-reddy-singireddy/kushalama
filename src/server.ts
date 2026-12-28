@@ -21,13 +21,8 @@ const { db } = connect(required("DATABASE_URL"), databaseCa());
 
 const phone = phoneFromEnv(publicUrl);
 const rules = callRulesFromEnv();
-// The rest of the site works without Telegram.
-const bot = await telegramFromEnv().catch((error) => {
-  logError(error);
-  console.error("Telegram is off. Run `npm run connections:check` to see why, then start again.");
-  return {} as Awaited<ReturnType<typeof telegramFromEnv>>;
-});
-if (bot.telegram && !bot.telegram.seesGroups) console.warn("The Telegram bot can't see group messages. In @BotFather, use /setprivacy and choose Disable.");
+const bot = telegramFromEnv();
+if (!bot.telegram) console.log("Telegram is off, because TELEGRAM_BOT_TOKEN is empty.");
 const app = createApp({
   ...bot,
   ...instagramFromEnv(),
@@ -46,6 +41,7 @@ const app = createApp({
 });
 
 await serve(app.fetch, port, publicUrl, { visitorHeader: process.env.VISITOR_IP_HEADER });
+// The site doesn't wait for Telegram, and works without it.
 void bot.telegram?.poll(app.onTelegram);
 setInterval(() => {
   app.callDue().catch(logError);
