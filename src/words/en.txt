@@ -478,9 +478,15 @@ Send to {} instead
 Switching…
 Your chat now sends to {}.
 Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat.
-Hi! I'm the Kushalama bot.
-This is the vision: you text me here, and I answer, ask for your news each day and send back the spoken reply. WhatsApp needs a verified business for that, so sadly I can't show it to you yet.
-But you can always send me a message. It goes in the next call, and the reply comes to this website.
+Text Kushalama like you'd message a friend: a text, a photo or a voice note. It shows up here under Messages, and goes in the next call. The reply comes to this website.
+We'll start asking once WhatsApp lets us write to you.
+The vision: an example chat
+Any news for {} today?
+Diya won first prize in drawing!
+Got it. I'll put it in the next call to {}.
+{} replied:
+“I'm so happy! Give her a big hug from me.”
+You'd normally get messages like these. WhatsApp only lets a verified business send them, so we can't show it live yet. You can still text us, and your news is saved here.
 Watch the recorded video
 Getting a link…
 Open WhatsApp and press send
