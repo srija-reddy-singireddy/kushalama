@@ -523,7 +523,7 @@ const line = (headings, cells) => el("tr", {}, ...cells.map((cell, i) => {
   return node;
 }));
 
-const SOURCES = { web: "Shared here", export: "WhatsApp", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" };
+const SOURCES = { web: "Shared here", export: "WhatsApp", whatsapp: "WhatsApp", telegram: "Telegram" };
 const STATUS = { new: "New", read: "Used in bulletin", held: "Needs a decision", approved: "In the next bulletin", private: "Kept private", skipped: "Not news" };
 /** What each column of the messages can be filtered by. The message itself is searched, and the others are chosen from what is there. */
 const COLUMNS = {
@@ -612,7 +612,7 @@ function showPart(id) {
 $("sorts").onclick = (event) => { const id = event.target.dataset.part; if (id) showPart(id); };
 
 /** What the open tab of Groups and platforms shows. A link someone is about to use isn't swept away by a new message. */
-const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp, state?.telegram]);
+const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.whatsapp, state?.telegram]);
 
 /** The long lists, each with where to ask for more of it. Only the newest page is asked for again and again. */
 const LISTS = { messages: "messages", bulletins: "bulletins", checkIns: "check-ins" };
@@ -991,7 +991,7 @@ function renderHome() {
   const uploaded = Boolean(reporter.exportedAt);
   const agreed = folk.listeners.filter((l) => l.agreed).length;
   const groupCount = groups.length + (uploaded ? 1 : 0);
-  const on = [(uploaded || state.whatsapp) && "WhatsApp", (groups.length > 0 || state.telegram) && "Telegram", state.instagram && "Instagram"].filter(Boolean);
+  const on = [(uploaded || state.whatsapp) && "WhatsApp", (groups.length > 0 || state.telegram) && "Telegram"].filter(Boolean);
   const stat = (title, number, note, to) => {
     const node = button("", () => showTab(to), "stat");
     node.append(el("span", { textContent: title }), el("strong", { textContent: number }), el("small", { textContent: note }));
@@ -1046,7 +1046,6 @@ function renderHome() {
     ...(groups.length ? groups.map((g) => [name("Telegram"), g.title || "A group", g.by ?? "–", String(g.messages), g.lastAt ? day(g.lastAt) : "–", linked()])
       : me.telegram ? [[name("Telegram"), "Family group", "–", "–", "–", go("Connect", "Telegram")]] : []),
     ...(me.telegram ? [[name("Telegram"), "Messages you send us", state.telegram ? family.me.name : "–", "–", "–", state.telegram ? linked() : go("Connect", "Telegram")]] : []),
-    ...(me.instagram ? [[name("Instagram"), "Reels you send", state.instagram ? family.me.name : "–", "–", "–", state.instagram ? linked() : go("Connect", "Instagram")]] : []),
   ]));
 
   const b = bulletins[0];
@@ -1257,35 +1256,12 @@ function telegram() {
   return panel;
 }
 
-function instagram() {
-  const panel = el("section", { className: "part" }, el("h2", { textContent: "Instagram reels" }),
-    el("p", { textContent: "Share a reel with our account in a direct message, and it's described in the next bulletin. The video isn't kept. We never ask for your Instagram password." }));
-  if (!me.instagram) { panel.append(notHere("Instagram")); return panel; }
-  panel.append(el("p", { className: "soft", textContent: "For now it only works for accounts we've added as testers." }));
-  if (state.instagram) {
-    panel.append(linkedTo("Your Instagram is connected", `Send reels to @${me.instagram}.`, twice("Unlink", "Tap again to unlink", (pressed) => busy(pressed, "Unlinking…", async () => {
-      await api(here("instagram"), { method: "DELETE" });
-      await refresh();
-      renderConnect();
-      return "Unlinked.";
-    }))));
-  } else {
-    panel.append(button("Connect Instagram", (pressed) => busy(pressed, "Getting a code…", async () => {
-      const { code, account } = await (await post(here("instagram"))).json();
-      pressed.replaceWith(el("p", { textContent: `Send this code to @${account} in a direct message:` }), el("p", { className: "code", textContent: code }),
-        el("p", { className: "soft", textContent: "It works once, for 15 minutes. Come back here afterwards." }));
-    }), "wide"));
-  }
-  return panel;
-}
-
 const notHere = (app) => el("p", { className: "soft", textContent: SAMPLE ? `This is a made-up family, so ${app} can't be linked here.` : `${app} isn't switched on yet, so it can't be linked.` });
 
 /** Each app has its own tab, whose link icon is green once it is linked. */
 const APPS = {
   WhatsApp: { linked: () => Boolean(state.reporter.exportedAt || state.whatsapp), show: () => (me.whatsapp ? [ways(), way === "chat" ? whatsappChat() : whatsapp()] : [whatsapp()]) },
   Telegram: { linked: () => Boolean(state.groups.length || state.telegram), show: () => [telegram(), telegramChat()] },
-  Instagram: { linked: () => state.instagram, show: () => [instagram()] },
 };
 let app = "WhatsApp";
 

@@ -78,7 +78,6 @@
     <li><b>Texting us on WhatsApp.</b> We keep your WhatsApp number or ID, when you last wrote, and the news you send. If you aren't connected to a family, we answer but don't save your message.</li>
     <li><b>A private chat with our Telegram bot.</b> We keep the news you send it, your Telegram chat ID, and when you want to be asked for news.</li>
     <li><b>A Telegram group.</b> Once someone connects a group, we read and keep new messages from everyone in it, with their names. The bot says so in the group when it joins. Anyone there can send /stop to disconnect it and delete what it read.</li>
-    <li><b>Instagram.</b> We keep your Instagram ID and one or two sentences about each reel you send us. The video is deleted as soon as it has been described. We never ask for your password, and we can't see your other messages or posts.</li>
   </ul>
 
   <h2>How we use it</h2>
@@ -92,9 +91,9 @@
     <li><b>Supabase</b> stores the database, photos and recordings, in Japan, and looks after sign-in.</li>
     <li><b>Render</b> runs the website.</li>
     <li><b>Google</b> signs you in.</li>
-    <li><b>Sarvam</b> reads, translates and speaks. It gets your messages and the names in them, photos, voice notes, reel pictures and sound, and recorded replies. <a href="https://www.sarvam.ai/privacy-policy">Sarvam's policy</a> says it may use what it receives to improve its own models unless a customer opts out.</li>
+    <li><b>Sarvam</b> reads, translates and speaks. It gets your messages and the names in them, photos, voice notes and recorded replies. <a href="https://www.sarvam.ai/privacy-policy">Sarvam's policy</a> says it may use what it receives to improve its own models unless a customer opts out.</li>
     <li><b>Vobiz or Twilio</b> places the calls. It gets the phone number, plays the bulletin and records the reply. It may keep its own call records and a copy of the recording.</li>
-    <li><b>WhatsApp and Instagram (Meta), and Telegram</b> carry the messages between you and us, if you use them.</li>
+    <li><b>WhatsApp (Meta) and Telegram</b> carry the messages between you and us, if you use them.</li>
   </ul>
   <p>When paying starts, Razorpay will take the payments on its own page. We'll never see card details, and we'll update this page first.</p>
   <p>We would only share anything else if the law made us.</p>
@@ -113,7 +112,7 @@
     <li><b>Everything in a family.</b> The person who created it opens Settings and chooses Delete everything. All its messages, photos, recordings, replies and phone numbers are deleted straight away. It can't be undone.</li>
     <li><b>Someone we call.</b> The person who created the family can remove them under People. Their phone number goes at once. Replies they already recorded stay with the family.</li>
     <li><b>Yourself.</b> You can leave a family in Settings. What you shared stays with the family.</li>
-    <li><b>WhatsApp, Telegram and Instagram.</b> Disconnect them under Groups and platforms, or send STOP on WhatsApp or /stop on Telegram. Your number or ID is deleted. What the bot read in a Telegram group is deleted too, while news you sent yourself, in a private Telegram chat or by WhatsApp or Instagram, stays with the family.</li>
+    <li><b>WhatsApp and Telegram.</b> Disconnect them under Groups and platforms, or send STOP on WhatsApp or /stop on Telegram. Your number or ID is deleted. What the bot read in a Telegram group is deleted too, while news you sent yourself, in a private Telegram chat or by WhatsApp, stays with the family.</li>
     <li><b>Your account, or anything else.</b> Write to us from the address you sign in with: <a href="mailto:{{contact}}?subject=Delete%20my%20data">{{contact}}</a><br>You can also ask for a copy of what we have, or for a mistake to be fixed. We'll reply within 30 days. You don't need an account to ask, such as when your message was in a chat someone else shared.</li>
   </ul>
   <p>After a deletion, we keep only cost estimates and call counts that say nothing about your family. The companies listed above may keep their own copies for longer, under their own policies.</p>
@@ -123,7 +122,7 @@
 
   <h2>Keeping it safe</h2>
   <p>Everything travels over an encrypted connection. Names of families and people, phone numbers, messages, news, bulletins, replies, photos and recordings are also encrypted by our server before they are stored (AES-256, with a different key for each family). The database and its backups hold only the scrambled version.</p>
-  <p>Some things are stored without that extra lock, because the service needs them to work: your sign-in email, Telegram and Instagram IDs, dates, languages, call times, counts and credits. Support tickets are too, so that we can answer them.</p>
+  <p>Some things are stored without that extra lock, because the service needs them to work: your sign-in email, Telegram IDs, dates, languages, call times, counts and credits. Support tickets are too, so that we can answer them.</p>
   <p>For now, we hold the key. Our server has to open your news to translate it and make the calls, so it is technically possible for us to read it, though we don't. We plan to move the keys to a separate key vault that our team can't open.</p>
   <p>No service is perfectly safe. If something goes wrong that affects you, we'll tell you.</p>
 

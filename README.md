@@ -38,10 +38,9 @@ Every feature has a label that says how far it has got.
 | Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
 | Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
 | Billing                    | Preview          | Free during the hackathon. The page only shows how paying will work    |
-| Instagram reels            | Built            | Not switched on yet, because it needs a Meta account                   |
 | Texting us on WhatsApp     | Built            | Takes news in. Can't answer until Meta verifies the business           |
 
-**Spoken replies, voice notes and Instagram have not been used for real yet.** Texting us on WhatsApp has only been tried with one number.
+**Spoken replies and voice notes have not been used for real yet.** Texting us on WhatsApp has only been tried with one number.
 
 ## For hackathon judges
 
@@ -79,7 +78,6 @@ Calls only ring phones on our own test list for now, from 9 AM to 9 PM India tim
 | Read the script aloud                        | Bulbul (`bulbul:v4-flash`) at 0.8 speed                                                              |
 | Write down the listener's reply              | Saaras (`saaras:v4`)                                                                                 |
 | Translate the reply into English             | Mayura                                                                                               |
-| Describe an Instagram reel                   | Gemma 4 for a few frames, Saaras for the speech, Sarvam-105B for the sentence, and Prism to check it |
 
 ## How well the filter does
 
@@ -147,7 +145,7 @@ This needs no other accounts. Your data stays in `private/`, sign-in codes are p
 4. **Run the `Dockerfile`** on a host, as one copy, with the same settings. It sets up the database when it starts.
 5. **Open `/health`.** It should say `ok`.
 
-Use a host that never sleeps if you want automatic calls. Calls, Telegram, Instagram and WhatsApp messages each stay off until their lines in `.env.example` are filled in. `npm run connections:check` says whether the details for Twilio and the last three work. `CALL_SERVICE` picks who places the calls, Vobiz or Twilio.
+Use a host that never sleeps if you want automatic calls. Calls, Telegram and WhatsApp messages each stay off until their lines in `.env.example` are filled in. `npm run connections:check` says whether the details for Twilio, Telegram and WhatsApp work. `CALL_SERVICE` picks who places the calls, Vobiz or Twilio.
 
 ## What it's built with
 
@@ -168,4 +166,4 @@ All the families, names and messages in this repo are made up.
 
 - Hear a real reply on a real call.
 - Ask native speakers to listen to every language, and to read the website in it.
-- Try Instagram, WhatsApp messages and private Telegram chats with real accounts, and send a spoken reply back to a Telegram group.
+- Try WhatsApp messages and private Telegram chats with real accounts, and send a spoken reply back to a Telegram group.
