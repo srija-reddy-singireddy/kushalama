@@ -1118,6 +1118,59 @@ test("news texted on WhatsApp goes into a call from the chat, and the spoken rep
   assert.match((await text(say("Hello"))).said[0]!, /tap Connect WhatsApp/);
 });
 
+test("one private chat serves all of someone's families, one at a time, and says which", async () => {
+  const app = await setup();
+  const { raw, dials, bot, onTelegram, clock } = app;
+  const { send, at } = await app.owner("kavya@example.test");
+  const { id: second } = await json(await send("POST", "/api/families", form({ name: "Kavya", family: "Dad's side" })));
+  const other = `/api/families/${second}`;
+  await send("POST", `${at}/listeners`, form({ name: "Ammamma", phone: "9876543210", language: "te-IN", callTime: "18:30", agreed: "yes" }));
+  await send("POST", `${other}/listeners`, form({ name: "Dadi", phone: "9876543211", language: "hi-IN", callTime: "18:30", agreed: "yes" }));
+  const chat = async (of: string) => json(await send("GET", `${of}/chat`));
+  const heard = async (of: string) => (await chat(of)).messages.map((m: any) => m.shown);
+  const last = () => bot.at(-1)![1];
+  let next = 1;
+  const dm = (text: string) => onTelegram({ update_id: next, message: { message_id: next++, date: Math.floor(clock.now.getTime() / 1000), chat: { id: 501, type: "private" }, from: { is_bot: false, first_name: "K" }, text } });
+
+  assert.equal((await send("POST", `${other}/telegram/here`)).status, 409, "nothing is connected yet");
+  await dm(`/start ${new URL((await json(await send("POST", `${at}/telegram/chat`))).url).searchParams.get("start")}`);
+  assert.match(last().text, /This chat sends to Home/);
+  await dm("I won!");
+  assert.match(last().text, /Got it, for Home[^]*Ammamma/);
+  const { id } = await json(await send("POST", `${at}/bulletins`));
+  await dm("/family");
+  assert.match(last().text, /1\. Home \(now\)\n2\. Dad's side[^]*\/family 2/);
+  await dm("/family 7");
+  assert.match(last().text, /isn't in the list/);
+  await dm("family 2");
+  assert.match(last().text, /goes to Dad's side, for the next call to Dadi/);
+  await dm("I got a job");
+  assert.match(last().text, /Got it, for Dad's side[^]*Dadi/);
+  assert.deepEqual([await heard(at), await heard(other)], [["I won!"], ["I got a job"]], "nothing crosses over");
+  const [home, dads] = [await chat(at), await chat(other)];
+  assert.deepEqual([home.telegram, home.elsewhere.telegram, dads.telegram, dads.elsewhere.telegram], [null, "Dad's side", { askAt: "19:00" }, null]);
+
+  // The reply to the first family's call still reaches the person who shared that news.
+  await send("POST", `${at}/bulletins/${id}/call`, form({ listener: home.callable[0].id }));
+  const xml = await (await raw("POST", dials[0]!.answer_url)).text();
+  await raw("POST", /callbackUrl="([^"]+)"/.exec(xml)![1]!, form({ RecordUrl: "https://media.vobiz.ai/r.mp3" }));
+  assert.deepEqual([bot.at(-1)![0], last().chat_id], ["sendVoice", "501"]);
+
+  assert.equal((await send("POST", `${at}/telegram/here`)).status, 200);
+  await dm("Back home");
+  assert.deepEqual(await heard(at), ["I won!", "Back home"]);
+
+  const text = whatsappFrom(app);
+  assert.match((await text(say(await joinWords(send, at)))).said[0]!, /connected to Home[^]*This chat sends to Home/);
+  assert.match((await text(say("family 2"))).said[0]!, /goes to Dad's side/);
+  assert.match((await text(say("We moved house"), { answers: 2 })).said[1]!, /Got it, for Dad's side/, "it can still write to them");
+  assert.deepEqual((await heard(other)).sort(), ["I got a job", "We moved house"]);
+
+  // Someone else's chat can't be moved by a person who is in neither family.
+  const stranger = await app.owner("ravi@example.test", "Ravi");
+  assert.equal((await stranger.send("POST", `${stranger.at}/telegram/here`)).status, 409);
+});
+
 test("an exported chat can be sent on WhatsApp, only by the reporter and only from an Indian number", async () => {
   const app = await setup();
   const { files } = app;

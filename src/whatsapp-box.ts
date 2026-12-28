@@ -4,6 +4,7 @@ import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
 import type { Store, WhatsAppSender } from "./store.ts";
 import { hearVoice, understandPhoto } from "./understand.ts";
 import { TooBigError, type WhatsApp, type WhatsAppMessage, type WhatsAppPerson } from "./whatsapp.ts";
+import { chooseFamily, whichFamily } from "./which-family.ts";
 
 const HOW = "Hello! I'm kushalama. I turn family news into a phone call for a parent or grandparent.\n\nTo connect, open kushalama, go to Groups and platforms, and tap Connect WhatsApp.";
 const CODE = /^\s*(join kushalama\s+)?([0-9a-f]{10})\s*$/i;
@@ -98,12 +99,19 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     if (code && (code[1] || !person)) {
       codeTried(sender.id);
       const linked = await store.linkWhatsApp(code[2]!, sender, now());
+      const linkedPerson = linked && (await store.whatsappSender(sender, now()));
+      const several = linkedPerson && whichFamily(await store.chatFamilies(linkedPerson.memberId), false);
       return whatsapp.say(sender, linked
-        ? `You're connected to ${linked.family}. Send me news as a text, photo or voice note, and I'll put it in the next call to ${linked.listeners}.\n\nYour family can see what you send on kushalama. Anything sensitive waits for a person to decide.\n\nSend ASK and I'll ask you for news every evening at 7. Send STOP to disconnect.`
+        ? `You're connected to ${linked.family}. Send me news as a text, photo or voice note, and I'll put it in the next call to ${linked.listeners}.\n\nYour family can see what you send on kushalama. Anything sensitive waits for a person to decide.\n\nSend ASK and I'll ask you for news every evening at 7. Send STOP to disconnect.${several ? `\n\n${several.how}` : ""}`
         : "That code is wrong or too old. Get a new one in kushalama, under Groups and platforms.");
     }
     if (!person) return whatsapp.say(sender, HOW);
 
+    const choice = /^\s*family(?:\s+(\d+))?[\s.!]*$/i.exec(words);
+    if (choice) {
+      answered.delete(sender.id);
+      return whatsapp.say(sender, await chooseFamily(store, "whatsapp", person.memberId, choice[1], false));
+    }
     const command = /^\s*(stop|ask)[\s.!]*$/i.exec(words)?.[1]?.toLowerCase();
     if (command === "stop") {
       await store.unlinkWhatsApp(person.memberId);
@@ -130,7 +138,8 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     if (now().getTime() - (answered.get(sender.id) ?? 0) < ANSWER_EVERY) return;
     if (answered.size > 5_000) answered.clear();
     answered.set(sender.id, now().getTime());
-    await whatsapp.say(sender, `Got it. I'll put it in the next call to ${person.listeners}. Send more if you like.`, [CALL]);
+    const several = whichFamily(await store.chatFamilies(person.memberId), false);
+    await whatsapp.say(sender, `Got it${several ? `, for ${several.name}` : ""}. I'll put it in the next call to ${person.listeners}. Send more if you like.${several ? `\n\n${several.how}` : ""}`, [CALL]);
   }
 
   return async (message: WhatsAppMessage): Promise<void> => {

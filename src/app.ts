@@ -437,6 +437,10 @@ export function createApp(options: AppOptions): App {
       if (!telegram?.username) throw new UserError("Telegram isn't switched on here yet.", 503);
       return Response.json({ url: `https://t.me/${telegram.username}?start=${await store.newLinkCode(family.id, family.me.id, "telegram-chat")}` });
     }
+    if (request.method === "POST" && (rest === "telegram/here" || rest === "whatsapp/here")) {
+      if (!(await store.moveChat(rest === "telegram/here" ? "telegram" : "whatsapp", null, family.me.id))) throw new UserError("Connect your chat first.", 409);
+      return Response.json({ ok: true });
+    }
     if (request.method === "DELETE" && rest === "telegram/chat") {
       await store.unlinkTelegram(family.me.id);
       return Response.json({ ok: true });

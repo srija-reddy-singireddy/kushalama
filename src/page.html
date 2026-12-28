@@ -1101,9 +1101,19 @@ function askMe(path, name, askAt) {
   return form;
 }
 
+/** Their own chat is connected, but sends to another of their families for now. */
+const sendHere = (path, other) => linkedTo(`Your chat sends to ${other} now`, `One chat can serve all your families, one at a time. Switch it here, or send "family" in the chat.`,
+  button(`Send to ${family.name} instead`, (pressed) => busy(pressed, "Switching…", async () => {
+    await post(here(path));
+    await refresh(true);
+    renderConnect();
+    return `Your chat now sends to ${family.name}.`;
+  })));
+
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
     el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }));
+  if (!state.whatsapp && state.elsewhere?.whatsapp) { panel.append(sendHere("whatsapp/here", state.elsewhere.whatsapp)); return panel; }
   if (!state.whatsapp) {
     panel.append(button("Connect WhatsApp", (pressed) => busy(pressed, "Getting a link…", async () => {
       const { url } = await (await post(here("whatsapp"))).json();
@@ -1181,6 +1191,7 @@ function telegramChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Chat with our bot on Telegram" }),
     el("p", { textContent: "Send your own news in a private chat: a text, a photo or a voice note. The bot can also ask you for news each day. It goes in the next call, and the spoken reply comes back to your chat." }));
   if (!me.telegram) { panel.append(notHere("Telegram")); return panel; }
+  if (state.elsewhere?.telegram && !state.telegram) { panel.append(sendHere("telegram/here", state.elsewhere.telegram)); return panel; }
   if (!state.telegram) {
     panel.append(button("Chat with our bot", (pressed) => busy(pressed, "Getting a link…", async () => {
       const { url } = await (await post(here("telegram/chat"))).json();
@@ -1264,7 +1275,7 @@ function renderConnect() {
     return node;
   }));
   if (tab === "connect") crumbs();
-  draw("connect", heading("Groups and platforms", "Where the family's news comes from."), tabs, body(false, ...APPS[app].show()));
+  draw("connect", heading("Groups and platforms", `News from here goes only to ${folk.listeners.length ? `the grandparents in ${family.name}: ${folk.listeners.map((l) => l.name).join(", ")}` : family.name}. For another side of the family, add a separate one with its own groups.`, !SAMPLE && button("Add a family", addFamily, "quiet")), tabs, body(false, ...APPS[app].show()));
 }
 async function loadConnect() {
   const id = family.id;
@@ -1621,9 +1632,10 @@ function show(form) {
   if (form) { say(""); $(form).querySelector("input").focus(); }
 }
 function askEmail() { family = null; show("askEmail"); }
+const addFamily = () => { $("askFamily").reset(); askFamily(false); };
 function askFamily(join) {
   joining = join;
-  $("familyTitle").textContent = join ? "Join your family" : "Create your family";
+  $("familyTitle").textContent = join ? "Join your family" : families.length ? "Add another family" : "Create your family";
   $("back").hidden = !family;
   $("familyRow").hidden = join;
   $("codeRow").hidden = !join;
@@ -1643,10 +1655,13 @@ async function open(chosen, first = "home") {
   files.clear();
   $("home").replaceChildren();
   if (!SAMPLE) localStorage.setItem("family", family.id);
-  if (families.length > 1) {
-    const pick = el("select", { ariaLabel: "Family" }, ...families.map((f) => el("option", { value: f.id, textContent: f.name })));
+  if (!SAMPLE) {
+    const pick = el("select", { ariaLabel: "Family" }, ...families.map((f) => el("option", { value: f.id, textContent: f.name })), el("option", { value: "", textContent: "+ Add a family" }));
     pick.value = family.id;
-    pick.onchange = () => open(families.find((f) => f.id === pick.value)).catch((e) => say(e.message));
+    pick.onchange = () => {
+      if (!pick.value) { pick.value = family.id; return addFamily(); }
+      open(families.find((f) => f.id === pick.value)).catch((e) => say(e.message));
+    };
     $("which").replaceChildren(pick);
   } else $("which").replaceChildren(button(family.name, () => showTab("home")));
   drawMine();

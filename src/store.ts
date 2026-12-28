@@ -22,6 +22,9 @@ export interface Sender {
 }
 export type WhatsAppSender = Sender & WhatsAppPerson;
 
+/** One of the families that someone's private chat can send news to. */
+export interface ChatFamily { memberId: string; name: string; listeners: string; current: boolean }
+
 export interface Family {
   id: string;
   name: string;
@@ -282,7 +285,7 @@ export class Store {
    * The newest page of everything. `more` says which lists go further back.
    * `waiting` is what the next bulletin would cover: new messages, and held news that has been approved.
    */
-  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; more: Record<"messages" | "bulletins" | "checkIns", boolean>; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; checkIns: CheckIn[]; wallet: Wallet; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; bulletins: Bulletin[] }> {
+  chat(userId: string, familyId: string): Promise<{ messages: StoredMessage[]; more: Record<"messages" | "bulletins" | "checkIns", boolean>; waiting: number; approved: number; reporter: Reporter; callable: Callable[]; checkIns: CheckIn[]; wallet: Wallet; groups: LinkedGroup[]; instagram: boolean; whatsapp: { askAt: string | null } | null; telegram: { askAt: string | null } | null; elsewhere: Record<"whatsapp" | "telegram", string | null>; bulletins: Bulletin[] }> {
     return this.#db.as(userId, async (query) => {
       const messages = await messagesIn(query, userId, familyId, null);
       const [count] = await query<{ waiting: number; approved: number }>(
@@ -304,13 +307,17 @@ export class Store {
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.whatsapp_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
       const [telegram] = await query<{ askAt: string | null }>(
         `select to_char(w.ask_at, 'HH24:MI') as "askAt" from public.telegram_links w join public.members m on m.id = w.member_id where w.family_id = $1 and m.user_id = $2`, [familyId, userId]);
+      // Their own chat, if it sends to another of their families for now.
+      const [elsewhere] = await query<Record<"whatsapp" | "telegram", string | null>>(
+        `select ${(["whatsapp", "telegram"] as const).map((app) => `(select f.name from public.${app}_links w join public.members m on m.id = w.member_id join public.families f on f.id = w.family_id
+           where m.user_id = $2 and w.family_id <> $1 limit 1) as ${app}`).join(", ")}`, [familyId, userId]);
       const callable = await query<Callable>(
         `select l.id, l.name, l.language, l.phone, to_char(l.call_time, 'HH24:MI') as "callTime", l.auto_call as "autoCall", l.call_days as "callDays" from public.listeners l where l.family_id = $1 and ${AGREED} order by l.created_at`, [familyId]);
       const checkIns = await checkInsIn(query, familyId, null);
       const wallet = await walletOf(query, familyId);
       return {
         messages: messages.items.reverse(), bulletins: bulletins.items, checkIns: checkIns.items, more: { messages: messages.more, bulletins: bulletins.more, checkIns: checkIns.more },
-        ...count!, reporter: reporter!, callable, wallet, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null,
+        ...count!, reporter: reporter!, callable, wallet, groups, instagram: linked.length > 0, whatsapp: whatsapp ?? null, telegram: telegram ?? null, elsewhere: elsewhere!,
       };
     });
   }
@@ -527,6 +534,34 @@ export class Store {
     await this.#db.system((query) => query("delete from public.whatsapp_links where member_id = $1", [memberId]));
   }
 
+  /** Every family the person behind this member is in, oldest first. */
+  chatFamilies(memberId: string): Promise<ChatFamily[]> {
+    return this.#db.system((query) => query<ChatFamily>(
+      `select w.id as "memberId", f.name, ${LISTENERS} as listeners, w.id = $1 as current
+       from public.members w join public.families f on f.id = w.family_id
+       where w.user_id = (select user_id from public.members where id = $1) order by w.created_at, w.id`, [memberId]));
+  }
+
+  /** Points someone's private chat at another of their own families. Without `from`, whichever chat of theirs it is. False if there is none. */
+  moveChat(app: "whatsapp" | "telegram", from: string | null, to: string): Promise<boolean> {
+    return this.#db.system(async (query) => {
+      const key = app === "whatsapp" ? "sender_id" : "chat_id";
+      const [chat] = await query<{ key: string; familyId: string; person?: string | null; phone?: string | null }>(
+        `select w.${key}::text as key, t.family_id as "familyId"${app === "whatsapp" ? ", w.person, w.phone" : ""}
+         from public.${app}_links w join public.members m on m.id = w.member_id join public.members t on t.id = $2 and t.user_id = m.user_id
+         where w.member_id <> $2 and ($1::uuid is null or w.member_id = $1) order by w.last_at desc limit 1 for update of w`, [from, to]);
+      if (!chat) return false;
+      await query(`delete from public.${app}_links where member_id = $1`, [to]);
+      await query(`update public.${app}_links set family_id = $2, member_id = $3 where ${key}::text = $1`, [chat.key, chat.familyId, to]);
+      // These are locked with the family's own key, so they are locked again with the new one.
+      if (app === "whatsapp") {
+        const lock = (text?: string | null) => text && this.#vault.seal(chat.familyId, text);
+        await query("update public.whatsapp_links set person = $2, phone = $3 where sender_id = $1", [chat.key, lock(chat.person), lock(chat.phone)]);
+      }
+      return true;
+    });
+  }
+
   /** Null turns the daily question off. False if they aren't linked. */
   async setQuestionTime(app: "whatsapp" | "telegram", memberId: string, time: string | null): Promise<boolean> {
     const links = app === "whatsapp" ? "whatsapp_links" : "telegram_links";
@@ -553,9 +588,9 @@ export class Store {
   /** The linked members whose news a call read out, if WhatsApp still lets us write to them. */
   whatsappHeard(call: Call, now: Date): Promise<WhatsAppPerson[]> {
     return this.#db.system((query) => query<WhatsAppPerson>(
-      `select w.person as id, w.phone from public.whatsapp_links w where w.family_id = $2 and ${OPEN("$3")}
+      `select w.person as id, w.phone from public.whatsapp_links w where ${OPEN("$3")}
          and exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
-                     where n.bulletin_id = $1 and n.status = 'read' and g.member_id = w.member_id)`, [call.bulletinId, call.familyId, now]));
+                     where n.bulletin_id = $1 and n.family_id = $2 and n.status = 'read' and g.member_id in ${SAME_PERSON})`, [call.bulletinId, call.familyId, now]));
   }
 
   /** Who is writing to the Telegram bot in private, noting that they wrote just now. Null if they aren't linked. */
@@ -609,9 +644,9 @@ export class Store {
   /** The private chats whose news a call read out. */
   async telegramHeard(call: Call): Promise<string[]> {
     const rows = await this.#db.system((query) => query<{ id: string }>(
-      `select w.chat_id::text as id from public.telegram_links w where w.family_id = $2
-         and exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
-                     where n.bulletin_id = $1 and n.status = 'read' and g.member_id = w.member_id and g.source = 'telegram' and g.group_id is null)`, [call.bulletinId, call.familyId]));
+      `select w.chat_id::text as id from public.telegram_links w
+       where exists (select 1 from public.news n join public.messages g on g.id = any (n.message_ids)
+                     where n.bulletin_id = $1 and n.family_id = $2 and n.status = 'read' and g.member_id in ${SAME_PERSON} and g.source = 'telegram' and g.group_id is null)`, [call.bulletinId, call.familyId]));
     return rows.map((r) => r.id);
   }
 
@@ -1156,6 +1191,8 @@ async function walletOf(query: Query, familyId: string): Promise<Wallet> {
 
 /** The names of the people a family's calls go to, as someone would say them. For a query where `w` is a link to someone's private chat. */
 const LISTENERS = `coalesce((select case when count(*) > 3 then 'your grandparents' else string_agg(l.name, ' and ' order by l.created_at) end from public.listeners l where l.family_id = w.family_id having count(*) > 0), 'your family')`;
+/** The owner of linked chat `w`, in each of their families, because it may send to another one by now. */
+const SAME_PERSON = "(select s.id from public.members s join public.members t on t.user_id = s.user_id where t.id = w.member_id)";
 /** WhatsApp closes the chat to us 24 hours after their last message. The spare minutes are for sending. */
 const OPEN = (now: string) => `w.last_at > ${now}::timestamptz - interval '23 hours 50 minutes'`;
 

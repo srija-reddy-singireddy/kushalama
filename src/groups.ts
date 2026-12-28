@@ -3,6 +3,7 @@ import { type Sarvam, SpendingLimitError } from "./sarvam.ts";
 import type { Group, Sender, Store } from "./store.ts";
 import type { Telegram, TelegramMessage, TelegramUpdate } from "./telegram.ts";
 import { hearVoice, understandPhoto } from "./understand.ts";
+import { chooseFamily, whichFamily } from "./which-family.ts";
 
 const HELLO = (family: string) => `Namaste! This group is now connected to ${family} on kushalama.
 
@@ -75,12 +76,15 @@ export function telegramBot(telegram: Telegram, store: Store, sarvamFor: (userId
     const { id } = message.chat;
     if (command === "start" && code) {
       const linked = await store.linkTelegram(code, id, now());
-      return telegram.say(id, linked ? WELCOME(linked.family, linked.listeners) : `That link is too old or was already used. Get a new one in kushalama, under Groups and platforms.`);
+      const person = linked && (await store.telegramSender(id, now()));
+      const several = person && whichFamily(await store.chatFamilies(person.memberId), true);
+      return telegram.say(id, linked ? `${WELCOME(linked.family, linked.listeners)}${several ? `\n\n${several.how}` : ""}` : `That link is too old or was already used. Get a new one in kushalama, under Groups and platforms.`);
     }
     const person = await store.telegramSender(id, now());
     if (!person) return telegram.say(id, HOW_CHAT);
     // People type these without the slash too.
-    const wish = command ?? /^\s*(stop|ask|quiet)[\s.!]*$/i.exec(message.text ?? "")?.[1]?.toLowerCase();
+    const plain = /^\s*(?:(stop|ask|quiet)|(family)(?:\s+(\d+))?)[\s.!]*$/i.exec(message.text ?? "");
+    const wish = command ?? (plain?.[1] ?? plain?.[2])?.toLowerCase();
     if (wish === "stop") {
       await store.unlinkTelegram(person.memberId);
       return telegram.say(id, "Done. You're disconnected, and I won't write to you again. What you already sent is still on your family's page.");
@@ -89,7 +93,11 @@ export function telegramBot(telegram: Telegram, store: Store, sarvamFor: (userId
       await store.setQuestionTime("telegram", person.memberId, wish === "ask" ? "19:00" : null);
       return telegram.say(id, wish === "ask" ? "I'll ask you for news every evening at 7. You can change the time in kushalama, under Groups and platforms." : "Okay, I won't ask. You can still send me news any time. Send /ask to turn the questions back on.");
     }
-    if (wish) return telegram.say(id, `Send me news as a text, photo or voice note, and I'll put it in the next call to ${person.listeners}.\n\n/ask: I'll ask you for news every evening\n/quiet: I won't ask\n/stop: disconnect`);
+    if (wish === "family") {
+      answered.delete(id);
+      return telegram.say(id, await chooseFamily(store, "telegram", person.memberId, command ? code : plain?.[3], true));
+    }
+    if (wish) return telegram.say(id, `Send me news as a text, photo or voice note, and I'll put it in the next call to ${person.listeners}.\n\n/ask: I'll ask you for news every evening\n/quiet: I won't ask\n/family: choose which of your families it goes to\n/stop: disconnect`);
     if (message.pinned_message) return;
     if (!message.text && !message.photo && !message.voice) return telegram.say(id, "I can't open that here. Send a text, a photo or a voice note.");
     if (message.voice && message.voice.duration > MOST_SECONDS) return telegram.say(id, "That voice note is too long for me. Keep each one under 30 seconds, and send as many as you like.");
@@ -107,7 +115,8 @@ export function telegramBot(telegram: Telegram, store: Store, sarvamFor: (userId
     if (now().getTime() - (answered.get(id) ?? 0) < ANSWER_EVERY) return;
     if (answered.size > 5_000) answered.clear();
     answered.set(id, now().getTime());
-    await telegram.say(id, `Got it. I'll put it in the next call to ${person.listeners}. Send more if you like.`, CALL);
+    const several = whichFamily(await store.chatFamilies(person.memberId), true);
+    await telegram.say(id, `Got it${several ? `, for ${several.name}` : ""}. I'll put it in the next call to ${person.listeners}. Send more if you like.${several ? `\n\n${several.how}` : ""}`, CALL);
   }
 
   async function tapped({ id: queryId, data, message }: NonNullable<TelegramUpdate["callback_query"]>): Promise<void> {

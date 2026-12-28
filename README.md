@@ -33,6 +33,7 @@ Every feature has a label that says how far it has got.
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
 | Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
 | Calls on chosen days       | Built            | Makes the bulletin and calls by itself. Not tried on a real call yet   |
+| Several families           | Built            | One person can have separate families, each with its own groups         |
 | Call now                   | Built            | One press makes the bulletin and rings, without waiting for the time   |
 | Check-in calls             | Built            | Rings to ask how they are when there's no news. Not tried for real yet |
 | Locked storage             | Built            | Words, names, numbers, photos and audio are encrypted before storing   |
