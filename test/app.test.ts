@@ -89,14 +89,17 @@ async function setup({ charging = true, documentStatus = "completed", news = [{ 
     fetch: (async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return Response.json({}); }) as typeof fetch,
   }) };
   /** What our WhatsApp number sent, and the files people sent it. */
-  const texts: any[] = [];
+  const texts: any[] & { refused?: boolean } = [];
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   const whatsapp = new WhatsApp({
     numberId: "us", number: "15550001111", accessToken: "t", appSecret: "app-secret", verifyToken: "v", questionTemplate: "daily_question",
     fetch: (async (url: string, init: RequestInit) => {
       assert.equal((init.headers as Record<string, string>).authorization, "Bearer t");
       if (url.endsWith("/us/media")) return Response.json({ id: "reply-audio" });
-      if (url.endsWith("/us/messages")) { texts.push(JSON.parse(String(init.body))); return Response.json({}); }
+      if (url.endsWith("/us/messages")) {
+        texts.push(JSON.parse(String(init.body)));
+        return texts.refused && !texts.at(-1).status ? Response.json({ error: { code: 131030 } }, { status: 400 }) : Response.json({});
+      }
       const id = url.split("/").at(-1)!;
       return url.startsWith("https://files.example/") ? new Response(files.get(id)) : Response.json({ url: `https://files.example/${id}`, file_size: String(files.get(id)!.length) });
     }) as typeof fetch,
@@ -1734,4 +1737,14 @@ test("a WhatsApp message to a number that isn't ours is noticed, not just droppe
   };
   assert.deepEqual([opened("us").messages.length, opened("us").otherNumber], [1, false]);
   assert.deepEqual([opened("the account").messages.length, opened("the account").otherNumber], [0, true]);
+});
+
+test("a WhatsApp answer that couldn't be sent is tried again with the next message", async () => {
+  const app = await setup(), { texts, owner } = app;
+  const { send, at } = await owner("kavya@example.test"), text = whatsappFrom(app);
+  await text(say(await joinWords(send, at)));
+  texts.refused = true;
+  await text(say("I won!"), { answers: 3 });
+  texts.refused = false;
+  assert.match((await text(say("And I got a job"), { answers: 2 })).said[1]!, /Got it/);
 });

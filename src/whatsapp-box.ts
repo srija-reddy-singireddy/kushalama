@@ -136,10 +136,11 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     if (problem) return whatsapp.say(sender, problem);
     await whatsapp.markRead(message.id).catch(logError);
     if (now().getTime() - (answered.get(sender.id) ?? 0) < ANSWER_EVERY) return;
-    if (answered.size > 5_000) answered.clear();
-    answered.set(sender.id, now().getTime());
     const several = whichFamily(await store.chatFamilies(person.memberId), false);
     await whatsapp.say(sender, `Got it${several ? `, for ${several.name}` : ""}. I'll put it in the next call to ${person.listeners}. Send more if you like.${several ? `\n\n${several.how}` : ""}`, [CALL]);
+    // Only once it has gone out. After one that failed, the next message gets another try.
+    if (answered.size > 5_000) answered.clear();
+    answered.set(sender.id, now().getTime());
   }
 
   return async (message: WhatsAppMessage): Promise<void> => {
