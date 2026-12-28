@@ -1,0 +1,421 @@
+# Top of the front page
+kushalama: family news for the ones who can't read your messages
+How it works
+Languages
+Privacy
+Support
+Sign in
+They can't read your messages.
+They can still be part of your day.
+Kushalama turns your family's news into a short phone call in a parent's or grandparent's own language. They can talk back, and you hear them.
+Start your family
+Try a sample family
+Hear a sample, with subtitles
+Are you well? Press the orange button.
+Playing a sample
+Play it again?
+Paused
+The sample couldn't be played. Reload the page.
+Hello! This is a computer speaking.
+Here's what's happening at home.
+Meena won first prize in the district drawing competition.
+Ramesh's family is going to Tirupati this Sunday.
+They found tickets.
+Anil got a new job in Hyderabad.
+He joins in January.
+That's all!
+If you want to say something, speak after the beep.
+We'll listen.
+# Who it is for, and how it works
+Everyone sends messages now. Not everyone can read them.
+The people who raised us hear about the exam, the new job and the baby's first steps last, or never. Kushalama is for them.
+They never learnt to read
+A phone call needs no letters at all.
+The screen is too small now
+Nothing to squint at, scroll or tap.
+Their phone has buttons
+Any phone that rings will do. No app and no internet.
+Good news!
+The chat is in English
+They hear it the way people talk at home.
+From a pile of messages to a phone that rings
+Waits for you to decide
+ringing…
+“Wow, that is great news!”
+Your family just keeps talking
+Type a message, add a photo or upload a WhatsApp chat you've exported. Nobody has to learn anything new.
+The noise drops away
+Good mornings, forwards and wifi passwords are skipped. If something good gets skipped, one tap brings it back.
+Hard news waits for a person
+Illness, a death or “don't tell her” is held until someone in the family decides. It can make mistakes, so listen before you call.
+News becomes something you'd say
+Short, casual words in their language, translated back and checked against what your family really wrote.
+Then the phone rings
+They pick up and listen. It says at the start that a computer is speaking, and nobody is called unless they've agreed.
+And they talk back
+They speak after the beep. You get their voice, the words and an English translation.
+Coming soon
+# What it does
+Built around their day, not yours
+Share it however your family already does
+Type it
+Add a photo
+Upload an exported chat
+Voice note
+Telegram group
+Text us on WhatsApp
+Instagram reel
+The outlined ones are coming soon.
+Calls at their time
+After morning tea, or before the evening serial. Never between 9 at night and 9 in the morning.
+Photos they can hear
+It describes the picture, and reads the words on a certificate or invitation.
+One family, many languages
+Ammamma hears it in Telugu and Dadi in Hindi. It's the same news, on the same day.
+You always see what was said
+Every bulletin has its recording and its words, so nothing reaches them that you can't check.
+In the language they think in
+The same news, in ten languages. Tap one to hear it.
+# Privacy, team and footer
+Your family's news stays yours
+You decide on hard news
+Anything it spots about illness, a death or a secret is held. Only the person who shared it, or who created the family, can release it.
+Nobody is called without agreeing
+You ask them first. Every bulletin starts by saying that a computer is speaking.
+Other families can't see in
+Each family can only open its own messages, photos and recordings.
+Leave whenever you like
+The person who created the family can delete every message, recording and phone number, straight away.
+We never ask for your logins
+Not WhatsApp, Telegram or Instagram. Kushalama only reads what your family gives it.
+You know who handles it
+A computer reads your messages, using Sarvam's language and voice services. We don't sell your news or show adverts.
+Read exactly what we keep, and how to delete it
+Meet Team Kushalama
+It's a team of one.
+Designer, builder and first person to pick up
+Srija's phone was the first one Kushalama ever rang.
+Find Srija on GitHub
+Who should hear your news first?
+Easy sign-on with your Google account. It won't take a minute.
+We're opening calls slowly. For now, they only reach phones on our own list.
+Your family's news, as a phone call in the language they grew up with.
+Sample family
+Get help
+Report a problem
+Suggest a feature
+About
+© 2026 Kushalama. All rights reserved.
+The families shown here are made up, and the voice is computer-made.
+Dark mode
+Language
+# Languages and signing in
+Hear it in {}
+Telugu
+Hindi
+Tamil
+Kannada
+Malayalam
+Marathi
+Bengali
+Gujarati
+Punjabi
+Odia
+It means “Are you well?” Someone at home would love to be asked.
+Come on in
+Create your family
+Join your family
+Add another family
+Your name, as your family knows you
+Family name
+Family code
+What you share here is read by a computer, using Sarvam, to pick out the news. Other families can't see it.
+Create
+Join
+Create a new family instead
+I have a family code
+Back to the dashboard
+Log out
+# Menu and what happens next
+Overview
+People
+Groups and platforms
+Bulletins
+Messages
+Settings
+Billing and plan
+Your account
+Created {}
+This is a made-up family, so you can look around.
+Start your own
+This is only a sample. Start your own family to use this.
++ Add a family
+Who hears the news in {}, and where it comes from.
+Share news
+Make it now ({})
+Make the bulletin ({})
+{#} new
+{#} approved
+{#} new, {#} approved
+Next call[s]: {}.
+Next call[s]: {}. If there's news, the bulletin is made by itself half an hour before[ each call]. News they were already called about isn't read again.
+{}, {} at {}
+today
+tomorrow
+{} won't be called unless someone presses Call, because no days are chosen.
+Choose days
+Calls only ring our own test phones for now, so {} won't be called yet.
+{#} piece[s] of private news need[s] your decision before anyone hears [it][them].
+Decide
+# Overview
+Grandparents enrolled
+{#} agreed to calls
+Nobody added yet
+Groups connected
+Sharing family news
+No groups yet
+Platforms connected
+None yet
+New messages
+Ready for the next bulletin
+Nothing waiting
+Set up your family
+Add a grandparent
+Their name, phone number and language.
+Connect where your news comes from
+Upload an exported WhatsApp chat, or link an app your family uses.
+Connect
+Make the first bulletin
+It's made by itself before each call. You can also make it now.
+The family's news, read out in their language.
+Grandparents
+Manage
+See all
+Name
+Phone
+Call time
+Agreed to calls
+Last contact
+Only by hand
+{}, every day
+every day
+✓ Yes
+Not yet
+Not called yet
+Answered, {}
+Called, {}
+No answer, {}
+Replied {}
+Nobody yet. Add a grandparent to choose their language and call time.
+Platform
+Group
+Added by
+Last update
+Status
+Family group chat
+Messages you send us
+Family group
+Reels you send
+✓ Connected
+✓ Uploaded by hand
+Not connected
+Upload a chat
+# Calls
+Can't wait for the scheduled call?
+For hackathon judges
+Call now instead. If there's new news, this makes the bulletin first, then the phone rings.
+Call {} now
+Call {}
+Call {} again
+{} can be called from 9 AM to 9 PM, India time.
+Latest bulletin
+{}, {}. {#} piece[s] of news read out.
+Nothing made yet.
+Latest reply
+When a grandparent talks back, you'll hear it here.
+Making the bulletin, then calling. This can take a minute…
+Making the bulletin…
+The bulletin is ready.
+Placing the call…
+{}'s phone should ring in a few seconds.
+{}'s phone should ring in a few seconds. There was no new news, so it reads the last bulletin.
+# Bulletins
+What was read out, what needs a decision, and what they said back.
+All
+Needs a decision
+Has a reply
+Check-ins
+Nothing read out
+All grandparents
+Any day
+Search bulletins
+No bulletins yet
+Connect a family group or share some news, then make the first one.
+Connect a group
+No bulletins match.
+Clear filters
+Load older bulletins
+← All bulletins
+Nothing to read out
+{#} to decide
+{#} of {#} called
+{#} reply
+{#} replies
+Called by hand, {}, {}
+Called on schedule, {}, {}
+Called, {}, {}
+Called {} by hand, {}, {}
+Called {} on schedule, {}, {}
+Called {}, {}, {}
+Spoke to {}. {}
+No answer from {}. {}
+No answer, called by hand, {}, {}
+No answer, called on schedule, {}, {}
+Answered. {}
+No answer. {}
+{} ({#} calls)
+Put together from {#} messages
+What it says
+There was nothing to read out this time.
+{}'s reply
+Automatic English translation: {}
+Should this be read out?
+Keep it private
+Read it out
+Read out
+In the next bulletin
+Kept private
+Approved. It goes into the next bulletin.
+Kept private. It won't be read out.
+# Messages
+Everything your family has shared. The news for each bulletin is picked from here.
+Shared so far
+Share some news yourself
+Write it, or add a photo or a voice note. It's checked for the next bulletin.
+Such as: Kavya passed her exam!
+Your news
+Share
+Record a voice note
+Stop recording
+Shared. It will be checked for the next bulletin.
+From
+Message
+Came from
+When
+Everyone
+Search
+Anywhere
+Any status
+New
+Used in bulletin
+✓ Used in bulletin
+Not news
+Read this out
+{#} messages
+Load older messages
+No messages match these filters.
+Shared here
+# People
+Who gets the calls, and who in the family shares the news.
+Change
+Remove
+Save
+Save changes
+Add
+Cancel
+Saved.
+Saving…
+Change {}'s details
+Phone number
+Best time to call, between 9 AM and 9 PM India time
+Call by itself on these days
+Mon
+Tue
+Wed
+Thu
+Fri
+Sat
+Sun
+If there's news, the bulletin is made by itself half an hour before the call. Leave them all empty to only call by hand.
+I asked them. They agree to calls from a computer voice, and to their reply being recorded for the family.
+Called by itself every day
+Only called by hand
+✓ Agreed to be called
+Hasn't agreed yet, so won't be called
+Family members
+Invite relatives
+Send them this link, or read out the code:
+Copy link
+Link copied.
+# Platforms, settings and problems
+News from here goes only to {}. For another side of the family, add a separate one with its own groups.
+the grandparents in {}: {}
+Add a family
+WhatsApp family group
+Upload the exported chat
+Telegram family group
+Connect a Telegram group
+Connect another group
+Chat with our bot on Telegram
+Chat with our bot
+Disconnect
+Your Telegram chat is connected
+Your account and this family.
+Your name
+Email
+Open
+Another family
+Create or join
+Help and privacy
+Delete family
+Leave family
+Free during the hackathon. Plans coming soon.
+Nobody is charged, and nothing stops. This page is only a look at how paying will work.
+Loading…
+One moment…
+You seem to be offline. Check your connection and try again.
+Something went wrong. Try again in a minute.
+They haven't agreed to be called.
+For now, only phones on our own list can be called.
+It's too late or too early to call. Calls go out from 9 AM to 9 PM, India time.
+They were called in the last two minutes. Wait a little first.
+That's all the calls for today. You can call again tomorrow.
+There are no new messages yet.
+# Signing in, and small labels
+Continue with Google
+Email me a code
+Enter your code
+Code
+Use a different email
+Signed in as
+{} and {}
+{}, {}, around {}
+(you)
+{} (you)
+, created the family
+New code
+The newest {#} messages
+Connect WhatsApp
+{#} messages read. Last uploaded {}.
+Family reporter
+Remind them to upload
+Every day
+Every 3 days
+Every week
+Every 2 weeks
+Never
+Add to my calendar
+Password
+Change it at Google
+Start a new one, or join one with an invite code.
+Ask us something, or read what we keep.
+Grandparent
+Day
+Family
+Menu
+For now, calls only reach phones on our own list, from 9 AM to 9 PM India time. Each new bulletin is made in every language they speak.
+Your family group chat is uploaded
+Play the {} bulletin
+{}, linked
+{}, not linked
+on {}

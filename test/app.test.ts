@@ -17,7 +17,7 @@ import { Telegram, type TelegramMessage } from "../src/telegram.ts";
 import { SupabaseAuth } from "../src/auth.ts";
 import { callRules, callServiceName, familyVoices, productionProblem, type Voice } from "../src/settings.ts";
 import { LANGUAGES } from "../src/languages.ts";
-import { readPages, serve, visitorOf } from "../src/web.ts";
+import { readAssets, readPages, readWords, serve, visitorOf } from "../src/web.ts";
 import { Instagram } from "../src/instagram.ts";
 import { WhatsApp } from "../src/whatsapp.ts";
 import { secondsOf } from "../src/whatsapp-box.ts";
@@ -553,6 +553,7 @@ test("the website, the family page and the sample open without signing in", asyn
   assert.equal(await (await raw("GET", "/privacy")).text(), "<p>privacy</p>");
   assert.ok(Object.values(readPages("a@b.test")).every((html) => !/\{\{\w+\}\}/.test(html)), "the contact address, footer and dark mode are filled in everywhere");
   assert.ok(Object.values(readPages()).every((html) => html.includes("dataset.theme") && html.includes('class="theme"')), "every page can be switched to dark");
+  assert.ok(Object.values(readPages()).every((html) => html.includes("wordsLanguage")), "every page has the language ring");
   assert.equal((await raw("GET", "/")).headers.get("x-robots-tag"), "noindex");
   assert.deepEqual(JSON.parse(readFileSync(new URL("../public/sample-family.json", import.meta.url), "utf8")).prices, PRICES, "the sample shows the real prices");
 });
@@ -1708,4 +1709,19 @@ test("when there is news on a chosen day, it is read out and no check-in follows
   assert.equal(dials.length, 1);
   const chat = await json(await send("GET", `${at}/chat`));
   assert.deepEqual([chat.checkIns.length, chat.bulletins[0].calls.length], [0, 1]);
+});
+
+test("the pages have every phrase in all ten languages, with the same gaps to fill", () => {
+  const all = readWords(), gaps = (text: string) => (text.match(/\{[#\d]?\}/g) ?? []).length;
+  assert.equal(all.length, 10);
+  for (const { code, pairs } of all) {
+    assert.equal(pairs.length, all[0]!.pairs.length, `${code} has as many lines as the others`);
+    assert.equal(new Set(pairs.map(([english]) => english)).size, pairs.length, "no phrase is there twice");
+    for (const [english, words] of pairs) {
+      assert.ok(english && words, `${code}: "${english || words}" has both sides`);
+      assert.equal(gaps(words), gaps(english), `${code}: "${english}" keeps its gaps`);
+      assert.doesNotMatch(words, /[[\]#]/, `${code}: "${english}" is ready to show`);
+    }
+    assert.ok(readAssets().has(`/words-${code}.json`), `${code} can be fetched by the page`);
+  }
 });

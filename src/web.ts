@@ -10,8 +10,8 @@ const TYPES: Record<string, string> = {
 };
 
 const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
-/** The footer is the same on every public page, and dark mode works the same way on all of them. */
-const page = (name: string) => read(name).replace("{{footer}}", () => read("footer.html")).replace("{{theme}}", () => read("theme.html"));
+/** The footer is the same on every public page, and dark mode and the language ring work the same way on all of them. */
+const page = (name: string) => read(name).replace("{{footer}}", () => read("footer.html")).replace("{{theme}}", () => read("theme.html")).replace("{{language}}", () => read("language.html"));
 /** `contact` is where people write about their privacy. */
 export const readPages = (contact = "") => ({
   site: page("site.html"), app: page("page.html"),
@@ -19,13 +19,21 @@ export const readPages = (contact = "") => ({
   privacy: page("privacy.html").replaceAll("{{contact}}", contact || "(no address set yet)"),
 });
 
-/** Everything in public/, read once at the start. */
+/** What the pages say, in each language: one phrase on each line, the same line in every file. */
+const phrases = (code: string) => read(`words/${code}.txt`).split(/\r?\n/).filter((line) => line && !line.startsWith("#"));
+export function readWords() {
+  const english = phrases("en");
+  return ["te", "hi", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or"].map((code) => ({ code, pairs: phrases(code).map((words, i) => [english[i] ?? "", words] as const) }));
+}
+
+/** Everything in public/ and the words of the pages, read once at the start. */
 export function readAssets() {
   const folder = new URL("../public/", import.meta.url);
-  return new Map(readdirSync(folder).flatMap((name) => {
+  const words = readWords().map(({ code, pairs }) => [`/words-${code}.json`, { body: new TextEncoder().encode(JSON.stringify(pairs)), type: TYPES.json! }] as const);
+  return new Map([...words, ...readdirSync(folder).flatMap((name) => {
     const type = TYPES[name.split(".").pop() ?? ""];
     return type ? [[`/${name}`, { body: new Uint8Array(readFileSync(new URL(name, folder))), type }] as const] : [];
-  }));
+  })]);
 }
 
 /** An address as limits should see it. One home or phone has a whole block of IPv6 addresses, so only the block counts. */

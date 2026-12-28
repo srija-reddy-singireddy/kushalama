@@ -98,6 +98,8 @@ Bulletins work in Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gu
 
 Each listener has their own language, so one family's news can go out in several.
 
+The website and the family page can also be read in all ten. Use the round button at the top of any page: it opens into a ring of languages, and the choice is remembered on that device. The words are in `src/words`, one file per language, with each phrase on the same line in every file. Longer help texts, some messages, emails, the bot, and the support and privacy pages are still in English.
+
 ## Privacy and care
 
 - Only people who agreed can be called. For now, they must also be on a short list of test numbers.
@@ -165,5 +167,5 @@ All the families, names and messages in this repo are made up.
 ## What's next
 
 - Hear a real reply on a real call.
-- Ask native speakers to listen to every language.
+- Ask native speakers to listen to every language, and to read the website in it.
 - Try Instagram, WhatsApp messages and private Telegram chats with real accounts, and send a spoken reply back to a Telegram group.

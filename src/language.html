@@ -1,0 +1,159 @@
+<script>
+  // The words on every page, in the language someone picks from the ring. Pages are written in English, and
+  // anything without a translation yet stays that way. The family's own words are never touched.
+  {
+    const LANGUAGES = { en: ["English", "A"], te: ["తెలుగు", "తె"], hi: ["हिन्दी", "हि"], ta: ["தமிழ்", "த"], kn: ["ಕನ್ನಡ", "ಕ"], ml: ["മലയാളം", "മ"],
+      mr: ["मराठी", "म"], bn: ["বাংলা", "বা"], gu: ["ગુજરાતી", "ગુ"], pa: ["ਪੰਜਾਬੀ", "ਪੰ"], or: ["ଓଡ଼ିଆ", "ଓ"] };
+    const root = document.documentElement, ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"], OWN = "[translate=no], [lang]:not(html), script, style, textarea";
+    let exact = new Map(), patterns = [], now = "en";
+    /** The English of everything drawn, and what it was changed to, so another language can start from the English. */
+    const texts = new WeakMap(), marks = new WeakMap();
+
+    function translate(text, depth = 0) {
+      const found = exact.get(text);
+      if (found !== undefined || depth > 3) return found ?? text;
+      for (const [shape, words, short, part] of patterns) {
+        // These say so little that they could match a sentence that isn't translated.
+        if (short && text.length > 70 || part && !depth) continue;
+        const parts = shape.exec(text)?.slice(1);
+        let i = 0;
+        // Some languages need the parts in another order, so {2} is the second one in the English.
+        if (parts) return words.replace(/\{(\d?)\}/g, (_, n) => parts[n ? n - 1 : i++].split("; ").map((p) => translate(p, depth + 1)).join("; "));
+      }
+      return text.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b(?=,|$)/g, (d) => exact.get(d) ?? d);
+    }
+    function shown(text) {
+      const trimmed = text.replace(/\s+/g, " ").trim();
+      if (now === "en" || !/[A-Za-z]/.test(trimmed)) return text;
+      const words = translate(trimmed);
+      return words === trimmed ? text : /^\s*/.exec(text)[0] + words + /\s*$/.exec(text)[0];
+    }
+    function word(node) {
+      const had = texts.get(node), english = had && had[1] === node.data ? had[0] : node.data;
+      if (!had && now === "en" || !/[A-Za-z]/.test(english) || node.parentElement?.closest(OWN)) return;
+      const next = shown(english);
+      texts.set(node, [english, next]);
+      if (node.data !== next) node.data = next;
+    }
+    function mark(node, name) {
+      const value = node.getAttribute(name);
+      if (value === null || node.closest("[translate=no]")) return;
+      const all = marks.get(node) ?? marks.set(node, {}).get(node), had = all[name], english = had && had[1] === value ? had[0] : value;
+      const next = shown(english);
+      all[name] = [english, next];
+      if (value !== next) node.setAttribute(name, next);
+    }
+    function all(node) {
+      if (node.nodeType === 3) return word(node);
+      if (node.nodeType !== 1) return;
+      for (const name of ATTRIBUTES) for (const child of [node, ...node.querySelectorAll(`[${name}]`)]) mark(child, name);
+      for (let walk = document.createTreeWalker(node, 4), text; (text = walk.nextNode());) word(text);
+    }
+    new MutationObserver((changes) => {
+      if (now === "en") return;
+      for (const c of changes) {
+        if (c.type === "childList") c.addedNodes.forEach(all);
+        else if (c.type === "characterData") word(c.target);
+        else mark(c.target, c.attributeName);
+      }
+    }).observe(root, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:ATTRIBUTES });
+
+    const loaded = {};
+    async function choose(code) {
+      const pairs = code === "en" ? [] : await (loaded[code] ??= fetch(`/words-${code}.json`).then((r) => { if (!r.ok) throw new Error("no words"); return r.json(); }).catch((error) => { delete loaded[code]; throw error; }));
+      const holes = (text) => /\{#?\}|\[/.test(text), plain = (text) => text.replace(/[.*+?^$()|\\]/g, "\\$&");
+      exact = new Map(pairs.filter(([en]) => !holes(en)));
+      patterns = pairs.filter(([en]) => holes(en)).sort((a, b) => b[0].length - a[0].length)
+        .map(([en, words]) => [new RegExp(`^${plain(en).replace(/\[([^\]]*)\]/g, "(?:$1)?").replace(/\{\}/g, "(.+?)").replace(/\{#\}/g, "(\\d+)")}$`), words, en.startsWith("{}, "), en === "{} and {}" || en === "on {}"]);
+      now = code;
+      root.lang = code;
+      root.dataset.words = code;
+      all(root);
+      for (const ring of document.querySelectorAll(".word-ring")) drawRing(ring);
+    }
+    
+    // ---- The ring ----
+    function drawRing(ring) {
+      const [name, letter] = LANGUAGES[now];
+      ring.querySelector(".knob").textContent = letter;
+      ring.querySelector(".mid").textContent = name;
+      for (const b of ring.querySelectorAll("[data-code]")) b.setAttribute("aria-pressed", String(b.dataset.code === now));
+    }
+    function addRing(before) {
+      const make = (tag, props) => Object.assign(document.createElement(tag), props), ring = make("div", { className: "word-ring" });
+      const knob = make("button", { type: "button", className: "knob", translate: false }), halo = make("div", { className: "halo", translate: false }), mid = make("span", { className: "mid" });
+      knob.setAttribute("aria-label", "Language");
+      knob.setAttribute("aria-expanded", "false");
+      halo.append(mid);
+      const codes = Object.entries(LANGUAGES);
+      codes.forEach(([code, [name, letter]], i) => {
+        const b = make("button", { type: "button", textContent: letter, title: name, lang: code });
+        b.setAttribute("aria-label", name);
+        b.dataset.code = code;
+        b.style.setProperty("--turn", `${(i * 360) / codes.length}deg`);
+        b.onpointerenter = b.onfocus = () => { mid.textContent = name; };
+        b.onpointerleave = b.onblur = () => { mid.textContent = LANGUAGES[now][0]; };
+        b.onclick = async () => {
+          try { await choose(code); } catch { mid.textContent = "…"; return; }
+          saved = code;
+          try { localStorage.setItem("language", code); } catch {}
+          dispatchEvent(new Event("language"));
+          open(false);
+          knob.focus({ preventScroll:true });
+        };
+        halo.append(b);
+      });
+      let closing;
+      const open = (yes) => {
+        clearTimeout(closing);
+        // Under its button, but never off the side of a small screen.
+        const at = ring.getBoundingClientRect(), half = halo.offsetWidth / 2, middle = at.left + at.width / 2;
+        const x = Math.max(half + 8, Math.min(middle, root.clientWidth - half - 8));
+        halo.style.right = "auto";
+        halo.style.left = `${x - half - at.left}px`;
+        halo.style.transformOrigin = `${half + middle - x}px 0`;
+        if (!yes) halo.style.left = halo.style.right = "";
+        ring.classList.toggle("open", yes);
+        knob.setAttribute("aria-expanded", String(yes));
+      };
+      // A finger has no hover, so a tap opens it there. With a mouse, hovering already has.
+      ring.onpointerenter = (e) => { if (e.pointerType === "mouse") open(true); };
+      ring.onpointerleave = (e) => { if (e.pointerType === "mouse") closing = setTimeout(() => open(false), 250); };
+      let touched = false;
+      knob.onpointerdown = (e) => { touched = e.pointerType !== "mouse"; };
+      knob.onclick = (e) => { open(touched || e.detail === 0 ? !ring.classList.contains("open") : true); touched = false; };
+      ring.onkeydown = (e) => { if (e.key === "Escape") { open(false); knob.focus(); } };
+      ring.addEventListener("focusout", (e) => { if (e.relatedTarget && !ring.contains(e.relatedTarget)) open(false); });
+      document.addEventListener("pointerdown", (e) => { if (!ring.contains(e.target)) open(false); });
+      ring.append(knob, halo);
+      before.before(ring);
+      drawRing(ring);
+    }
+    let saved = "en";
+    window.wordsLanguage = () => saved;
+    try { saved = localStorage.getItem("language") ?? "en"; } catch {}
+    if (!LANGUAGES[saved]) saved = "en";
+    // Hidden for a moment, so the page doesn't show in English first.
+    if (saved !== "en") { root.classList.add("wording"); setTimeout(() => root.classList.remove("wording"), 1500); }
+    addEventListener("DOMContentLoaded", () => {
+      document.querySelectorAll(".theme, .ring-here").forEach(addRing);
+      if (saved !== "en") choose(saved).catch(() => {}).finally(() => root.classList.remove("wording"));
+    });
+  }
+</script>
+<style>
+  .wording body { visibility:hidden; }
+  /* These letters reach further above and below the line than English ones. */
+  [data-words]:not([data-words=en]) :is(h1, h2, h3) { line-height:1.32; letter-spacing:0; }
+  .word-ring { position:relative; flex:none; margin-left:auto; } .word-ring + .theme { margin-left:0 !important; }
+  .knob { display:grid; place-items:center; width:2.5rem; height:2.5rem; padding:.1rem 0 0; border:2px solid; border-radius:50%; background:none; color:inherit; font:700 1rem/1 "Anek Telugu", system-ui, sans-serif; cursor:pointer; }
+  .halo { --size:17rem; position:absolute; z-index:40; top:calc(100% + .4rem); right:0; width:var(--size); height:var(--size); border-radius:50%; border:1px solid #857a68; background:#fffaf0; color:#1f1b16; box-shadow:0 18px 50px #0005; scale:.12; rotate:-90deg; opacity:0; visibility:hidden; transition:scale .45s cubic-bezier(.2,.9,.25,1.1), rotate .5s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility 0s .45s; }
+  /* Keeps the way from the button to the ring from counting as leaving it. */
+  .halo::before { content:""; position:absolute; inset:-.8rem 0 auto; height:4rem; }
+  .open > .halo { scale:1; rotate:0deg; opacity:1; visibility:visible; transition-delay:0s; }
+  .halo .mid { position:absolute; inset:0; margin:auto; display:grid; place-items:center; width:7rem; height:7rem; border-radius:50%; background:#f04e1b; font:700 1.25rem/1.2 "Anek Telugu", system-ui, sans-serif; pointer-events:none; }
+  .halo button { position:absolute; inset:0; margin:auto; width:2.75rem; height:2.75rem; padding:.1rem 0 0; border:0; border-radius:50%; background:none; color:inherit; font:600 1.15rem/1 "Anek Telugu", system-ui, sans-serif; cursor:pointer; transform:rotate(var(--turn)) translateY(-6.4rem) rotate(calc(-1 * var(--turn))); transition:background .2s; }
+  .halo button:hover { background:#ffd27a; } .halo button[aria-pressed=true] { background:#1f1b16; color:#f3e6cb; }
+  [data-theme=dark] .halo { background:#292219; color:#f3e6cb; } [data-theme=dark] .halo .mid, [data-theme=dark] .halo button:hover { color:#1f1b16; } [data-theme=dark] .halo button[aria-pressed=true] { background:#f3e6cb; color:#1f1b16; }
+  @media (prefers-reduced-motion:reduce) { .halo { transition:none; } }
+</style>

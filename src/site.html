@@ -194,12 +194,17 @@
   .now { font-size:1rem; }
 
   @media (max-width:51.99rem) { .drift { max-width:9.5rem; font-size:.88rem; } .drift.a { left:-1.4rem; top:-2.2rem; } .drift.b { right:-1.4rem; top:43%; } .drift.c { left:-1.4rem; bottom:-1.6rem; } .scene { width:min(17rem, 82%); } }
-  @media (max-width:23rem) { .bar .wrap { gap:1rem; } .bar img { width:7.6rem; } .bar .in-link { margin-left:-.5rem; padding-inline:1rem; } }
+  @media (max-width:30rem) { .bar .wrap { gap:.3rem; } .bar img { width:clamp(5.6rem, 28vw, 7.6rem); } .bar .in-link { margin-left:0; padding-inline:.8rem; font-size:.98rem; } }
+  /* Words are longer in Tamil and Malayalam, and the menu needs more room in every language but English. */
+  :root:not([lang=en]) :is(h1, h2, h3, p, .go, .swap) { overflow-wrap:anywhere; }
+  .bar .in-link { overflow-wrap:normal !important; } .bar nav a { white-space:nowrap; }
+  :root:is([lang=ta], [lang=ml]) { & h1 { font-size:clamp(2rem, min(4.6vw, 9svh), 5rem); } & h2 { font-size:clamp(1.75rem, 4.2vw, 3.1rem); } & .caps h3 { font-size:clamp(1.45rem, 3vw, 2.3rem); } & .bar .in-link { font-size:.9rem; } }
+  @media (max-width:23rem) { .bar .wrap { gap:.1rem; } .bar img { width:4.9rem; } :root:is([lang=ta], [lang=ml]) .bar .in-link { padding-inline:.55rem; font-size:.8rem; } }
   /* A tablet held upright has room for the phone beside the words. */
   @media (min-width:44rem) { h1 { font-size:clamp(2.5rem, min(6vw, 13svh), 7.4rem); } .hero .wrap { grid-template-columns:1.5fr 1fr; align-items:center; gap:2.5rem; } }
   @media (min-width:40rem) { .who ul { grid-template-columns:1fr 1fr; } .private .cards { grid-template-columns:1fr 1fr; } }
   @media (min-width:52rem) {
-    .bar nav { display:flex; } .bar .theme { margin-left:0; }
+    
     .hero .wrap { gap:3.5rem; } .hero .lead { font-size:clamp(1.28rem, 1.5vw, 1.6rem); max-width:38rem; }
     .who ul { grid-template-columns:repeat(4, 1fr); }
     .live .pin { grid-template:minmax(0, 1fr) / 1fr 1.1fr; gap:4rem; padding:5rem 0; } .live .stage { order:2; }
@@ -209,6 +214,8 @@
     .does ul.tiles { grid-template-columns:repeat(6, 1fr); } .tiles > li { grid-column:span 2; min-height:21rem; } .tiles > .big { grid-column:span 4; }
     .team .wrap { grid-template-columns:1fr 1.3fr; align-items:center; } .me { grid-template-columns:auto 1fr; align-items:center; gap:2.2rem; }
   }
+  @media (min-width:55rem) { :root[lang=en] .bar { & nav { display:flex; } & .theme, & .word-ring { margin-left:0; } } }
+  @media (min-width:82rem) { .bar nav { display:flex; } .bar .theme, .bar .word-ring { margin-left:0; } }
   @media (min-width:52rem) and (max-width:80rem) { .drift.a { left:-3rem; } .drift.b { right:-1.8rem; } .drift.c { left:-2.5rem; } }
   @media (min-width:90rem) { .lead { font-size:1.45rem; max-width:42rem; } .caps h3 { font-size:4rem; } .caps p { font-size:1.35rem; max-width:40rem; } .live :is(.chat, .paper, .ringing, .back) { width:min(38rem, 100%); } .paper .te { font-size:2.4rem; } .tiles h3, .who h3 { font-size:1.9rem; }
     .scene { width:21rem; } .private .cards { grid-template-columns:repeat(3, 1fr); } .tongues ul { gap:.6rem 3.4rem; font-size:4.4rem; } .said { max-width:64rem; } }
@@ -421,10 +428,10 @@ const LINES = [
 const $ = (id) => document.getElementById(id);
 const audio = new Audio("/sample-bulletin.mp3");
 audio.preload = "none";
-let frame;
+let frame, drawn;
 function draw() {
   const line = LINES.findLast(([at]) => at <= audio.currentTime) ?? LINES[0];
-  if ($("en").textContent !== line[2]) { $("te").textContent = line[1]; $("en").textContent = line[2]; }
+  if (drawn !== line) { drawn = line; $("te").textContent = line[1]; $("en").textContent = line[2]; }
   if (audio.duration) $("bar").style.width = `${(audio.currentTime / audio.duration) * 100}%`;
   if (!audio.paused) frame = requestAnimationFrame(draw);
 }

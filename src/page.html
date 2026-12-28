@@ -210,6 +210,7 @@
     .fit > .two { flex:1; min-height:0; grid-template-rows:minmax(0,1fr); }
     .fit > .two > .scrolls { max-height:100%; }
   }
+  @media (max-width:30rem) { .top.top { gap:.3rem; } .top.top .logo img { height:1.05rem; } .top.top .which { padding-left:.5rem; } }
   @media (max-width:56rem) {
     #room { grid-template:"top" 3.6rem "page" minmax(0,1fr) / minmax(0,1fr); }
     .top { padding:0 .75rem; gap:.6rem; } .crumbs { display:none; } .top .logo { width:auto; } .top .logo img { height:1.4rem; } .which { align-self:center; padding-left:.7rem; }
@@ -248,6 +249,7 @@
   @media (prefers-reduced-motion:reduce) { .side { transition:none; } }
   @font-face { font-family:"Baloo"; src:url(/baloo-tammudu-2-latin-wght-normal.woff2) format("woff2"); font-weight:400 800; font-display:swap; }
   #door { min-height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr); background:var(--cream); }
+  #door { position:relative; } .corner { position:absolute; z-index:3; top:1.6rem; right:1.5rem; color:var(--day); } .ring-here { display:none; }
   .hello { position:relative; display:grid; align-content:center; justify-items:start; gap:.4rem; padding:2.6rem 1.5rem; background:var(--stage); color:var(--day); overflow:hidden; }
   .hello > * { position:relative; z-index:1; }
   .hello a img { display:block; width:9rem; margin-bottom:1.4rem; }
@@ -264,7 +266,7 @@
   .google:hover { transform:translateY(-2px); box-shadow:0 10px 24px #5b3a1426; }
   .google svg { flex:none; width:22px; height:22px; stroke:none; }
   .google span { padding-top:.2rem; }
-  @media (min-width:56rem) { #door { grid-template:minmax(0,1fr) / 1.15fr 1fr; } .hello { padding:4rem clamp(3rem, 6vw, 6rem); align-content:space-between; } .hello div { display:grid; gap:.6rem; } }
+  @media (min-width:56rem) { .corner { color:var(--ink); } #door { grid-template:minmax(0,1fr) / 1.15fr 1fr; } .hello { padding:4rem clamp(3rem, 6vw, 6rem); align-content:space-between; } .hello div { display:grid; gap:.6rem; } }
   @media (prefers-reduced-motion:reduce) { .hello i, .card { animation:none; } .google { transition:none; } }
   .card p { margin:0 0 1rem; } .card a { color:inherit; } .card p:last-of-type { margin-bottom:0; }
   .card label { display:block; font-weight:600; margin-bottom:.9rem; }
@@ -280,6 +282,7 @@
 </head>
 <body>
 <main id="door" hidden>
+  <div class="corner"><i class="ring-here"></i></div>
   <div class="hello"><a href="/"><img src="/wordmark-on-dark.svg" alt="kushalama home"></a><div><strong lang="te">కుశలమా?</strong><p>It means “Are you well?” Someone at home would love to be asked.</p></div><span></span><i></i><i></i><i></i></div>
   <div class="enter">
 
@@ -289,7 +292,7 @@
     <label class="byEmail">Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
     <button class="wide byEmail">Email me a code</button>
     <a class="google" id="google" href="/auth/google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg><span>Continue with Google</span></a>
-    <p class="small">Read <a href="/privacy">what we keep, and how to delete it</a>. Stuck? <a href="/support">Get help</a>.</p>
+    <p class="small"><a href="/privacy">Read exactly what we keep, and how to delete it</a><br><a href="/support">Get help</a></p>
     <p role="status"></p>
   </form>
 
@@ -385,8 +388,10 @@ const say = (text) => {
   const form = forms.map($).find((f) => !f.hidden);
   ($("room").hidden && form ? form.querySelector("[role=status]") : $("status")).textContent = text;
 };
-const time = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const day = (at) => new Date(at).toLocaleDateString([], { day: "numeric", month: "short" });
+/** Dates and times in the language of the page. */
+const local = () => (wordsLanguage() === "en" ? [] : `${wordsLanguage()}-IN-u-nu-latn`);
+const time = (at) => new Date(at).toLocaleTimeString(local(), { hour: "numeric", minute: "2-digit" });
+const day = (at) => new Date(at).toLocaleDateString(local(), { day: "numeric", month: "short" });
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 async function api(path, options = {}) {
@@ -563,7 +568,7 @@ function renderMessages() {
       what.append(img);
     }
     if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
-    if (m.shown) what.append(el("p", { textContent: m.shown }));
+    if (m.shown) what.append(el("p", { translate: false, textContent: m.shown }));
     return { message: m, node: line(Object.keys(COLUMNS), [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
       m.status === "skipped" ? el("div", {}, el("span", { className: "soft", textContent: STATUS.skipped }), !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
         await post(here(`messages/${m.id}/want`));
@@ -744,7 +749,7 @@ function nextCalls() {
   const now = new Date(Date.now() + 5.5 * 3_600_000), clock = now.toISOString().slice(11, 16), today = now.getUTCDay() || 7;
   const all = autos().map((l) => {
     const wait = Array.from({ length: 8 }, (_, i) => i).find((i) => l.callDays.includes(((today - 1 + i) % 7) + 1) && (i > 0 || l.callTime > clock));
-    return { ...l, wait, when: wait === 0 ? "today" : wait === 1 ? "tomorrow" : `on ${new Date(now.getTime() + wait * 86_400_000).toLocaleDateString([], { weekday: "long", timeZone: "UTC" })}` };
+    return { ...l, wait, when: wait === 0 ? "today" : wait === 1 ? "tomorrow" : `on ${new Date(now.getTime() + wait * 86_400_000).toLocaleDateString(local(), { weekday: "long", timeZone: "UTC" })}` };
   });
   return all.sort((a, b) => a.wait - b.wait || a.callTime.localeCompare(b.callTime));
 }
@@ -777,7 +782,7 @@ function decide(item, allow) {
 }
 
 function heldRow(item) {
-  const node = row(el("div", { textContent: item.summary }));
+  const node = row(el("div", { translate: false, textContent: item.summary }));
   node.className = "hold";
   node.append(item.canDecide
     ? el("div", { className: "pair" }, button("Keep it private", decide(item, false)), button("Read it out", decide(item, true)))
@@ -875,8 +880,8 @@ function pickOf(b, current) {
   const everyone = !forWho.value && !b.checkIn && canCall ? heardBy(b) : [], reached = everyone.filter((p) => b.calls.some((c) => c.listenerId === p.id)).length;
   const node = button("", () => { playing?.pause(); openId = b.id; reading = true; showNews(); document.querySelector(".page").scrollTop = 0; newsList.querySelector("[aria-current]")?.focus(); }, "pick");
   const tag = (text) => el("span", { className: "tag", textContent: text });
-  node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
-    el("span", { className: "gist", textContent: b.checkIn ? `Check-in call to ${b.checkIn}` : read.join(" ") || "Nothing to read out" }),
+  node.append(el("strong", { textContent: `${new Date(b.at).toLocaleDateString(local(), { weekday: "short", day: "numeric", month: "short" })}, ${time(b.at)}` }),
+    el("span", { className: "gist", translate: !read.length, textContent: b.checkIn ? `Check-in call to ${b.checkIn}` : read.join(" ") || "Nothing to read out" }),
     ...[undecided && tag(`${undecided} to decide`), b.replies.length && tag(many(b.replies.length, "reply", "replies")), everyone.length > 1 ? tag(`${reached} of ${everyone.length} called`) : lastCall && tag(`${lastCall.status === "missed" ? "No answer, called" : "Called"}${how(lastCall)}, ${day(lastCall.at)}, ${time(lastCall.at)}`)].filter(Boolean));
   if (current) node.setAttribute("aria-current", "true");
   return node;
@@ -930,8 +935,8 @@ function bulletin(b, who) {
   const some = (status) => b.news.filter((n) => n.status === status);
   const all = who || b.checkIn || !canCall ? [] : heardBy(b);
   /** Follow-ups are told as one update, and this says so. */
-  const told = (n) => el("div", {}, n.summary, n.messages > 1 && el("div", { className: "soft", textContent: `Put together from ${n.messages} messages` }));
-  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`, all.length < 2 && callButtons(b, who)));
+  const told = (n) => el("div", {}, el("span", { translate: false, textContent: n.summary }), n.messages > 1 && el("div", { className: "soft", textContent: `Put together from ${n.messages} messages` }));
+  const panel = el("section", { className: "panel bulletin" }, titled(`${new Date(b.at).toLocaleDateString(local(), { weekday: "long", day: "numeric", month: "long" })}, ${time(b.at)}`, all.length < 2 && callButtons(b, who)));
   if (all.length > 1) panel.append(whoHeard(b, all));
   if (b.missing?.length) {
     const names = b.missing.map((code) => LANGUAGES[code]).join(" and ");
@@ -1150,7 +1155,7 @@ function whatsapp() {
   });
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "WhatsApp family group" }),
     el("p", { textContent: r.me ? "You are the family reporter. Export your family's group chat and upload it here." : `${r.name} is the family reporter, who uploads the family's WhatsApp group chat.` }),
-    r.exportedAt ? linkedTo("Your family group chat is uploaded", `${many(r.messages, "message")} read. Last uploaded ${new Date(r.exportedAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}.`)
+    r.exportedAt ? linkedTo("Your family group chat is uploaded", `${many(r.messages, "message")} read. Last uploaded ${new Date(r.exportedAt).toLocaleDateString(local(), { weekday: "long", day: "numeric", month: "long" })}.`)
       : el("p", { className: "soft", textContent: "Nothing has been uploaded yet." }));
   if (r.me) {
     panel.append(...[
@@ -1290,13 +1295,15 @@ async function loadConnect() {
 const LANGUAGES = { "te-IN": "Telugu", "hi-IN": "Hindi", "ta-IN": "Tamil", "kn-IN": "Kannada", "ml-IN": "Malayalam",
   "mr-IN": "Marathi", "bn-IN": "Bengali", "gu-IN": "Gujarati", "pa-IN": "Punjabi", "od-IN": "Odia" };
 const isOwner = () => family.me.role === "owner";
-const clockTime = (hm) => new Date(`2026-01-01T${hm}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const clockTime = (hm) => new Date(`2026-01-01T${hm}`).toLocaleTimeString(local(), { hour: "numeric", minute: "2-digit" });
 /** Asks once more on the button itself before doing something that can't be undone. */
 function twice(text, sure, work) {
+  let asked = false;
   const node = button(text, () => {
-    if (node.textContent === sure) return work(node);
+    if (asked) return work(node);
+    asked = true;
     node.textContent = sure;
-    setTimeout(() => { node.textContent = text; }, 5_000);
+    setTimeout(() => { asked = false; node.textContent = text; }, 5_000);
   });
   return node;
 }
@@ -1330,7 +1337,8 @@ function estimate(listeners) {
 function listenerForm(l) {
   const field = (label, props) => el("label", { textContent: label }, el("input", { required: true, ...props }));
   const language = el("select", { name: "language" }, ...Object.entries(LANGUAGES).map(([code, name]) => el("option", { value: code, textContent: name })));
-  language.value = l?.language ?? "te-IN";
+  // Someone reading this in Tamil most likely wants calls in Tamil.
+  language.value = l?.language ?? { en: "te-IN", or: "od-IN" }[wordsLanguage()] ?? `${wordsLanguage()}-IN`;
   const phone = field("Phone number", { name: "phone", type: "tel", autocomplete: "off", placeholder: "98765 43210", value: l?.phone ?? "" });
   const agreed = el("input", { type: "checkbox", name: "agreed", value: "yes", checked: l?.agreed ?? false });
   // A new number may be someone else's phone, so the yes has to be given again.
@@ -1438,7 +1446,7 @@ const setting = (title, text, ...actions) => el("div", { className: "setting" },
 function account() {
   const others = families.filter((f) => f.id !== family.id);
   return el("section", { className: "part" },
-    setting("Your name", `${family.me.name}, in ${family.name}`),
+    setting("Your name", `${family.me.name}, ${family.name}`),
     me.account && setting("Email", me.account, !SAMPLE && button("Log out", signOut)),
     !SAMPLE && setting("Password", "You sign in with Google, so there's no kushalama password to forget. You can change your Google one.", el("a", { href: "https://myaccount.google.com/signinoptions/password", target: "_blank", rel: "noopener", textContent: "Change it at Google" })),
     ...others.map((f) => setting(f.name, "You're in this family too.", button("Open", () => open(f).catch((e) => say(e.message))))),
@@ -1455,7 +1463,7 @@ const WHAT = { free: () => "Free credits to start with", topup: () => "Credits a
 function plan() {
   if (!bill || !folk) return [el("p", { className: "soft", textContent: "Opening…" })];
   const { charging, canPay, prices } = me, { wallet, history } = bill;
-  const date = (at) => new Date(at).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" });
+  const date = (at) => new Date(at).toLocaleDateString(local(), { day: "numeric", month: "long", year: "numeric" });
   const lines = (items) => { const node = list(items.map(([text, paise]) => row(el("span", { textContent: text }), el("span", { textContent: typeof paise === "number" ? rupees(paise) : paise })))); node.classList.add("bill"); return node; };
   const buy = (text, what) => {
     const node = button(text, (pressed) => busy(pressed, "Opening the payment page…", async () => {
@@ -1755,6 +1763,8 @@ const look = () => { if (family && !SAMPLE && !$("room").hidden && !document.hid
 setInterval(look, 5_000);
 // Phones freeze a page while another app is open, so look again as soon as someone comes back.
 document.addEventListener("visibilitychange", look);
+// Dates are written when they're drawn, so a new language needs them drawn again.
+addEventListener("language", () => { if (family && !$("room").hidden) refresh(true).catch(() => {}); });
 addEventListener("pageshow", look);
 addEventListener("focus", look);
 </script>
