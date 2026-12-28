@@ -82,6 +82,11 @@
   .apps button[aria-current] { color:var(--ink); border-color:var(--go); }
   .apps svg { flex:none; width:18px; height:18px; color:var(--soft); opacity:.75; }
   .apps .on svg { color:var(--ok); opacity:1; stroke-width:2.6; }
+  .linked { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.1rem .8rem; align-items:center; margin:.4rem 0 1rem; padding:.95rem 1.1rem .85rem; border:1px solid var(--line); border-left:4px solid var(--ok); border-radius:12px; background:var(--box); }
+  .linked > svg { color:var(--ok); }
+  .linked strong { display:block; font-size:1.1rem; overflow-wrap:anywhere; }
+  .linked p { margin:0; }
+  .linked .pair { grid-column:1 / -1; }
   .part { max-width:48rem; padding:1.35rem 0; } .part + .part { border-top:1px solid var(--line); }
   .part > :last-child { margin-bottom:0; }
   .part > .wide { margin:.4rem 0 .9rem; }
@@ -433,15 +438,15 @@ function renderMessages() {
     : el("p", { className: "soft", textContent: "Nothing yet. Share something above, or connect a family group." }));
 }
 
-/** Which apps are connected, whatever has arrived through them. */
-const links = () => JSON.stringify([state?.groups.map((g) => g.id), state?.instagram, state?.whatsapp]);
+/** What the open tab of Groups and platforms shows. A link someone is about to use isn't swept away by a new message. */
+const links = () => JSON.stringify([state?.groups.map((g) => [g.id, app === "Telegram" && !$("connect").querySelector("a.wide") && g.messages]), state?.instagram, state?.whatsapp]);
 
 async function refresh() {
   const id = family.id;
   const fresh = await (await api(here("chat"))).json();
   const now = JSON.stringify([fresh, id]);
   if (now === last || playing || family?.id !== id) return;
-  const before = links();
+  const before = links(), known = state?.groups.map((g) => g.id);
   state = fresh;
   last = now;
   renderNews();
@@ -449,6 +454,8 @@ async function refresh() {
   if (tab === "home") renderHome();
   // Connecting finishes in the other app, so this page has to notice by itself.
   if (tab === "connect" && folk && links() !== before) renderConnect();
+  const joined = known && state.groups.find((g) => !known.includes(g.id));
+  if (joined) say(`Connected to ${joined.title || "your group"}.`);
 }
 
 // Shrink photos so they upload quickly on mobile data.
@@ -710,6 +717,11 @@ function calendar(days) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+const linkIcon = () => document.querySelector("[data-tab=connect] svg").cloneNode(true);
+/** Says plainly what is connected, with the way to undo it. */
+const linkedTo = (title, detail, undo) => el("div", { className: "linked" }, linkIcon(),
+  el("div", {}, el("strong", { textContent: title }), detail && el("p", { className: "soft", textContent: detail })), undo && el("div", { className: "pair" }, undo));
+
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
     el("p", { textContent: "Send your news to Kushalama like you'd message a friend: a text, a photo or a voice note. It goes in the next call, and the spoken reply comes back to your chat." }),
@@ -737,15 +749,13 @@ function whatsappChat() {
       return when.value ? "Saved. We'll message you on WhatsApp." : "Saved. We won't ask.";
     });
   };
-  panel.append(el("p", { textContent: "✓ Your WhatsApp is connected." }), form,
-    el("p", { className: "soft", textContent: "You can send your exported family chat there too. Send STOP any time to disconnect." }),
+  panel.append(linkedTo("Your WhatsApp is connected", "You can send your exported family chat there too. Send STOP any time to disconnect.",
     twice("Disconnect", "Tap again to disconnect", (pressed) => busy(pressed, "Disconnecting…", async () => {
       await api(here("whatsapp"), { method: "DELETE" });
       await refresh();
       renderConnect();
       return "Disconnected.";
-    })));
-  panel.lastChild.className = "quiet";
+    }))), form);
   return panel;
 }
 
@@ -767,7 +777,8 @@ function whatsapp() {
   });
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "WhatsApp family group" }),
     el("p", { textContent: r.me ? "You are the family reporter. Export your family's group chat and upload it here." : `${r.name} is the family reporter, who uploads the family's WhatsApp group chat.` }),
-    el("p", { className: "soft", textContent: r.exportedAt ? `Last uploaded ${new Date(r.exportedAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}.` : "Nothing has been uploaded yet." }));
+    r.exportedAt ? linkedTo("Your family group chat is uploaded", `${many(r.messages, "message")} read. Last uploaded ${new Date(r.exportedAt).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}.`)
+      : el("p", { className: "soft", textContent: "Nothing has been uploaded yet." }));
   if (r.me) {
     panel.append(...[
       r.due && r.exportedAt && el("p", { className: "due", textContent: "It's time for the next upload." }),
@@ -807,24 +818,22 @@ function telegram() {
   const panel = el("section", { className: "part" }, el("h2", { textContent: "Telegram family group" }),
     el("p", { textContent: "Add our bot to your family's group. It reads new messages there, and shares the replies back. Anyone in the group can send /stop to delete what it read." }));
   panel.append(el("p", {}, el("span", { className: "tag", textContent: "Being tested" })));
-  if (state.groups.length) {
-    panel.append(list(state.groups.map((g) => {
-      const node = row(el("strong", { textContent: g.title || "A group" }), g.by ? `, connected by ${g.by}` : "");
-      if (g.canRemove) node.append(el("div", { className: "pair" }, twice("Disconnect", "Tap again to delete what came from it", (pressed) => busy(pressed, "Disconnecting…", async () => {
+  for (const g of state.groups) {
+    panel.append(linkedTo(`Connected to ${g.title || "your group"}`,
+      `${g.by ? `Linked by ${g.by}. ` : ""}${g.messages ? `${many(g.messages, "message")} read, the last one on ${day(g.lastAt)} at ${time(g.lastAt)}.` : "Waiting for the first message in the group."}`,
+      g.canRemove && twice("Disconnect", "Tap again to delete what came from it", (pressed) => busy(pressed, "Disconnecting…", async () => {
         await api(here(`telegram/${g.id}`), { method: "DELETE" });
         playing?.pause();
         await refresh();
         renderConnect();
         return "Disconnected, and everything from that group was deleted.";
       }))));
-      return node;
-    })));
   }
-  if (me.telegram) panel.append(button("Connect a Telegram group", (pressed) => busy(pressed, "Getting a link…", async () => {
+  if (me.telegram) panel.append(button(state.groups.length ? "Connect another group" : "Connect a Telegram group", (pressed) => busy(pressed, "Getting a link…", async () => {
     const { url } = await (await post(here("telegram"))).json();
     pressed.replaceWith(el("a", { className: "wide plain", href: url, target: "_blank", rel: "noopener", textContent: "Open Telegram and choose the group" }),
-      el("p", { className: "soft", textContent: "This link works once, for 15 minutes." }));
-  }), "wide"));
+      el("p", { className: "soft", textContent: "This link works once, for 15 minutes. When you come back, this page shows the group by itself." }));
+  }), state.groups.length ? "quiet" : "wide"));
   else panel.append(notHere("Telegram"));
   return panel;
 }
@@ -836,13 +845,12 @@ function instagram() {
   if (!me.instagram) { panel.append(notHere("Instagram")); return panel; }
   panel.append(el("p", { className: "soft", textContent: "For now it only works for accounts we've added as testers." }));
   if (state.instagram) {
-    panel.append(el("p", { textContent: "✓ Your account is connected." }), twice("Unlink", "Tap again to unlink", (pressed) => busy(pressed, "Unlinking…", async () => {
+    panel.append(linkedTo("Your Instagram is connected", `Send reels to @${me.instagram}.`, twice("Unlink", "Tap again to unlink", (pressed) => busy(pressed, "Unlinking…", async () => {
       await api(here("instagram"), { method: "DELETE" });
       await refresh();
       renderConnect();
       return "Unlinked.";
-    })));
-    panel.lastChild.className = "quiet";
+    }))));
   } else {
     panel.append(button("Connect Instagram", (pressed) => busy(pressed, "Getting a code…", async () => {
       const { code, account } = await (await post(here("instagram"))).json();
@@ -867,7 +875,7 @@ function renderConnect() {
   const tabs = el("div", { className: "apps" }, ...Object.entries(APPS).map(([name, { linked }]) => {
     const status = linked() ? "linked" : "not linked";
     const node = button("", () => { app = name; $("connect").querySelector(".body").scrollTop = 0; renderConnect(); $("connect").querySelector("[aria-current]").focus(); }, linked() ? "on" : "");
-    node.append(document.querySelector("[data-tab=connect] svg").cloneNode(true), name);
+    node.append(linkIcon(), name);
     node.title = node.ariaLabel = `${name}, ${status}`;
     if (name === app) node.setAttribute("aria-current", "true");
     return node;
@@ -1069,7 +1077,7 @@ function askFamily(join) {
 async function open(chosen, first = "home") {
   playing?.pause();
   family = chosen;
-  folk = null;
+  folk = state = null;
   last = "";
   files.forEach((loading) => loading.then(URL.revokeObjectURL, () => {}));
   files.clear();
@@ -1160,7 +1168,12 @@ if (new URLSearchParams(location.search).get("signin") === "failed") {
 } else {
   start().catch((error) => { askEmail(); say(error.message); });
 }
-setInterval(() => { if (family && !SAMPLE && !$("room").hidden && !document.hidden) refresh().catch(() => {}); }, 5_000);
+const look = () => { if (family && !SAMPLE && !$("room").hidden && !document.hidden) refresh().catch(() => {}); };
+setInterval(look, 5_000);
+// Phones freeze a page while another app is open, so look again as soon as someone comes back.
+document.addEventListener("visibilitychange", look);
+addEventListener("pageshow", look);
+addEventListener("focus", look);
 </script>
 </body>
 </html>
