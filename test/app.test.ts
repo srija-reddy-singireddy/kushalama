@@ -60,7 +60,6 @@ async function setup({ charging = true, documentStatus = "completed", news = [{ 
     }
     const body = JSON.parse(String(init.body));
     if (body.model === "gemma4") {
-      if (body.messages[0].content[1].image_url.url.endsWith(",CQ==")) return Response.json({}, { status: 400 });
       return Response.json({ choices: [{ finish_reason: "stop", message: { content: "A certificate." } }] });
     }
     const replies: Record<string, unknown> = {
@@ -1104,11 +1103,6 @@ test("news texted on WhatsApp goes into a call from the chat, and the spoken rep
   const { messages } = await chat();
   assert.deepEqual(messages.map((m: any) => [m.from, m.shown, m.source, m.voice, m.photo]), [
     ["Kavya", "I won!", "whatsapp", false, null], ["Kavya", "My certificate", "whatsapp", false, "image/jpeg"], ["Kavya", "I got a job.", "whatsapp", true, null], ["Kavya", "9876543210", "whatsapp", false, null]]);
-  files.set("blurry", new Uint8Array([9]));
-  assert.match((await text({ image: { id: "blurry", mime_type: "image/jpeg" } })).said[0]!, /couldn't open that photo/);
-  assert.match((await text({ image: { id: "gone", mime_type: "image/jpeg" } })).said[0]!, /couldn't open that photo/);
-  assert.match((await text({ audio: { id: "gone", mime_type: "audio/ogg" } })).said[0]!, /couldn't open that voice note/);
-  assert.deepEqual((await chat()).messages.slice(-3).map((m: any) => [m.text, m.voice, m.photo]), [["", false, "image/jpeg"], ["", false, null], ["", true, null]], "they still show on the website");
   assert.match((await text({ type: "unsupported", unsupported: {} })).said[0]!, /upload it at https:\/\/example\.test\/app/);
 
   const made = await text({ interactive: { button_reply: { id: "call" } } }, { answers: 2 });

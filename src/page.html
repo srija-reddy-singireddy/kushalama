@@ -611,9 +611,6 @@ function sift() {
     : (count ? `Showing ${count} of ${more ? "the newest " : ""}${many(listed.length, "message")}.` : "No messages match these filters.") + (more ? " Load older ones to look further back." : "");
 }
 
-/** WhatsApp doesn't let us answer yet, so what we couldn't open or read there is said here. */
-const notUnderstood = (m) => m.source === "whatsapp" && (!m.text || (m.photo && !m.text.includes("[Photo: ")));
-
 function renderMessages() {
   if (listedFor !== family.id) clearSifts();
   listedFor = family.id;
@@ -627,9 +624,8 @@ function renderMessages() {
     }
     if (m.voice) what.append(el("div", { className: "soft", textContent: "Voice note" }));
     if (m.shown) what.append(el("p", { translate: false, textContent: m.shown }));
-    if (notUnderstood(m)) what.append(el("p", { className: "soft", textContent: "We couldn't understand this photo or voice note. Type its news instead." }));
     return { message: m, node: line(Object.keys(COLUMNS), [el("strong", { textContent: m.from }), what, SOURCES[m.source] ?? "", el("span", { className: "when", textContent: `${day(m.at)}, ${time(m.at)}` }),
-      m.source === "whatsapp" && !m.text ? "" : m.status === "skipped" ? el("div", {}, el("span", { className: "soft", textContent: STATUS.skipped }), !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
+      m.status === "skipped" ? el("div", {}, el("span", { className: "soft", textContent: STATUS.skipped }), !SAMPLE && el("br"), !SAMPLE && button("Read this out", (pressed) => busy(pressed, "Saving…", async () => {
         await post(here(`messages/${m.id}/want`));
         playing?.pause();
         await refresh(true);

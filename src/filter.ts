@@ -222,8 +222,6 @@ function together(wanted: string[], items: Detail[], messages: Message[]): Array
 }
 
 async function sort(sarvam: Sarvam, { from, text, wanted }: Message): Promise<"news" | "held" | "skip"> {
-  // A photo or voice note we couldn't understand.
-  if (!text.trim()) return "skip";
   const { kind, sensitive } = await sarvam.classify<{
     kind: { choice: string; confidence: number; probabilities?: { news: number } };
     sensitive: { noul: number };
