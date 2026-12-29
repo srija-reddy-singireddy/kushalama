@@ -8,6 +8,7 @@ import { filterNews } from "./filter.ts";
 import { telegramBot } from "./groups.ts";
 import type { Instagram } from "./instagram.ts";
 import { newMessages } from "./incoming.ts";
+import { judgeDoor, MOST_JUDGES } from "./judges.ts";
 import { LANGUAGES } from "./languages.ts";
 import { logError } from "./log.ts";
 import { type CallLinks, type CallService, EMPTY_XML } from "./phone.ts";
@@ -41,6 +42,8 @@ export interface AppOptions {
   whatsappAnswers?: boolean;
   /** Whether the phone plan can record replies. Until then the page shows made-up examples, and says so. */
   repliesRecorded?: boolean;
+  /** Whether anyone may sign in as a hackathon judge, in accounts made only for that. */
+  judgeLogin?: boolean;
   /** A recording of the parts that can't be shown live yet. */
   demoVideo?: string;
   /** Leave out to run without taking payments. */
@@ -117,7 +120,7 @@ export interface App {
 }
 
 export function createApp(options: AppOptions): App {
-  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, whatsappAnswers = false, repliesRecorded = false, demoVideo, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
+  const { sarvam, store, auth, phone, telegram, instagram, whatsapp, whatsappAnswers = false, repliesRecorded = false, judgeLogin = false, demoVideo, payments, voiceFor, callRules, secret, publicUrl, limits, pages, assets, now = () => new Date() } = options;
   const origin = new URL(publicUrl).origin;
   const secure = origin.startsWith("https:");
 
@@ -187,6 +190,20 @@ export function createApp(options: AppOptions): App {
   const codeSent = { visitor: tries(10, 15), email: tries(5, 15), site: tries(60, 60) };
   const codeTried = { visitor: tries(30, 15), email: tries(8, 15) };
   const familyTried = tries(10, 60);
+  // Judges may all be in one room, behind one address.
+  const judgeTried = { visitor: tries(40, 15), site: tries(120, 15) };
+  const enterAsJudge = judgeDoor(auth, store);
+
+  async function judgeSignIn(request: Request, cookies: string[], visitor: string): Promise<Response> {
+    if (!judgeLogin) throw notFound();
+    judgeTried.visitor(visitor);
+    judgeTried.site("all");
+    const which = String((await request.formData()).get("judge") ?? "");
+    const session = which === "new" || /^[1-9]\d?$/.test(which) ? await enterAsJudge(which === "new" ? "new" : Number(which)) : null;
+    if (!session) throw new UserError("That judge account couldn't be opened. Choose one from the list.", 409);
+    cookies.push(...sessionCookies(session));
+    return Response.json({ ok: true });
+  }
 
   async function signIn(request: Request, action: string, cookies: string[], visitor: string): Promise<Response> {
     if (action === "out") {
@@ -406,6 +423,7 @@ export function createApp(options: AppOptions): App {
     }
     if (key === "POST delete") {
       ownerOnly(family);
+      if (await store.judgeNumber(user)) throw new UserError("Judge accounts can't be deleted.", 403);
       const typed = String((await request.formData()).get("name") ?? "").trim();
       if (typed !== family.name) throw new UserError("Type the family's name exactly as it's shown.");
       await store.deleteFamily(user, family.id);
@@ -777,6 +795,7 @@ export function createApp(options: AppOptions): App {
 
     // Browsers always say where a change came from, so other websites can't act for someone signed in here.
     if (request.method !== "GET" && request.headers.get("origin") !== origin) throw new UserError("Open the website and try again.", 403);
+    if (key === "POST /auth/judge") return judgeSignIn(request, cookies, visitor);
     const auths = /^POST \/auth\/(code|check|out)$/.exec(key);
     if (auths) return signIn(request, auths[1]!, cookies, visitor);
 
@@ -786,8 +805,10 @@ export function createApp(options: AppOptions): App {
     const person = await signedIn(request, cookies);
     const user = person?.id;
     if (key === "GET /api/me") {
+      const judge = user ? await store.judgeNumber(user) : null;
+      const judges = judgeLogin && !user ? await store.judges() : null;
       return Response.json({
-        signedIn: Boolean(user), account: person?.email ?? "", ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp), whatsappAnswers, repliesRecorded, demoVideo,
+        signedIn: Boolean(user), account: judge ? `Judge ${judge}` : person?.email ?? "", judge: Boolean(judge), judges, moreJudges: Boolean(judges && Math.max(0, ...judges) < MOST_JUDGES), ...(user ? { google: false, email: false } : await auth.ways()), canCall: Boolean(phone), charging: store.charging, canPay: store.charging && Boolean(payments), prices: PRICES, telegram: telegram?.username || null, instagram: instagram?.api.username ?? null, whatsapp: Boolean(whatsapp), whatsappAnswers, repliesRecorded, demoVideo,
         families: user ? await store.families(user) : [],
       });
     }
@@ -797,6 +818,8 @@ export function createApp(options: AppOptions): App {
       const form = await request.formData();
       const name = nameFrom(form, "name", "Add your name first.");
       if (form.has("code")) {
+        // Anyone can open a judge's account, so a real family must never be in one.
+        if (await store.judgeNumber(user)) throw new UserError("Judge accounts can't join another family, because anyone can open them.", 403);
         familyTried(user);
         const joined = await store.joinFamily(user, String(form.get("code")).slice(0, 40), name);
         if (!joined) throw new UserError("No family has that code. Check it with whoever sent it.", 404);

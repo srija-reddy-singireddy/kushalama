@@ -32,7 +32,7 @@ const VAULT = new Vault("a made-up key that is only for tests");
 const BASE = "https://example.test";
 
 /** The whole app with stand-ins for Sarvam and the phone service. */
-async function setup({ charging = true, documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211", "+919900000000"] } as CallRules, voiceFor = (() => ({ options: {}, speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]) })) as (familyId: string) => Voice } = {}) {
+async function setup({ charging = true, documentStatus = "completed", news = [{ id: "1", meaning: "Kavya won an award.", importance: 2, hold: false }], limits = { person: 10_000, site: 10_000 }, heard = { transcript: "చాలా సంతోషం", language_code: "te-IN" }, callRules = { perDay: 3, sitePerDay: 100, onlyTo: ["+919876543210", "+919876543211", "+919900000000"] } as CallRules, judgeLogin = true, voiceFor = (() => ({ options: {}, speak: async (_, __, language) => new Uint8Array([1, 2, language === "te-IN" ? 3 : 9]) })) as (familyId: string) => Voice } = {}) {
   // Noon in India, whenever the tests are run.
   const clock = { now: new Date(`${new Date().toISOString().slice(0, 10)}T06:30:00Z`) };
   const { db } = await localDatabase();
@@ -115,7 +115,7 @@ async function setup({ charging = true, documentStatus = "completed", news = [{ 
   }) as typeof fetch });
   const auth = new LocalAuth(db, (email, code) => codes.set(email, code));
   const app = createApp({
-    payments, telegram, instagram, whatsapp,
+    payments, telegram, instagram, whatsapp, judgeLogin,
     sarvam: new Sarvam({ apiKey: "test", fetch: sarvamFetch }),
     store: new Store(db, new LocalFiles(folder), VAULT, charging),
     auth,
@@ -1753,4 +1753,98 @@ test("the website says that WhatsApp can't answer, until it can", async () => {
   const { raw } = await setup();
   const me = await json(await raw("GET", "/api/me"));
   assert.deepEqual([me.whatsapp, me.whatsappAnswers, me.repliesRecorded], [true, false, false]);
+});
+
+test("a judge signs in with one press, and has a made-up family that is ready for a bulletin", async () => {
+  const { raw, dials } = await setup({ charging: false });
+  const enter = async (judge: string) => {
+    const res = await raw("POST", "/auth/judge", form({ judge }), { origin: BASE });
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    return { res, send: (method: string, path: string, body?: FormData) => raw(method, path, body, { origin: BASE, cookie }) };
+  };
+  const list = async () => (({ judges, moreJudges }) => ({ judges, moreJudges }))(await json(await raw("GET", "/api/me")));
+  assert.deepEqual(await list(), { judges: [], moreJudges: true });
+
+  // Two people pressing at the same moment are two different judges.
+  const both = await Promise.all([enter("new"), enter("new")]);
+  const seen = await Promise.all(both.map(async ({ send }) => json(await send("GET", "/api/me"))));
+  assert.deepEqual(seen.map((me) => [me.account, me.judge, me.judges, me.families.length]), [["Judge 1", true, null, 1], ["Judge 2", true, null, 1]]);
+  assert.notEqual(seen[0].families[0].id, seen[1].families[0].id);
+  assert.deepEqual(await list(), { judges: [1, 2], moreJudges: true });
+
+  const { send } = both[0]!, at = `/api/families/${seen[0].families[0].id}`;
+  const chat = await json(await send("GET", `${at}/chat`));
+  assert.deepEqual([chat.waiting, chat.callable], [5, []], "there is news to read out, and nobody to ring");
+  assert.equal((await send("POST", `${at}/bulletins`)).status, 201);
+  assert.equal((await json(await send("GET", `${at}/chat`))).bulletins[0].recordings.length, 1);
+  assert.equal(dials.length, 0);
+
+  // Choosing Judge 1 again opens the same account, not a fresh one.
+  const again = await json(await (await enter("1")).send("GET", "/api/me"));
+  assert.deepEqual([again.account, again.families.map((f: any) => f.id)], ["Judge 1", [seen[0].families[0].id]]);
+});
+
+test("the judge login never opens a real person's account, and can't delete or join a family", async () => {
+  const { raw, owner, db } = await setup();
+  const real = await owner("kavya@example.test");
+  const post = (judge: string, headers: Record<string, string> = { origin: BASE }) => raw("POST", "/auth/judge", form({ judge }), headers);
+  const [{ id: person }] = await db.system((query) => query<{ id: string }>("select id from auth.users where email = 'kavya@example.test'")) as [{ id: string }];
+  for (const judge of ["", "0", "1", "31", "-1", "01", "1.5", "kavya@example.test", person, real.id]) {
+    const res = await post(judge);
+    assert.deepEqual([res.status, res.headers.getSetCookie()], [409, []], judge);
+  }
+  assert.equal((await post("new", { origin: "https://evil.test" })).status, 403);
+
+  const res = await post("new");
+  const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const send = (method: string, path: string, body?: FormData) => raw(method, path, body, { origin: BASE, cookie });
+  const { families: [family] } = await json(await send("GET", "/api/me"));
+  assert.equal((await send("GET", `${real.at}/chat`)).status, 404);
+  assert.equal((await send("POST", `/api/families/${family.id}/delete`, form({ name: family.name }))).status, 403);
+  const { joinCode } = (await json(await real.send("GET", "/api/me"))).families[0];
+  assert.equal((await send("POST", "/api/families", form({ name: "Judge", code: joinCode }))).status, 403);
+  assert.equal((await json(await send("GET", "/api/me"))).families.length, 1);
+
+  // A number whose account isn't the one on the list is refused, whoever it belongs to.
+  await db.system((query) => query("update public.judges set user_id = $1 where number = 1", [person]));
+  const swapped = await post("1");
+  assert.deepEqual([swapped.status, swapped.headers.getSetCookie()], [500, []]);
+});
+
+test("there are 30 judges at most, and none at all while the setting is off", async () => {
+  const { raw, db } = await setup();
+  await db.system(async (query) => {
+    await query("insert into auth.users (email) select 'j' || n from generate_series(1, 29) n");
+    await query("insert into public.users (id) select id from auth.users");
+    await query("insert into public.judges (number, user_id) select row_number() over (), id from public.users");
+  });
+  const post = (app: typeof raw, judge = "new") => app("POST", "/auth/judge", form({ judge }), { origin: BASE });
+  assert.deepEqual((await Promise.all([post(raw), post(raw)])).map((r) => r.status), [200, 409]);
+  const { judges, moreJudges } = await json(await raw("GET", "/api/me"));
+  assert.deepEqual([judges.length, moreJudges], [30, false]);
+  assert.equal((await post(raw, "30")).status, 200, "the ones on the list still open");
+
+  const off = await setup({ judgeLogin: false });
+  assert.deepEqual([(await post(off.raw)).status, (await post(off.raw, "1")).status], [404, 404]);
+  assert.equal((await json(await off.raw("GET", "/api/me"))).judges, null);
+});
+
+test("Supabase is only asked for judges' accounts, with the secret key, and an account without our mark is refused", async () => {
+  const asked: Array<[string, string, any]> = [];
+  let mark: object = { judge: 3 };
+  const auth = new SupabaseAuth("https://x.test", "public", (async (url: string, init: RequestInit) => {
+    asked.push([new URL(url).pathname, (init.headers as Record<string, string>).apikey!, JSON.parse(String(init.body))]);
+    // The account is already there, from a try that didn't finish.
+    if (url.endsWith("/admin/users")) return Response.json({}, { status: 422 });
+    if (url.endsWith("/admin/generate_link")) return Response.json({ id: "u3", email: "judge-3@judges.invalid", app_metadata: mark, hashed_token: "once" });
+    return Response.json({ access_token: "a", refresh_token: "r", expires_in: 60 });
+  }) as typeof fetch, undefined, "secret");
+  assert.deepEqual(await auth.judge(3, true), { session: { access: "a", refresh: "r", lasts: 60 }, userId: "u3" });
+  assert.deepEqual(asked, [
+    ["/auth/v1/admin/users", "secret", { email: "judge-3@judges.invalid", email_confirm: true, app_metadata: { judge: 3 } }],
+    ["/auth/v1/admin/generate_link", "secret", { type: "magiclink", email: "judge-3@judges.invalid" }],
+    ["/auth/v1/verify", "public", { type: "magiclink", token_hash: "once" }],
+  ]);
+  for (mark of [{}, { judge: 4 }]) await assert.rejects(auth.judge(3, false), /isn't a judge/);
+  assert.equal(asked.filter(([path]) => path.endsWith("/verify")).length, 1, "a refused account is never signed in to");
 });

@@ -244,6 +244,21 @@ export class Store {
     await this.#db.system((query) => query("insert into public.users (id) values ($1) on conflict do nothing", [userId]));
   }
 
+  /** The hackathon judges so far. */
+  async judges(): Promise<number[]> {
+    return (await this.#db.system((query) => query<{ number: number }>("select number from public.judges order by number"))).map((j) => j.number);
+  }
+
+  async addJudge(number: number, userId: string): Promise<void> {
+    await this.#db.system((query) => query("insert into public.judges (number, user_id) values ($1, $2)", [number, userId]));
+  }
+
+  /** Null for everyone who isn't a judge. */
+  async judgeNumber(userId: string): Promise<number | null> {
+    const [judge] = await this.#db.system((query) => query<{ number: number }>("select number from public.judges where user_id = $1", [userId]));
+    return judge?.number ?? null;
+  }
+
   families(userId: string): Promise<Family[]> {
     return this.#db.as(userId, (query) => query<Family>(
       `select f.id, f.name, f.join_code as "joinCode", json_build_object('id', m.id, 'name', m.name, 'role', m.role) as me

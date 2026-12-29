@@ -41,7 +41,7 @@ const app = createApp({
   ...paymentsFromEnv(),
   sarvam: sarvamFromEnv(),
   store: new Store(db, files, vault, chargingFromEnv()),
-  auth: new SupabaseAuth(supabase, required("SUPABASE_PUBLISHABLE_KEY"), fetch, googleFromEnv()),
+  auth: new SupabaseAuth(supabase, required("SUPABASE_PUBLISHABLE_KEY"), fetch, googleFromEnv(), required("SUPABASE_SECRET_KEY")),
   ...(phone ? { phone } : {}),
   callRules: rules,
   voiceFor: voicesFromEnv(),

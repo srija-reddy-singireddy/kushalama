@@ -31,7 +31,12 @@ export interface Auth {
   ways(): Promise<Ways>;
   googleUrl(returnTo: string, challenge: string): string;
   finishGoogle(code: string, verifier: string, returnTo: string): Promise<Session | null>;
+  /** Signs in to a hackathon judge's account, and makes it first if it is new. It can't open anyone else's. */
+  judge(number: number, isNew: boolean): Promise<{ session: Session; userId: string }>;
 }
+
+/** No email can ever reach this address, so nobody else can sign up with it. */
+export const judgeEmail = (number: number) => `judge-${number}@judges.invalid`;
 
 export class AuthError extends Error {
   readonly status: number;
@@ -58,11 +63,13 @@ export class SupabaseAuth implements Auth {
   readonly #key: string;
   readonly #fetch: typeof fetch;
   readonly #client: GoogleClient | undefined;
+  readonly #secretKey: string;
   #ways: { on: Ways; until: number } | undefined;
 
-  /** With `client`, Google sends people straight back here, so its page shows our address and not Supabase's. */
-  constructor(url: string, publishableKey: string, fetchImpl: typeof fetch = fetch, client?: GoogleClient) {
+  /** With `client`, Google sends people straight back here, so its page shows our address and not Supabase's. `secretKey` is only for the judges' accounts. */
+  constructor(url: string, publishableKey: string, fetchImpl: typeof fetch = fetch, client?: GoogleClient, secretKey = "") {
     this.#client = client;
+    this.#secretKey = secretKey;
     this.#url = `${url}/auth/v1`;
     this.#key = publishableKey;
     this.#fetch = fetchImpl;
@@ -97,6 +104,33 @@ export class SupabaseAuth implements Auth {
 
   checkCode(email: string, code: string) {
     return this.#session("/verify", { type: "email", email, token: code });
+  }
+
+  #asAdmin(path: string, body: object): Promise<Response> {
+    return this.#fetch(`${this.#url}/admin${path}`, {
+      method: "POST",
+      headers: { apikey: this.#secretKey, authorization: `Bearer ${this.#secretKey}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+  }
+
+  /** There is no password. Supabase gives our server a token that works once, and it is used here straight away. */
+  async judge(number: number, isNew: boolean): Promise<{ session: Session; userId: string }> {
+    const email = judgeEmail(number);
+    if (isNew) {
+      const made = await this.#asAdmin("/users", { email, email_confirm: true, app_metadata: { judge: number } });
+      // 422 means it was made before, by a try that didn't finish.
+      if (!made.ok && made.status !== 422) throw new AuthError(made.status);
+    }
+    const res = await this.#asAdmin("/generate_link", { type: "magiclink", email });
+    if (!res.ok) throw new AuthError(res.status);
+    const account = (await res.json()) as { id: string; email?: string; app_metadata?: { judge?: number }; hashed_token: string };
+    // Only the secret key can write this mark, so an account without it isn't one of ours.
+    if (account.email !== email || account.app_metadata?.judge !== number) throw new Error("That isn't a judge's account");
+    const session = await this.#session("/verify", { type: "magiclink", token_hash: account.hashed_token });
+    if (!session) throw new Error("Supabase refused a judge's sign-in");
+    return { session, userId: account.id };
   }
 
   refresh(token: string) {

@@ -191,7 +191,7 @@
   .join .go { background:var(--night); border-color:var(--night); color:var(--day); }
   .join .go.line { background:none; color:var(--night); }
   .join .go:hover { background:var(--day); border-color:var(--day); color:var(--night); }
-  .now { max-width:44rem; padding:1rem 1.3rem; border:1.5px dashed var(--night); border-radius:16px; font-size:1rem; text-align:left; } .now p { margin:.3rem 0 0; max-width:none; }
+  .now { max-width:44rem; padding:1rem 1.3rem; border:1.5px dashed currentColor; border-radius:16px; font-size:1rem; text-align:left; } .now p { margin:.3rem 0 0; max-width:none; }
 
   @media (max-width:51.99rem) { .drift { max-width:9.5rem; font-size:.88rem; } .drift.a { left:-1.4rem; top:-2.2rem; } .drift.b { right:-1.4rem; top:43%; } .drift.c { left:-1.4rem; bottom:-1.6rem; } .scene { width:min(17rem, 82%); } }
   @media (max-width:30rem) { .bar .wrap { gap:.3rem; } .bar img { width:clamp(5.6rem, 28vw, 7.6rem); } .bar .in-link { margin-left:0; padding-inline:.8rem; font-size:.98rem; } }
@@ -244,6 +244,7 @@
       <h1><span>They can't read your messages.</span> <span class="second">They can still be part of your day.</span></h1>
       <p class="lead">Kushalama turns your family's news into a short phone call in a parent's or grandparent's own language. They can talk back, and you hear them.</p>
       <div class="acts"><a class="go" href="/app">Start your family</a><a class="go line" href="/sample">Try a sample family</a></div>
+      <aside class="now"><strong>Note to judges</strong><p><b>Best way to test: Telegram.</b> <span>It takes in news and answers you, both in a family group and one to one. WhatsApp takes in news too, but can't reply until Meta verifies the business.</span></p><p>In a group it says hello, then reads quietly. One to one, it answers your news.</p><p>Calls only ring phones on our test list, and spoken replies are made-up examples for now.</p></aside>
     </div>
     <div class="scene">
       <div class="drift a" aria-hidden="true">Meena won first prize in drawing!</div>
@@ -315,7 +316,7 @@
   <div class="wrap">
     <h2 class="rise">Built around their day, not yours</h2>
     <ul class="tiles">
-      <li class="big rise"><h3>Share it however your family already does</h3><ul class="ways"><li>Type it</li><li>Add a photo</li><li>Upload an exported chat</li><li>Voice note</li><li>Telegram group</li><li class="soon">Text us on WhatsApp</li></ul><p>The outlined one is coming soon.</p></li>
+      <li class="big rise"><h3>Share it however your family already does</h3><ul class="ways"><li>Type it</li><li>Add a photo</li><li>Upload an exported chat</li><li>Voice note</li><li>Telegram group</li><li class="soon">Text us on WhatsApp</li></ul><p>The outlined one takes news in, but can't reply yet.</p></li>
       <li class="dark rise" style="--i:1"><div class="clock" aria-hidden="true"><i></i><i></i></div><h3>Calls at their time</h3><p>After morning tea, or before the evening serial. Never between 9 at night and 9 in the morning.</p></li>
       <li class="rise"><img class="cert" src="/sample-certificate.png" alt="A made-up certificate for a drawing prize" loading="lazy"><h3>Photos they can hear</h3><p>It describes the picture, and reads the words on a certificate or invitation.</p></li>
       <li class="hot rise" style="--i:1"><h3>One family, many languages</h3><p>Ammamma hears it in Telugu and Dadi in Hindi. It's the same news, on the same day.</p></li>

@@ -29,9 +29,9 @@ Every feature has a label that says how far it has got.
 | WhatsApp chat upload       | **Working**      | Tried with sample chats, not yet with a real family's                  |
 | Phone calls                | **Working**      | A real phone has rung and played a bulletin. Test numbers only for now |
 | Telegram groups            | **Working**      | Reads a real group. Sending spoken replies back is not tried yet       |
+| Telegram, one to one       | **Working**      | Takes in news and answers, one to one. Tried by us with a real account |
 | Spoken replies             | Built            | Not tried on a real call yet                                           |
 | Voice notes                | Built            | Not tried with a real family's voice notes yet                         |
-| Telegram, one to one       | Built            | The bot can ask for news too. Not tried with a real person yet         |
 | Calls on chosen days       | Built            | Makes the bulletin and calls by itself. Not tried on a real call yet   |
 | Several families           | Built            | One person can have separate families, each with its own groups         |
 | Call now                   | Built            | One press makes the bulletin and rings, without waiting for the time   |
@@ -43,6 +43,32 @@ Every feature has a label that says how far it has got.
 **Spoken replies and voice notes have not been used for real yet.** Texting us on WhatsApp has only been tried with one number.
 
 ## For hackathon judges
+
+**Best way to test: Telegram.** It takes in news and answers you, both in a family group and one to one. WhatsApp takes in news too, but can't reply until Meta verifies the business.
+
+In a group, the bot says hello when it is connected, then reads quietly. One to one, it answers your news.
+
+**No Google account needed:** on the [sign-in page](https://kushalama.onrender.com/app), press "Hackathon judge login" and choose a judge or "+ New judge". It opens with a small made-up family, ready for "Make the bulletin". Anyone can open a judge account, so please don't add private details.
+
+Two limits for now:
+
+- **Calls only ring phones on our test list.** You can still make a bulletin and listen to it on the page.
+- **The spoken replies on the website are made-up examples,** and are labelled that way.
+
+### Test it on Telegram
+
+1. **Sign in with Google** at [kushalama.onrender.com/app](https://kushalama.onrender.com/app) and create a family.
+2. **Choose a language.** Under People, add a grandparent with the language you want to hear. If you skip this, the bulletin is in Telugu.
+3. **Connect Telegram.** Open Groups and platforms, then the Telegram tab. Each link works once, for 15 minutes.
+   - One to one: press "Chat with our bot", then "Open Telegram and press Start". In Telegram, press Start. The bot welcomes you.
+   - Family group: press "Connect a Telegram group", then "Open Telegram and choose the group". Pick a group and add the bot. It says hello in the group.
+4. **Share news.** Send a text, a photo or a voice note under 30 seconds, such as "Meena won first prize in drawing!" One to one, the bot answers "Got it". If you send several in a row, it answers once every ten minutes. Everything it reads shows up under Messages on the website.
+5. **Make the bulletin.** On the website, open Bulletins and press "Make the bulletin". It takes about a minute. One to one, you can press "Make the call now" under the bot's answer instead. That makes the bulletin too, and only rings phones on our test list.
+6. **Listen to it.** The new bulletin opens under Bulletins. Press play, and press "What it says" to read the words. Anything private waits there for you to decide.
+
+Send `/stop` to disconnect. In a group, that also deletes what the bot read there.
+
+### Other ways to look around
 
 You don't have to wait for the scheduled call.
 
@@ -56,7 +82,7 @@ Calls only ring phones on our own test list for now, from 9 AM to 9 PM India tim
 
 ## How it works
 
-1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(Texting is not switched on yet)_
+1. **The family shares news.** They send a message or a photo on the website, or one person uploads the family group's exported WhatsApp chat. The export is opened in the browser, so its photos and videos never leave the phone. They can also text Kushalama's own WhatsApp number, one to one, and send news, photos, voice notes or an exported chat there. _(It takes news in, but can't reply yet)_
 2. **Kushalama finds what matters.** Greetings, forwards and chores are skipped, and follow-ups are joined into one update. Illness, death and "don't tell her" wait for someone in the family to decide.
 3. **It writes a short script** in the listener's language, the way people talk at home. The script is translated back and compared with the original news, so that a changed name or number is caught.
 4. **It reads the script aloud,** slowly. Every bulletin starts by saying that a computer is speaking.
@@ -166,4 +192,4 @@ All the families, names and messages in this repo are made up.
 
 - Hear a real reply on a real call.
 - Ask native speakers to listen to every language, and to read the website in it.
-- Try WhatsApp messages and private Telegram chats with real accounts, and send a spoken reply back to a Telegram group.
+- Try photos and voice notes on WhatsApp with a real account, and send a spoken reply back to a Telegram group.

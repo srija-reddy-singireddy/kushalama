@@ -24,6 +24,7 @@ const app = createApp({
   callRules: { perDay: 0, sitePerDay: 0, onlyTo: [] },
   secret: "only for this computer",
   publicUrl,
+  judgeLogin: process.env.JUDGE_LOGIN === "yes",
   limits: dailyLimits(),
   pages: readPages(process.env.CONTACT_EMAIL),
   assets: readAssets(),

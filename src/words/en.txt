@@ -64,7 +64,7 @@ Upload an exported chat
 Voice note
 Telegram group
 Text us on WhatsApp
-The outlined one is coming soon.
+The outlined one takes news in, but can't reply yet.
 Calls at their time
 After morning tea, or before the evening serial. Never between 9 at night and 9 in the morning.
 Photos they can hear
@@ -490,6 +490,10 @@ My vision: they talk after the beep, and you get their voice, their words as tex
 {} talks on the call
 Their words, as text
 In English, for the family
+Best way to test: Telegram.
+It takes in news and answers you, both in a family group and one to one. WhatsApp takes in news too, but can't reply until Meta verifies the business.
+In a group it says hello, then reads quietly. One to one, it answers your news.
+Calls only ring phones on our test list, and spoken replies are made-up examples for now.
 The bot is real: it takes in your news and answers. Only the spoken replies here are made up, because recording a call needs a paid phone service, which wasn't possible during this hackathon.
 WhatsApp only lets a verified business send messages, and I couldn't get that during this hackathon. So this chat is a made-up example.
 You can still text us on WhatsApp, and your news is saved here.
@@ -855,3 +859,10 @@ Saturday
 Sunday
 Connect chat
 Upload chat
+Hackathon judge login
+Judge {#}
++ New judge
+Anyone can open a judge account, so please don't add private details.
+That judge account couldn't be opened. Choose one from the list.
+Judge accounts can't join another family, because anyone can open them.
+Judge accounts can't be deleted.

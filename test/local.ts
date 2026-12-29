@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import type { Auth, Session } from "../src/auth.ts";
+import { type Auth, judgeEmail, type Session } from "../src/auth.ts";
 import { Db, migrate, type Query } from "../src/db.ts";
 import type { Files } from "../src/files.ts";
 
@@ -76,9 +76,16 @@ export class LocalAuth implements Auth {
   async checkCode(email: string, code: string) {
     if (this.#codes.get(email) !== code) return null;
     this.#codes.delete(email);
+    return this.#session(await this.#account(email));
+  }
+  async #account(email: string): Promise<string> {
     const [user] = await this.#db.system((query) => query<{ id: string }>(
       "insert into auth.users (email) values ($1) on conflict (email) do update set email = excluded.email returning id", [email]));
-    return this.#session(user!.id);
+    return user!.id;
+  }
+  async judge(number: number) {
+    const userId = await this.#account(judgeEmail(number));
+    return { session: this.#session(userId), userId };
   }
   async refresh(token: string) {
     const id = this.#refresh.get(token);

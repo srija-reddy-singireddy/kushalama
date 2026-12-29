@@ -136,7 +136,7 @@
   @media (max-width:56rem) { .tourGo { width:30px; height:44px; padding:0; border:0; font-size:1.15rem; } .tourGo span { display:none; } .tourGo b { display:inline; } }
   /* Says plainly what is only an example, and why. */
   .judges { max-width:48rem; padding:.8rem 1rem .75rem; border:1px dashed var(--go); border-radius:12px; background:var(--tint); }
-  .judges strong { color:var(--deep); } .judges p { margin:.3rem 0 0; } .judges a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--deep); font-weight:600; }
+  .scrolls > .judges { margin-bottom:1rem; } .judges strong { color:var(--deep); } .judges p { margin:.3rem 0 0; } .judges a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--deep); font-weight:600; }
   .example { margin:.7rem 0 0; padding:.3rem 1rem .7rem; border:1px solid var(--line); border-radius:12px; background:var(--box); list-style:none; }
   .example li { padding:.45rem 0 0; } .example small { display:block; color:var(--soft); font-size:.88rem; } .example p { margin:.1rem 0 0; } .example .wave { color:var(--go); }
   @media (max-width:75rem) { .beside { grid-template-columns:minmax(0,1fr); } }
@@ -304,6 +304,12 @@
   .google:hover { transform:translateY(-2px); box-shadow:0 10px 24px #5b3a1426; }
   .google svg { flex:none; width:22px; height:22px; stroke:none; }
   .google span { padding-top:.2rem; }
+  .judgeIn { margin:-.4rem 0 1.2rem; }
+  .judgeIn > button { width:100%; min-height:48px; padding:.2rem 1.2rem 0; border:1.5px solid #857a68; border-radius:99px; background:none; color:inherit; font-weight:600; }
+  .judgeIn > button::after { content:"▾"; margin-left:.5rem; }
+  .judgeIn > button:hover, #judgeList button:hover { background:var(--holdbg); }
+  #judgeList { max-height:14rem; margin:.5rem 0; overflow-y:auto; border:1px solid #857a68; border-radius:14px; background:var(--box); }
+  #judgeList button { display:block; width:100%; min-height:var(--tap); padding:.35rem 1.2rem .2rem; border:0; background:none; color:inherit; text-align:left; }
   @media (min-width:56rem) { .corner { color:var(--ink); } #door { grid-template:minmax(0,1fr) / 1.15fr 1fr; } .hello { padding:4rem clamp(3rem, 6vw, 6rem); align-content:space-between; } .hello div { display:grid; gap:.6rem; } }
   @media (prefers-reduced-motion:reduce) { .hello i, .card { animation:none; } .google { transition:none; } }
   .card p { margin:0 0 1rem; } .card a { color:inherit; } .card p:last-of-type { margin-bottom:0; }
@@ -330,6 +336,13 @@
     <label class="byEmail">Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
     <button class="wide byEmail">Email me a code</button>
     <a class="google" id="google" href="/auth/google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg><span>Continue with Google</span></a>
+    <div class="judgeIn" id="judgeIn" hidden>
+      <button type="button" id="judgeOpen" aria-expanded="false" aria-controls="judgeMenu">Hackathon judge login</button>
+      <div id="judgeMenu" hidden>
+        <div id="judgeList"></div>
+        <p class="small">Anyone can open a judge account, so please don't add private details.</p>
+      </div>
+    </div>
     <p class="small"><a href="/privacy">Read exactly what we keep, and how to delete it</a><br><a href="/support">Get help</a></p>
     <p role="status"></p>
   </form>
@@ -1091,7 +1104,7 @@ function renderHome() {
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." }),
         ...(me.repliesRecorded ? [] : [judges("Recording a call needs a paid phone service, so it wasn't possible during this hackathon. These two replies are made-up examples.", VISION), ...GRANDMAS.map(exampleReply)])]));
-  parts.push(columns([...left, elders, platforms], [callNowBox(), latest, said].filter(Boolean)));
+  parts.push(columns([...left, elders, platforms], [!me.whatsappAnswers && judges(...TESTABLE()), callNowBox(), latest, said].filter(Boolean)));
   draw("home", heading("Overview", `Who hears the news in ${family.name}, and where it comes from.`,
     !SAMPLE && button("Share news", () => showTab("messages", "sharePart"), "quiet"), canMake() && button(makeLabel(), makeBulletin, autos().length ? "quiet" : "wide")), body(true, ...plans(), ...parts));
 }
@@ -1164,8 +1177,11 @@ const GRANDMAS = [
 ];
 const wave = (long) => el("span", { className: "wave", ariaHidden: "true" }, el("i"), long);
 const VISION = "My vision: they talk after the beep, and you get their voice, their words as text and an English translation, here and on WhatsApp or Telegram.";
-const judges = (...lines) => el("aside", { className: "judges" }, el("strong", { textContent: "Note to judges" }), ...lines.map((textContent) => el("p", { textContent })),
+const judges = (...lines) => el("aside", { className: "judges" }, el("strong", { textContent: "Note to judges" }), ...lines.map((line) => (typeof line === "string" ? el("p", { textContent: line }) : line)),
   me.demoVideo && el("a", { href: me.demoVideo, target: "_blank", rel: "noopener", textContent: "Watch the recorded video" }));
+
+/** What a judge can test for real, with the two limits beside it. */
+const TESTABLE = () => [el("p", {}, el("b", { textContent: "Best way to test: Telegram." }), " ", "It takes in news and answers you, both in a family group and one to one. WhatsApp takes in news too, but can't reply until Meta verifies the business."), "In a group it says hello, then reads quietly. One to one, it answers your news.", "Calls only ring phones on our test list, and spoken replies are made-up examples for now."];
 
 /** How a reply gets from the call to the family, step by step. */
 const exampleReply = ({ who, lang, said, english, long }) => el("ol", { className: "example" },
@@ -1185,7 +1201,7 @@ function vision(name) {
 }
 const beside = (name, ...parts) => el("div", { className: "beside" }, el("div", {}, ...parts, name === "Telegram"
     ? judges("The bot is real: it takes in your news and answers. Only the spoken replies here are made up, because recording a call needs a paid phone service, which wasn't possible during this hackathon.", VISION)
-    : judges("WhatsApp only lets a verified business send messages, and I couldn't get that during this hackathon. So this chat is a made-up example.", VISION, "You can still text us on WhatsApp, and your news is saved here.")), vision(name));
+    : judges("WhatsApp only lets a verified business send messages, and I couldn't get that during this hackathon. So this chat is a made-up example.", VISION, "You can still text us on WhatsApp, and your news is saved here.", ...TESTABLE())), vision(name));
 
 function whatsappChat() {
   const panel = el("section", { className: "part fields" }, el("h2", { textContent: "Text us on WhatsApp" }),
@@ -1508,10 +1524,10 @@ function account() {
   const others = families.filter((f) => f.id !== family.id);
   return el("section", { className: "part" },
     setting("Your name", `${family.me.name}, ${family.name}`),
-    me.account && setting("Email", me.account, !SAMPLE && button("Log out", signOut)),
-    !SAMPLE && setting("Password", "You sign in with Google, so there's no kushalama password to forget. You can change your Google one.", el("a", { href: "https://myaccount.google.com/signinoptions/password", target: "_blank", rel: "noopener", textContent: "Change it at Google" })),
+    me.account && setting(me.judge ? "Your account" : "Email", me.account, !SAMPLE && button("Log out", signOut)),
+    !SAMPLE && !me.judge && setting("Password", "You sign in with Google, so there's no kushalama password to forget. You can change your Google one.", el("a", { href: "https://myaccount.google.com/signinoptions/password", target: "_blank", rel: "noopener", textContent: "Change it at Google" })),
     ...others.map((f) => setting(f.name, "You're in this family too.", button("Open", () => open(f).catch((e) => say(e.message))))),
-    !SAMPLE && setting("Another family", "Start a new one, or join one with an invite code.", button("Create or join", () => { $("askFamily").reset(); askFamily(true); })),
+    !SAMPLE && !me.judge && setting("Another family", "Start a new one, or join one with an invite code.", button("Create or join", () => { $("askFamily").reset(); askFamily(true); })),
     setting("Help and privacy", "Ask us something, or read what we keep.", el("a", { href: "/support", textContent: "Get help" }), el("a", { href: "/privacy", textContent: "Privacy" })));
 }
 
@@ -1617,7 +1633,7 @@ function leaving() {
 const SECTIONS = { account: () => "Your account", plan: () => "Billing and plan", leave: () => (isOwner() ? "Delete family" : "Leave family") };
 let section = "account";
 function renderSettings() {
-  const tabs = el("div", { className: "apps" }, ...Object.entries(SECTIONS).map(([id, name]) => {
+  const tabs = el("div", { className: "apps" }, ...Object.entries(SECTIONS).filter(([id]) => id !== "leave" || !me.judge || !isOwner()).map(([id, name]) => {
     const node = button(name(), () => { openSection(id); $("settings").querySelector("[aria-current]").focus(); });
     if (id === section) node.setAttribute("aria-current", "true");
     return node;
@@ -1755,6 +1771,7 @@ function askFamily(join) {
   joining = join;
   $("familyTitle").textContent = join ? "Join your family" : families.length ? "Add another family" : "Create your family";
   $("back").hidden = !family;
+  $("swap").hidden = Boolean(me.judge);
   $("familyRow").hidden = join;
   $("codeRow").hidden = !join;
   $("askFamily").elements.family.required = !join;
@@ -1797,6 +1814,7 @@ async function start(prefer = localStorage.getItem("family")) {
   for (const part of document.querySelectorAll(".byEmail")) part.hidden = !me.email;
   document.querySelector("#mineOpen .signOut").hidden = SAMPLE;
   for (const who of document.querySelectorAll(".who")) who.textContent = who.title = me.account ?? "";
+  drawJudges();
   if (!me.signedIn) return askEmail();
   // An invite link carries the code after the #, which browsers never send to a server.
   const invited = sessionStorage.getItem("join");
@@ -1808,6 +1826,21 @@ async function start(prefer = localStorage.getItem("family")) {
   if (families.length === 0) return askFamily(false);
   await open(families.find((f) => f.id === prefer) ?? families[0]);
 }
+
+/** One press signs in, as a judge from the list or as the next new one. */
+function drawJudges() {
+  $("judgeIn").hidden = !me.judges;
+  const enter = (which, name) => el("button", { type: "button", textContent: name, onclick: (event) => busy(event.currentTarget, "Signing in…", async () => {
+    await post("/auth/judge", { judge: which });
+    await start();
+  }) });
+  $("judgeList").replaceChildren(...(me.judges ?? []).map((n) => enter(n, `Judge ${n}`)), ...(me.moreJudges ? [enter("new", "+ New judge")] : []));
+}
+$("judgeOpen").onclick = () => {
+  const open = $("judgeMenu").hidden;
+  $("judgeMenu").hidden = !open;
+  $("judgeOpen").setAttribute("aria-expanded", open);
+};
 
 $("askEmail").onsubmit = (event) => {
   event.preventDefault();
