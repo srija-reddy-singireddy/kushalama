@@ -868,3 +868,4 @@ Judge accounts can't join another family, because anyone can open them.
 Judge accounts can't be deleted.
 No one here has agreed to calls yet.
 In judge accounts, calls ring the developer's test phone, not the grandparent's. To hear the bulletin yourself, press play.
+We couldn't understand this photo or voice note. Type its news instead.

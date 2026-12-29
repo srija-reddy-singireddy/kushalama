@@ -38,29 +38,33 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
     return new Date(at);
   }
 
-  /** Saves a text, photo or voice note, and gives back a problem to tell them about, if there was one. */
+  /**
+   * Saves a text, photo or voice note, and gives back a problem to tell them about, if there was one. A photo or voice note
+   * we couldn't understand is saved without words, so the website can show that it came. Our answer may never arrive.
+   */
   async function save(person: WhatsAppSender, message: WhatsAppMessage, at: Date): Promise<string> {
     if (await store.hasMessage("whatsapp", message.id)) return "";
     const typed = (message.text?.body ?? message.image?.caption ?? "").trim().slice(0, 4000);
     const parts = typed ? [typed] : [];
     const shown = [...parts];
     let photo: { bytes: Uint8Array; type: string } | undefined;
-    let voice = false;
+    const voice = Boolean(message.audio);
     let problem = "";
     try {
       const sarvam = sarvamFor(person.userId);
       if (message.image) {
         const type = message.image.mime_type === "image/png" ? "image/png" : "image/jpeg";
         const file = await whatsapp.download(message.image, type === "image/png" ? "photo.png" : "photo.jpg", type, 9 * MB);
-        parts.push(`[Photo: ${await understandPhoto(sarvam, file, person.language)}]`);
         photo = { bytes: new Uint8Array(await file.arrayBuffer()), type };
+        parts.push(`[Photo: ${await understandPhoto(sarvam, file, person.language)}]`);
       }
       if (message.audio) {
         const type = (message.audio.mime_type ?? "audio/ogg").split(";")[0]!;
         const file = await whatsapp.download(message.audio, type === "audio/ogg" ? "note.ogg" : `note.${type.split("/")[1]}`, type, 16 * MB);
-        if (secondsOf(new Uint8Array(await file.arrayBuffer())) > MOST_SECONDS) return "That voice note is too long for me. Keep each one under 30 seconds, and send as many as you like.";
-        const text = await hearVoice(sarvam, file);
-        if (text) { parts.push(text); shown.push(text); voice = true; }
+        const tooLong = secondsOf(new Uint8Array(await file.arrayBuffer())) > MOST_SECONDS;
+        const text = tooLong ? "" : await hearVoice(sarvam, file);
+        if (text) { parts.push(text); shown.push(text); }
+        else if (tooLong) problem = "That voice note is too long for me. Keep each one under 30 seconds, and send as many as you like.";
         else problem = "I couldn't hear any words in that voice note. Try recording it again.";
       }
     } catch (error) {
@@ -68,7 +72,7 @@ export function whatsappBox(whatsapp: WhatsApp, store: Store, sarvamFor: (userId
       const what = message.image ? "photo" : "voice note";
       problem = `${error instanceof SpendingLimitError ? `That's all the ${what}s I can take today.` : `I couldn't open that ${what}.`} ${typed ? "I kept your words." : "You can type the news instead."}`;
     }
-    if (parts.length === 0) return problem;
+    if (parts.length === 0 && !message.image && !message.audio) return problem;
     await store.addWhatsAppMessage(person, {
       externalId: message.id, from: person.name, text: parts.join("\n").slice(0, 12_000), shown: shown.join("\n"), voice, at, ...(photo ? { photo } : {}),
     });
