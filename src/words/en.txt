@@ -92,12 +92,12 @@ A computer reads your messages, using Sarvam's language and voice services. We d
 Read exactly what we keep, and how to delete it
 Meet Team Kushalama
 It's a team of one.
-Designer, builder and first person to pick up
-Srija's phone was the first one Kushalama ever rang.
-Find Srija on GitHub
+Founder, Designer and Developer of Kushalama
+Find Srija on LinkedIn
 Who should hear your news first?
 Easy sign-on with your Google account. It won't take a minute.
-We're opening calls slowly. For now, they only reach phones on our own list.
+Calling any phone needs a paid phone service, so it wasn't possible during this hackathon. For now, calls only reach phones on our own list.
+My vision: every grandparent gets the call, on any phone, even a basic one.
 Your family's news, as a phone call in the language they grew up with.
 Sample family
 Get help
@@ -803,6 +803,20 @@ For now, we hold the key. Our server has to open your news to translate it and m
 No service is perfectly safe. If something goes wrong that affects you, we'll tell you.
 When this page changes
 We'll change the date at the top. If it's a big change to how your information is used, we'll tell you before it happens.
+# The tour
+Take a tour
+Step {#} of {#}
+Next
+Back
+Finish
+Skip the tour
+See who gets the calls, where the news comes from, and what's new.
+Add each grandparent here: their name, phone number, language, and when to call. Invite your family here too.
+Connect WhatsApp or Telegram, or upload your family's chat. This is where the news comes from.
+You can add news yourself too: type it, add a photo, or record a voice note.
+The news becomes a short bulletin in their language, and we call to read it out. Listen to it here, and decide on anything we weren't sure about.
+This is where their replies will show up: their voice, their words as text, and an English translation.
+Your account, your plan, and how to leave or delete everything.
 # Two together
 Linked by {}. {#} message[s] read, the last one on {} at {}.
 Linked by {}. Waiting for the first message in the group.

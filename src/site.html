@@ -191,7 +191,7 @@
   .join .go { background:var(--night); border-color:var(--night); color:var(--day); }
   .join .go.line { background:none; color:var(--night); }
   .join .go:hover { background:var(--day); border-color:var(--day); color:var(--night); }
-  .now { font-size:1rem; }
+  .now { max-width:44rem; padding:1rem 1.3rem; border:1.5px dashed var(--night); border-radius:16px; font-size:1rem; text-align:left; } .now p { margin:.3rem 0 0; max-width:none; }
 
   @media (max-width:51.99rem) { .drift { max-width:9.5rem; font-size:.88rem; } .drift.a { left:-1.4rem; top:-2.2rem; } .drift.b { right:-1.4rem; top:43%; } .drift.c { left:-1.4rem; bottom:-1.6rem; } .scene { width:min(17rem, 82%); } }
   @media (max-width:30rem) { .bar .wrap { gap:.3rem; } .bar img { width:clamp(5.6rem, 28vw, 7.6rem); } .bar .in-link { margin-left:0; padding-inline:.8rem; font-size:.98rem; } }
@@ -362,7 +362,7 @@
 <section class="team" id="team">
   <div class="wrap">
     <div><h2 class="rise">Meet Team Kushalama</h2><p class="lead rise">It's a team of one.</p></div>
-    <div class="me rise"><div class="face" aria-hidden="true">S</div><div><h3>Srija</h3><p class="job">Designer, builder and first person to pick up</p><p>Srija's phone was the first one Kushalama ever rang.</p><p><a href="https://github.com/srija-reddy-singireddy" rel="noopener">Find Srija on GitHub</a></p></div></div>
+    <div class="me rise"><div class="face" aria-hidden="true">S</div><div><h3 translate="no">Srija Reddy Singireddy</h3><p class="job">Founder, Designer and Developer of Kushalama</p><p><a href="https://www.linkedin.com/in/srija-reddy-singireddy-2a540520a/" target="_blank" rel="noopener">Find Srija on LinkedIn</a></p></div></div>
   </div>
 </section>
 
@@ -371,7 +371,7 @@
     <h2 class="rise">Who should hear your news first?</h2>
     <p class="lead rise">Easy sign-on with your Google account. It won't take a minute.</p>
     <div class="acts rise"><a class="go" href="/app">Start your family</a><a class="go line" href="/sample">Try a sample family</a></div>
-    <p class="now rise">We're opening calls slowly. For now, they only reach phones on our own list.</p>
+    <aside class="now rise"><strong>Note to judges</strong><p>Calling any phone needs a paid phone service, so it wasn't possible during this hackathon. For now, calls only reach phones on our own list.</p><p>My vision: every grandparent gets the call, on any phone, even a basic one.</p></aside>
   </div>
 </section>
 </main>

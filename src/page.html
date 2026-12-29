@@ -67,7 +67,7 @@
   .view > .body { flex:1; }
   .view > .body > :last-child { margin-bottom:0; }
   .sample { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem 1rem; margin-bottom:1.5rem; padding:.7rem 1rem; border-radius:10px; background:var(--holdbg); }
-  .sample a { font-weight:700; color:inherit; }
+  .sample :is(a, button) { padding:0; border:0; background:none; font-weight:700; color:inherit; text-decoration:underline; }
   #status { position:fixed; z-index:5; left:50%; bottom:1.5rem; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 2rem); border-radius:10px; background:var(--ink); color:var(--page); box-shadow:0 6px 24px #0003; }
   #status:not(:empty) { padding:.75rem 1.2rem .65rem; }
 
@@ -124,6 +124,16 @@
   .vision.telegram { --wall:#dfe8ef; --us:#e1fed0; } .vision.telegram header { background:#2f6ea5; }
   :root[data-theme=dark] .vision.telegram { --wall:#0e1621; --them:#182533; --us:#2b5278; } :root[data-theme=dark] .vision.telegram header { background:#17212b; }
   .wave i { animation:speak 1.1s ease-in-out infinite alternate; } @keyframes speak { from { transform:scaleY(.55); } }
+  /* The tour: the page goes dim except for the part being explained. */
+  .tourGo { flex:none; min-height:var(--tap); margin-left:auto; padding:0 .9rem; border:1px solid var(--line); border-radius:99px; background:none; font-weight:600; }
+  .tourGo:hover { border-color:var(--deep); } .top.top .tourGo ~ * { margin-left:0; } .tourGo b { display:none; }
+  #tour { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; overflow:hidden; background:none; color:var(--ink); } #tour::backdrop { background:none; }
+  .spot { position:absolute; border:2px solid var(--go); border-radius:14px; box-shadow:0 0 0 200vmax #000a; pointer-events:none; }
+  .tip { position:absolute; width:min(23rem, calc(100vw - 1.5rem)); padding:1rem 1.2rem; border-radius:14px; background:var(--card); box-shadow:0 12px 40px #0006; }
+  .tip h2 { margin:.1rem 0 .3rem; font-size:1.2rem; } .tip p { margin:0; } .tip small { color:var(--soft); }
+  .tip div { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.9rem; } .tip button { min-height:var(--tap); padding:0 1rem; border:1px solid var(--line); border-radius:10px; background:none; font-weight:600; }
+  .tip .on { border-color:var(--go); background:var(--go); color:var(--night); } .tip .skip { margin-right:auto; padding:0; border:0; color:var(--soft); text-decoration:underline; }
+  @media (max-width:56rem) { .tourGo { width:30px; height:44px; padding:0; border:0; font-size:1.15rem; } .tourGo span { display:none; } .tourGo b { display:inline; } }
   /* Says plainly what is only an example, and why. */
   .judges { max-width:48rem; padding:.8rem 1rem .75rem; border:1px dashed var(--go); border-radius:12px; background:var(--tint); }
   .judges strong { color:var(--deep); } .judges p { margin:.3rem 0 0; } .judges a { display:inline-flex; align-items:center; min-height:var(--tap); color:var(--deep); font-weight:600; }
@@ -353,6 +363,7 @@
     <button id="menu" type="button" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <a class="logo" href="/"><img class="on-light" src="/wordmark.svg" alt="kushalama home"><img class="on-dark" src="/wordmark-on-dark.svg" alt="kushalama home"></a>
     <nav class="where" aria-label="Breadcrumb"><div class="which" id="which"></div><div class="crumbs" id="crumbs"></div></nav>
+    <button class="tourGo" type="button" aria-label="Take a tour" title="Take a tour"><span>Take a tour</span><b aria-hidden="true">?</b></button>
     <button class="theme" type="button" aria-label="Dark mode" title="Dark mode"></button>
   </header>
   <div id="shade"></div>
@@ -372,7 +383,7 @@
     <button type="button" class="signOut">Log out</button>
   </div>
   <main class="page">
-    <div class="sample" id="sampleEnd" hidden>This is a made-up family, so you can look around. <a href="/app">Start your own</a></div>
+    <div class="sample" id="sampleEnd" hidden>This is a made-up family, so you can look around. <a href="/app">Start your own</a> <button class="tourLink" type="button">Take a tour</button></div>
     <div class="view" id="home"></div>
     <div class="view" id="folk" hidden></div>
     <div class="view" id="connect" hidden></div>
@@ -398,6 +409,7 @@
   </main>
   <div id="status" role="status"></div>
 </div>
+<dialog id="tour" aria-labelledby="tourTitle"><div class="spot"></div><div class="tip"></div></dialog>
 <template id="bot-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7V3.5M2.5 13v3M21.5 13v3M9 13v1.5M15 13v1.5"/><rect x="5" y="7" width="14" height="12" rx="3.5"/></svg></template>
 <script type="module">
 const $ = (id) => document.getElementById(id);
@@ -1074,7 +1086,7 @@ function renderHome() {
   const latest = el("section", { className: "panel" }, titled("Latest bulletin", b && button("See all", () => showTab("news"), "link")),
     ...(b ? [el("p", { className: "soft", textContent: `${day(b.at)}, ${time(b.at)}. ${many(b.news.filter((n) => n.status === "read").length, "piece")} of news read out.` }), ...b.recordings.flatMap((r) => recording(r, b)), callButtons(b)]
       : [el("p", { className: "soft", textContent: "Nothing made yet." })]));
-  const said = el("section", { className: "panel" }, titled("Latest reply"),
+  const said = el("section", { className: "panel latestReply" }, titled("Latest reply"),
     ...(reply ? [el("p", { className: "soft", textContent: `${replyTitle(reply)}${SAMPLE ? " (made up)" : ""}, ${day(reply.at)}` }), player(here(`replies/${reply.id}/audio`), "the reply"),
       reply.text && el("p", { lang: reply.language, textContent: reply.text }), reply.english && el("p", { className: "soft", textContent: `Automatic English translation: ${reply.english}` })]
       : [el("p", { className: "soft", textContent: "When a grandparent talks back, you'll hear it here." }),
@@ -1680,6 +1692,55 @@ function showTab(name, which) {
   crumbs();
 }
 document.querySelector(".side").onclick = (event) => { const b = event.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
+
+/** The tour: one stop per page, each on the first of its places that is showing. */
+const TOUR = [
+  ["home", , "Overview", "See who gets the calls, where the news comes from, and what's new.", "#home .stats"],
+  ["folk", , "People", "Add each grandparent here: their name, phone number, language, and when to call. Invite your family here too.", "#folk .body > *, #folk .scrolls > *"],
+  ["connect", , "Groups and platforms", "Connect WhatsApp or Telegram, or upload your family's chat. This is where the news comes from.", "#connect .apps"],
+  ["messages", "sharePart", "Share news", "You can add news yourself too: type it, add a photo, or record a voice note.", "#send"],
+  ["news", , "Bulletins", "The news becomes a short bulletin in their language, and we call to read it out. Listen to it here, and decide on anything we weren't sure about.", "#news .open, #news .list, #news .head"],
+  ["home", , "Latest reply", "This is where their replies will show up: their voice, their words as text, and an English translation.", "#home .latestReply"],
+  ["settings", , "Settings", "Your account, your plan, and how to leave or delete everything.", "#settings .apps"],
+];
+let stop = 0, following = 0;
+const tourSpot = () => TOUR[stop][4].split(", ").flatMap((places) => [...document.querySelectorAll(places)]).find((node) => node.getBoundingClientRect().height);
+/** Puts the light on the part being explained, and the words beside it, where there is room. */
+function aim() {
+  const at = tourSpot()?.getBoundingClientRect(), tip = document.querySelector(".tip"), spot = document.querySelector(".spot"), gap = 12;
+  if (!at) return;
+  const top = Math.max(at.top - 6, 4), left = Math.max(at.left - 6, 4), right = Math.min(at.right + 6, innerWidth - 4);
+  // A tall part is lit only as far as leaves room for the words.
+  const most = innerHeight - tip.offsetHeight - 2 * gap, beside = left - tip.offsetWidth - gap > 0;
+  const bottom = Math.min(at.bottom + 6, innerHeight - 4, beside ? Infinity : Math.max(top + 60, most));
+  Object.assign(spot.style, { top: `${top}px`, left: `${left}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+  const under = bottom + gap + tip.offsetHeight < innerHeight, over = top - gap - tip.offsetHeight > 0;
+  const y = under ? bottom + gap : over ? top - gap - tip.offsetHeight : beside ? top : innerHeight - tip.offsetHeight - gap;
+  const x = !under && !over && beside ? left - tip.offsetWidth - gap : left;
+  Object.assign(tip.style, { top: `${Math.max(gap, Math.min(y, innerHeight - tip.offsetHeight - gap))}px`, left: `${Math.max(gap, Math.min(x, innerWidth - tip.offsetWidth - gap))}px` });
+}
+function tourTo(n) {
+  if (n === TOUR.length) return $("tour").close();
+  stop = n;
+  const [name, part, title, text] = TOUR[n], next = button(n === TOUR.length - 1 ? "Finish" : "Next", () => tourTo(n + 1), "on");
+  showTab(name, part);
+  document.querySelector(".tip").replaceChildren(el("small", { textContent: `Step ${n + 1} of ${TOUR.length}` }), el("h2", { id: "tourTitle", textContent: title }), el("p", { textContent: text }),
+    el("div", {}, button("Skip the tour", () => $("tour").close(), "skip"), n > 0 && button("Back", () => tourTo(n - 1)), next));
+  next.focus();
+  // Pages load, and are drawn again while they're open, so keep finding the part.
+  clearInterval(following);
+  let seen = false;
+  const follow = () => { const node = tourSpot(); if (node && !seen) { seen = true; node.scrollIntoView({ block: node.offsetHeight > innerHeight / 2 ? "start" : "center" }); } aim(); };
+  follow();
+  following = setInterval(follow, 150);
+}
+function startTour() {
+  playing?.pause();
+  $("tour").showModal();
+  tourTo(0);
+}
+$("tour").onclose = () => { clearInterval(following); showTab("home"); document.querySelector(".tourGo").focus(); };
+for (const go of document.querySelectorAll(".tourGo, .tourLink")) go.onclick = startTour;
 
 // Which screen is showing: one of the forms, or the family's dashboard.
 function show(form) {
