@@ -8,7 +8,7 @@ import { filterNews } from "./filter.ts";
 import { telegramBot } from "./groups.ts";
 import type { Instagram } from "./instagram.ts";
 import { newMessages } from "./incoming.ts";
-import { judgeDoor, MOST_JUDGES } from "./judges.ts";
+import { judgeDoor, madeUpListener, MOST_JUDGES } from "./judges.ts";
 import { LANGUAGES } from "./languages.ts";
 import { logError } from "./log.ts";
 import { type CallLinks, type CallService, EMPTY_XML } from "./phone.ts";
@@ -414,6 +414,12 @@ export function createApp(options: AppOptions): App {
     if (family.me.role !== "owner") throw new UserError("Only the person who created the family can do that.", 403);
   };
 
+  /** What someone typed about a grandparent, or the made-up kind if a judge typed it. */
+  const listenerIn = async (request: Request, family: Family) => {
+    const details = listenerFrom(await request.formData());
+    return (await store.isJudgeFamily(family.id)) ? madeUpListener(details) : details;
+  };
+
   async function managePeople(request: Request, user: string, family: Family, rest: string): Promise<Response | null> {
     const key = `${request.method} ${rest}`;
     if (key === "GET people") return Response.json(await store.people(user, family.id));
@@ -431,14 +437,14 @@ export function createApp(options: AppOptions): App {
     }
     if (key === "POST listeners") {
       ownerOnly(family);
-      await store.saveListener(user, family.id, listenerFrom(await request.formData()));
+      await store.saveListener(user, family.id, await listenerIn(request, family));
       return Response.json({ ok: true }, { status: 201 });
     }
     const [, method, kind, id = ""] = new RegExp(`^(POST|DELETE) (listeners|members)/(${ID})$`).exec(key) ?? [];
     if (kind === "listeners") {
       ownerOnly(family);
       const done = method === "POST"
-        ? await store.saveListener(user, family.id, listenerFrom(await request.formData()), id)
+        ? await store.saveListener(user, family.id, await listenerIn(request, family), id)
         : await store.removeListener(user, family.id, id);
       if (!done) throw notFound();
       return Response.json({ ok: true });
@@ -707,12 +713,12 @@ export function createApp(options: AppOptions): App {
     const { bulletins, callable } = await store.chat(userId, familyId);
     const { news, recordings } = bulletins.find((b) => b.id === id)!;
     const held = news.filter((n) => n.status === "held").length;
-    const told = [];
+    const told = [], toDeveloper = await store.isJudgeFamily(familyId);
     if (recordings.length === 0) told.push("There was nothing to read out this time.");
     else if (!phone) told.push(`The bulletin is ready, but calling isn't switched on yet. Listen to it at ${publicUrl}/app`);
     else if (callable.length === 0) told.push(`The bulletin is ready, but nobody has agreed to be called yet. Listen to it at ${publicUrl}/app`);
     else for (const { id: listenerId, name } of callable) {
-      told.push(await orTell(placeCall(userId, familyId, id, listenerId, true).then(() => `Calling ${name} now. If they talk back, I'll send you their reply.`))
+      told.push(await orTell(placeCall(userId, familyId, id, listenerId, true).then(() => toDeveloper ? `Calling the developer's test phone now, not ${name}'s. Listen to it yourself at ${publicUrl}/app` : `Calling ${name} now. If they talk back, I'll send you their reply.`))
         .then((said) => (said.startsWith("Calling ") ? said : `${name}: ${said}`)));
     }
     if (held > 0) told.push(`${held === 1 ? "One thing was" : `${held} things were`} left out for someone to decide on first. Open ${publicUrl}/app`);
@@ -836,6 +842,10 @@ export function createApp(options: AppOptions): App {
     const get = request.method === "GET";
     if (get && rest === "chat") {
       const chat = await store.chat(user, family.id);
+      if (await store.isJudgeFamily(family.id)) {
+        const rings = Boolean(callRules.judgesTo && callRules.onlyTo.includes(callRules.judgesTo));
+        return Response.json({ ...chat, toDeveloper: true, callable: rings ? chat.callable.map(({ phone, ...l }) => ({ ...l, rings, openNow: !isQuiet(now()) })) : [] });
+      }
       // For now only some phones are rung, and the page has to say so rather than promise a call.
       return Response.json({ ...chat, callable: chat.callable.map(({ phone, ...l }) => ({ ...l, rings: callRules.onlyTo.includes(phone), openNow: !isQuiet(now()) || Boolean(callRules.anytime?.includes(phone)) })) });
     }

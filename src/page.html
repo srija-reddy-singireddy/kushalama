@@ -811,6 +811,7 @@ function nextCalls() {
 /** What happens next without anyone pressing anything, or why nothing will. */
 function plans(short = false) {
   if (SAMPLE || !canCall || !state.callable.length) return [];
+  if (state.toDeveloper) return [el("p", { className: "next", textContent: TO_DEVELOPER })];
   const next = nextCalls(), byHand = state.callable.filter((l) => !l.autoCall), out = state.callable.filter((l) => l.autoCall && !l.rings);
   const names = (list) => list.map((l) => l.name).join(" and ");
   return [
@@ -957,11 +958,11 @@ const callNow = (l) => (pressed) => busy(pressed, canMake() ? "Making the bullet
   await post(here(`bulletins/${b.id}/call`), { listener: l.id });
   const same = b !== state.bulletins[0] || !fresh;
   await refresh(true);
-  return `${l.name}'s phone should ring in a few seconds.${same ? " There was no new news, so it reads the last bulletin." : ""}`;
+  return `${ringing(l)}${same ? " There was no new news, so it reads the last bulletin." : ""}`;
 });
 /** For anyone who can't wait for the scheduled call, such as a hackathon judge. */
 function callNowBox() {
-  if (SAMPLE || !canCall) return;
+  if (SAMPLE || !canCall || (state.toDeveloper && !state.callable.length)) return;
   const ready = state.callable.filter((l) => l.rings), open = ready.filter((l) => l.openNow);
   return el("section", { className: "panel" }, titled("Can't wait for the scheduled call?", el("span", { className: "tag", textContent: "For hackathon judges" })),
     el("p", { textContent: "Call now instead. If there's new news, this makes the bulletin first, then the phone rings." }),
@@ -969,13 +970,20 @@ function callNowBox() {
     ready.length > open.length && el("p", { className: "soft", textContent: `${ready.filter((l) => !l.openNow).map((l) => l.name).join(" and ")} can be called from 9 AM to 9 PM, India time.` }),
     !ready.length && el("p", { className: "soft", textContent: "Calls only ring phones on our own test list for now, and nobody here is on it yet. To hear one on your own phone, add yourself under People, then send us your number from Settings, under Support." }));
 }
+const TO_DEVELOPER = "In judge accounts, calls ring the developer's test phone, not the grandparent's. To hear the bulletin yourself, press play.";
+/** What to say once a phone is ringing. */
+const ringing = (l) => state.toDeveloper ? TO_DEVELOPER : `${l.name}'s phone should ring in a few seconds.`;
+/** Why there is no Call button, and where to change that. */
+const notCallable = () => state.toDeveloper ? [] : folk?.listeners.length && !folk.listeners.some((l) => l.agreed)
+  ? [el("span", { className: "soft", textContent: "No one here has agreed to calls yet." }), button(isOwner() ? "Manage" : "See all", () => showTab("folk"))]
+  : [button("Add someone to call", () => showTab("folk"))];
 function callButtons(b, who) {
   const reached = canCall && b.recordings.length ? state.callable.filter((l) => reaches(b, l) && (!who || l.id === who.id)) : [];
   return el("div", { className: "pair" }, ...reached.map((l) => button(`Call ${l.name}${b.calls.some((c) => c.listenerId === l.id) ? " again" : ""}`, (pressed) => busy(pressed, "Placing the call…", async () => {
       await post(here(`bulletins/${b.id}/call`), { listener: l.id });
       await refresh(true);
-      return `${l.name}'s phone should ring in a few seconds.`;
-    }), "yes")), canCall && b.recordings.length > 0 && !state.callable.length && button("Add someone to call", () => showTab("folk")));
+      return ringing(l);
+    }), "yes")), ...(canCall && b.recordings.length > 0 && !state.callable.length ? notCallable() : []));
 }
 /** A row for each grandparent: their language, whether they were called, and a button to call them. */
 function whoHeard(b, all) {
@@ -1416,7 +1424,7 @@ function listenerForm(l) {
   const language = el("select", { name: "language" }, ...Object.entries(LANGUAGES).map(([code, name]) => el("option", { value: code, textContent: name })));
   // Someone reading this in Tamil most likely wants calls in Tamil.
   language.value = l?.language ?? { en: "te-IN", or: "od-IN" }[wordsLanguage()] ?? `${wordsLanguage()}-IN`;
-  const phone = field("Phone number", { name: "phone", type: "tel", autocomplete: "off", placeholder: "98765 43210", value: l?.phone ?? "" });
+  const phone = field("Phone number", { name: "phone", type: "tel", autocomplete: "off", placeholder: "98765 43210", value: l?.phone ?? (me.judge ? "+910000000000" : "") });
   const agreed = el("input", { type: "checkbox", name: "agreed", value: "yes", checked: l?.agreed ?? false });
   // A new number may be someone else's phone, so the yes has to be given again.
   phone.querySelector("input").oninput = () => { agreed.checked = false; };
@@ -1442,6 +1450,11 @@ function listenerForm(l) {
     const { total } = estimate([...folk.listeners.filter((x) => x.id !== l?.id), { autoCall: callDays.length > 0, callDays, checkIn: checkIn.checked, agreed: agreed.checked, language: language.value }]);
     cost.textContent = `${me.charging ? "" : "Free during the hackathon. "}${me.charging ? "All" : "Later, all"} your family's calls would be about ${rupees(total)} a month, with news ${many(newsDays, "day")} a week.`;
   };
+  // A judge only chooses a name and a language, because no call goes to the grandparent.
+  if (me.judge) {
+    for (const part of form.querySelectorAll("[name=phone], [name=callTime], [name=day], [name=checkIn], [name=agreed]")) (part.closest("fieldset") ?? part.closest("label")).hidden = true;
+    cost.hidden = true;
+  }
   form.addEventListener("input", work);
   work();
   form.onsubmit = (event) => {
@@ -1467,12 +1480,12 @@ function renderFolk(editing) {
     const panel = el("section", { className: "panel" }, el("h3", { textContent: l.name }),
       el("p", { textContent: `${l.phone}, ${LANGUAGES[l.language] ?? l.language}, around ${clockTime(l.callTime)}` }),
       el("p", { textContent: l.autoCall ? `Called by itself ${l.callDays.length === 7 ? "" : "on "}${daysOf(l)}${l.checkIn ? ", with a check-in when there's no news" : ""}` : "Only called by hand" }),
-      el("p", { textContent: l.agreed ? "✓ Agreed to be called" : "Hasn't agreed yet, so won't be called" }));
+      !me.judge && el("p", { textContent: l.agreed ? "✓ Agreed to be called" : "Hasn't agreed yet, so won't be called" }));
     if (isOwner()) panel.append(el("div", { className: "pair" }, button("Change", () => renderFolk(l.id)), twice("Remove", `Tap again to remove ${l.name}`, remove(`listeners/${l.id}`))));
     return panel;
   });
   const parts = [el("h2", { textContent: "Grandparents" }),
-    el("p", { textContent: `${canCall ? "For now, calls only reach phones on our own list, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
+    el("p", { textContent: me.judge ? TO_DEVELOPER : `${canCall ? "For now, calls only reach phones on our own list, from 9 AM to 9 PM India time." : "You can add people now. Nobody is called yet."} Each new bulletin is made in every language they speak.` }), ...listeners].filter(Boolean);
   if (editing === "new") parts.push(listenerForm());
   else if (isOwner()) parts.push(button("Add a grandparent", () => renderFolk("new"), "wide"));
   else if (!listeners.length) parts.push(el("p", { textContent: "The person who created the family can add them." }));

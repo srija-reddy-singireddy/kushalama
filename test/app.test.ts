@@ -1774,7 +1774,7 @@ test("a judge signs in with one press, and has a made-up family that is ready fo
 
   const { send } = both[0]!, at = `/api/families/${seen[0].families[0].id}`;
   const chat = await json(await send("GET", `${at}/chat`));
-  assert.deepEqual([chat.waiting, chat.callable], [5, []], "there is news to read out, and nobody to ring");
+  assert.deepEqual([chat.waiting, chat.callable], [5, []], "nobody can be rung until the developer's phone is set");
   assert.equal((await send("POST", `${at}/bulletins`)).status, 201);
   assert.equal((await json(await send("GET", `${at}/chat`))).bulletins[0].recordings.length, 1);
   assert.equal(dials.length, 0);
@@ -1847,4 +1847,41 @@ test("Supabase is only asked for judges' accounts, with the secret key, and an a
   ]);
   for (mark of [{}, { judge: 4 }]) await assert.rejects(auth.judge(3, false), /isn't a judge/);
   assert.equal(asked.filter(([path]) => path.endsWith("/verify")).length, 1, "a refused account is never signed in to");
+});
+
+test("a judge's calls ring the developer's phone, never the number they typed, and only by day and by hand", async () => {
+  const developer = "+919900000000", typed = "+919876543210";
+  const rules: CallRules = { perDay: 3, sitePerDay: 100, onlyTo: [developer, typed], anytime: [developer], judgesTo: developer };
+  const { raw, dials, clock, callDue, owner } = await setup({ charging: false, callRules: rules });
+  const enter = async () => {
+    const res = await raw("POST", "/auth/judge", form({ judge: "new" }), { origin: BASE });
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const send = (method: string, path: string, body?: FormData) => raw(method, path, body, { origin: BASE, cookie });
+    const at = `/api/families/${(await json(await send("GET", "/api/me"))).families[0].id}`;
+    return { send, at, chat: async () => json(await send("GET", `${at}/chat`)) };
+  };
+  const one = await enter();
+  // This phone could really be rung for anyone else, and agreeing and the days are left as they come.
+  const details = form({ name: "Thatha", phone: typed, language: "te-IN", callTime: "12:00" });
+  for (const day of [1, 2, 3, 4, 5, 6, 7]) details.append("day", String(day));
+  assert.equal((await one.send("POST", `${one.at}/listeners`, details)).status, 201);
+  const { id } = await json(await one.send("POST", `${one.at}/bulletins`));
+  const { callable, toDeveloper } = await one.chat();
+  assert.deepEqual([toDeveloper, callable.map((l: any) => [l.name, l.rings, l.openNow, l.autoCall])], [true, [["Ammamma", true, true, false], ["Thatha", true, true, false]]]);
+  assert.doesNotMatch(JSON.stringify([await one.chat(), await json(await one.send("GET", `${one.at}/people`))]), /9876543210|9900000000/);
+
+  await callDue();
+  assert.equal(dials.length, 0, "nobody is called by itself");
+  const call = (who: typeof one, bulletin: string, listener: string) => who.send("POST", `${who.at}/bulletins/${bulletin}/call`, form({ listener }));
+  assert.equal((await call(one, id, callable[1].id)).status, 200);
+  assert.deepEqual(dials.map((d) => d.to.replace("+", "")), [developer.slice(1)]);
+
+  // All judges share the one phone, and so its limits.
+  const two = await enter(), other = await json(await two.send("POST", `${two.at}/bulletins`)), [ammamma] = (await two.chat()).callable;
+  assert.match((await json(await call(two, other.id, ammamma.id))).error, /last two minutes/);
+  clock.now = new Date(+clock.now + 10 * 3_600_000);
+  assert.match((await json(await call(two, other.id, ammamma.id))).error, /9 AM to 9 PM/, "even though that phone may be rung at any hour by hand");
+  assert.equal((await two.chat()).callable[0].openNow, false);
+  assert.equal(dials.length, 1);
+  assert.equal((await json(await (await owner("kavya@example.test")).send("GET", "/api/me"))).judge, false);
 });

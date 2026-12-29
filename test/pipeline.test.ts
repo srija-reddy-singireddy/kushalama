@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
 import { chatText } from "../public/chat-file.js";
 import { parseChatExport } from "../src/chat-export.ts";
+import { MESSAGES } from "../src/judges.ts";
 import { checkResult, filterNews } from "../src/filter.ts";
 import { Sarvam, SarvamError } from "../src/sarvam.ts";
 import { LANGUAGES } from "../src/languages.ts";
@@ -303,4 +304,13 @@ test("a near tie counts as news, and a message someone asked for is never skippe
   assert.deepEqual(idsOf((await filterNews(asked.sarvam, wanted("navi gaadi"))).news), ["x0"]);
   const ill = fakeSarvam(sorted("other", 0.9), chat({ quiet: [], items: [detail("1")] }));
   assert.deepEqual(idsOf((await filterNews(ill.sarvam, wanted("nanna is unwell"))).held), ["x0"]);
+});
+
+test("in a new judge's family, only the private message is held back", async () => {
+  const { sarvam } = fakeSarvam(
+    sorted("other"), sorted("news"), sorted("news"), sorted("news"), sorted("sensitive", 0.9),
+    chat({ quiet: ["5"], items: [detail("2"), detail("3"), detail("4"), detail("5", 1, true)] }),
+  );
+  const result = await filterNews(sarvam, MESSAGES.map(([from, text], i) => ({ id: `x${i}`, from, text })));
+  assert.deepEqual([idsOf(result.news), idsOf(result.held)], [["x1", "x2", "x3"], ["x4"]]);
 });

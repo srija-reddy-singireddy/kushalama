@@ -48,7 +48,7 @@ Every feature has a label that says how far it has got.
 
 In a group, the bot says hello when it is connected, then reads quietly. One to one, it answers your news.
 
-**No Google account needed:** on the [sign-in page](https://kushalama.onrender.com/app), press "Hackathon judge login" and choose a judge or "+ New judge". It opens with a small made-up family, ready for "Make the bulletin". Anyone can open a judge account, so please don't add private details.
+**No Google account needed:** on the [sign-in page](https://kushalama.onrender.com/app), press "Hackathon judge login" and choose a judge or "+ New judge". It opens with a small made-up family, ready for "Make the bulletin". You can press Call too: it rings the developer's test phone, never the grandparent's, so press play to hear the bulletin yourself. Anyone can open a judge account, so please don't add private details.
 
 Two limits for now:
 

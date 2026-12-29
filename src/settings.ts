@@ -49,8 +49,9 @@ export function callRules(env: Env): CallRules {
     if (list.every((number) => /^\+91\d{10}$/.test(number))) return list;
     throw new Error(`${name} must be a list of numbers like +91XXXXXXXXXX, with commas between them and no spaces inside them`);
   };
-  const anytime = numbers("CALL_ANYTIME_TO");
-  return { perDay: whole("FAMILY_DAILY_CALLS", 3), sitePerDay: whole("SITE_DAILY_CALLS", 10), onlyTo: numbers("CALL_ONLY_TO"), ...(anytime.length ? { anytime } : {}) };
+  const anytime = numbers("CALL_ANYTIME_TO"), [judgesTo, another] = numbers("JUDGE_CALLS_TO");
+  if (another) throw new Error("JUDGE_CALLS_TO must be one number");
+  return { perDay: whole("FAMILY_DAILY_CALLS", 3), sitePerDay: whole("SITE_DAILY_CALLS", 10), onlyTo: numbers("CALL_ONLY_TO"), ...(anytime.length ? { anytime } : {}), ...(judgesTo ? { judgesTo } : {}) };
 }
 
 /** Why the live site must not start with these settings, or null if they are fine. */

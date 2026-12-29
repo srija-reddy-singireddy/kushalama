@@ -259,6 +259,11 @@ export class Store {
     return judge?.number ?? null;
   }
 
+  /** Whether a judge made this family, so its calls go to the developer. */
+  async isJudgeFamily(familyId: string): Promise<boolean> {
+    return (await this.#db.system((query) => query("select 1 from app.judge_families where family_id = $1", [familyId]))).length > 0;
+  }
+
   families(userId: string): Promise<Family[]> {
     return this.#db.as(userId, (query) => query<Family>(
       `select f.id, f.name, f.join_code as "joinCode", json_build_object('id', m.id, 'name', m.name, 'role', m.role) as me
@@ -813,7 +818,7 @@ export class Store {
    * Notes a call before it is dialled, so two quick taps can't ring a phone twice. The rules are checked
    * here, so they hold for every call. Without a bulletin it is a check-in call.
    */
-  startCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [] }: CallRules, now: Date, byHand = true): Promise<{ id: string; phone: string } | CallRefusal> {
+  startCall(userId: string | null, familyId: string, bulletinId: string | null, listenerId: string, { perDay, sitePerDay, onlyTo, anytime = [], judgesTo }: CallRules, now: Date, byHand = true): Promise<{ id: string; phone: string } | CallRefusal> {
     return this.#db.system(async (query) => {
       // One at a time for everyone, because two families can have the same phone.
       await query("select pg_advisory_xact_lock(724002)");
@@ -822,16 +827,22 @@ export class Store {
                 (select v.id from public.recordings v where v.bulletin_id = $2 and v.family_id = l.family_id and ${THEIRS} order by v.listener_id nulls last limit 1) as recording
          from public.listeners l where l.family_id = $1 and l.id = $3`, [familyId, bulletinId, listenerId]);
       if (!listener?.agreed) return "not agreed";
-      if (!/^\+91\d{10}$/.test(listener.phone)) return "abroad";
-      if (!onlyTo.includes(listener.phone)) return "testing";
-      if (isQuiet(now) && !anytime.includes(listener.phone)) return "quiet";
+      const judges = new Set((await query<{ familyId: string }>('select family_id as "familyId" from app.judge_families')).map((f) => f.familyId));
+      const judge = judges.has(familyId);
+      // Anyone can open a judge's account and type any number there, so only the developer's own phone is ever rung.
+      if (judge && (!judgesTo || !byHand)) return "testing";
+      const rung = (family: string, phone: string | null) => (judges.has(family) ? judgesTo : phone);
+      const phone = rung(familyId, listener.phone)!;
+      if (!/^\+91\d{10}$/.test(phone)) return "abroad";
+      if (!onlyTo.includes(phone)) return "testing";
+      if (isQuiet(now) && (judge || !anytime.includes(phone))) return "quiet";
       if (bulletinId && !listener.recording) return "no recording";
       // Numbers are locked, so they are compared here. There are never more than a day's calls.
       const today = await query<{ familyId: string; phone: string | null; recent: boolean }>(
         `select c.family_id as "familyId", l.phone, c.at > $1::timestamptz - interval '${MIN_GAP}' as recent
          from public.calls c left join public.listeners l on l.id = c.listener_id
          where c.status <> 'failed' and c.at >= date_trunc('day', $1::timestamptz at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`, [now]);
-      const toPhone = today.filter((c) => c.phone === listener.phone);
+      const toPhone = today.filter((c) => rung(c.familyId, c.phone) === phone);
       if (toPhone.some((c) => c.recent)) return "too soon";
       if (Math.max(today.filter((c) => c.familyId === familyId).length, toPhone.length) >= perDay) return "too many";
       const [site] = await query<{ calls: number }>(
@@ -844,7 +855,7 @@ export class Store {
         "insert into public.calls (family_id, bulletin_id, listener_id, placed_by, recording_id, at, language, by_hand) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
         [familyId, bulletinId, listener.id, userId, listener.recording, now, listener.language, byHand]);
       await query("insert into public.call_counts (call_id, at) values ($1, $2)", [call!.id, now]);
-      return { id: call!.id, phone: listener.phone };
+      return { id: call!.id, phone };
     });
   }
 
